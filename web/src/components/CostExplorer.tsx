@@ -13,6 +13,7 @@
 // stays crisp at 390 and at 2560. Moment labels go into up to three lanes and fold into numbered dots (details below
 // the chart) when they would collide or the screen is narrow. Cost per model call is a second chart on the same time
 // axis, never a second y-scale.
+import { TZ } from "@/lib/instance"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ExternalLink, Scissors, ZoomIn, ZoomOut } from "lucide-react"
 import { Modal } from "@/components/Modal"
@@ -32,7 +33,7 @@ import { fetchQ } from "@/components/Records"
 // figure shown stays the chart's own (costhistory.mjs); it opens the view's rows only where the two agree to the cent,
 // since days before 30 Nov still hold ledger-only compaction calls no row can show (the user decides what Lifetime means;
 // UI.md rule 14).
-const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ })
 function useSpan(from: number, to: number): { usd?: number; num: (children: ReactNode) => ReactNode } {
   const one = to - from <= DAY + HOUR && nyDay(from) === nyDay(to - 1)
   const [day, args] = one ? [nyDay(from), undefined] : [undefined, { from: nyDay(from), to: nyDay(to) }]

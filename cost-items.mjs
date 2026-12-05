@@ -48,15 +48,16 @@ import { logHome } from "./places.mjs";
 import { basename } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { claudeCodeCalls, price, readSession, ROOT as CLAUDE_ROOT, sessionsSince, stamp as claudeStamp } from "./claudecode.mjs";
+import { MAIN, ORGANS, ORGAN_THREADS } from "./organs.mjs";
 import { ackReturnsAt, dailyCost, jobRuns, readAll, REARM_BELOW, sourceOf } from "./costhistory.mjs";
 
 export const ALERT_USD = 100;
-export const TODOS_THREAD = 16694;
-export const WORKERS_THREAD = 16685; // the Workers memo thread (artifact 16685, in the Log room)
-// The eight organ threads (Log, Workers, Todos, Artifacts, Ref, Usage, UI, Memory) and the Log room (16670, which owns
-// organization todos): they get the todo tool and write the user's one shared list, so an owner closes its own todos rather
-// than relaying "please mark it done" to Todos. Every other room and artifact thread has neither.
-export const ORGAN_THREADS = new Set([17437, WORKERS_THREAD, TODOS_THREAD, 16703, 16712, 16103, 25243, 29753, 16670]);
+// The organ threads (organs.mjs: ids are instance data in <log home>/organs.json) get the todo tool and write the user's one
+// shared list, so an owner closes its own todos rather than relaying "please mark it done" to Todos. Every other room
+// and artifact thread has neither.
+export const TODOS_THREAD = ORGANS.todos ?? MAIN;
+export const WORKERS_THREAD = ORGANS.workers ?? MAIN;
+export { ORGAN_THREADS };
 const SLACK = 5_000; // workers/jobs.mjs's joinUsage window slack
 const round = (n) => Math.round(n * 1e4) / 1e4;
 const KINDS = ["job", "todo", "artifact", "room"];

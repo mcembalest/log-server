@@ -1,3 +1,4 @@
+import { organ } from "@/lib/instance"
 import { LIBRARY, type Modal } from "@/lib/modals"
 
 // The nav shell (BRIEF-nav.md): one way to navigate Artifacts, Memory and Library. On since the user's "Turn it on" (gate nav,
@@ -13,7 +14,7 @@ export const navOn = (() => {
 
 // Each organ's own thread (memos/memory.md, memos/library.md). A Memory file opens beside Memory's; a Library item
 // beside the thread that mentions it most (nav/Doc), the Library's when none does, and the shelf beside the Library's.
-export const OWNER = { memory: 29753, library: 16712 } as const
+export const OWNER = { memory: organ("memory"), library: organ("ref") } as const
 
 // The thread a modal streams beside it, besides an artifact's own: a file opened in the shell (its owner), and with the
 // flag on the Library's shelf (the Library thread). ArtifactCard's follow streams it; Modals draws only the topmost.

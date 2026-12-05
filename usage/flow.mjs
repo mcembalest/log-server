@@ -12,12 +12,13 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAIN, ORGAN_NAMES, ORGAN_THREADS as ORGAN_SET } from "../organs.mjs";
 import { logHome } from "../places.mjs";
 import { set } from "../state.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DAY = 86_400_000, OFF = 5 * 3600e3; // days are New York standard time, as the first reading drew them
-const ORG = { 1: "main", 16685: "Workers", 16694: "Todos", 16103: "Usage", 25243: "UI", 17437: "Log", 16703: "Artifacts", 16712: "Ref", 29753: "Memory", 16670: "Log room" };
+const ORG = ORGAN_NAMES; // organs.mjs: this instance's organ threads, by id
 const node = (cid) => ORG[cid] ?? "work threads";
 const ymd = (t) => new Date(t - OFF).toISOString().slice(0, 10);
 const hr = (t) => new Date(t - OFF).getUTCHours();
@@ -124,7 +125,7 @@ export const summarize = (data, from, to, days) => {
 };
 
 // ---- Triggers ----
-const ORGAN_THREADS = [1, 16685, 16694, 16103, 25243, 17437, 16703, 16712, 29753, 16670];
+const ORGAN_THREADS = [MAIN, ...ORGAN_SET];
 const usd = (n) => `$${n >= 100 ? Math.round(n) : n.toFixed(2)}`;
 const nameOf = (c) => ORG[c] ?? `thread ${c}`;
 const top = (map) => [...map].sort((a, b) => b[1] - a[1])[0];

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { Panels, useRootId } from "@/components/Panels"
+import { ChatArea, Dress, PlainToggle, Region, useRootId, useWear } from "@/components/Clothes"
 import { AppWindowMac, ChevronRight, Maximize2, Minimize2, Square } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
@@ -714,11 +714,14 @@ export default function App() {
   }, [])
 
 
+  const wear = useWear(useRootId(), todos)
   return (
     <>
     <Replies.Provider value={replies}>
       <Toaster position="top-center" />
-      <div
+      {/* The main chat wears what its thread puts on (components/Clothes); nothing on, today's look. */}
+      <Dress
+        wear={wear}
         className={cn(
           "flex h-(--app-height,100dvh) translate-y-(--app-top,0) flex-col bg-background text-foreground",
           // touch-action: no pinch-zoom on the chat itself (the reader and sheet are portaled outside and keep theirs)
@@ -751,9 +754,10 @@ export default function App() {
             {!mobile && !inWindow && <ExpandButton />}
           </div>
         </header>
-        <RawBar />
+        <RawBar before={<PlainToggle />} />
         {rawOn && <RawLog base="/api/raw" />}
-        {!rawOn && <MainPanels todos={todos} />}
+        {!rawOn && <Region where="top" className={column} />}
+        <ChatArea>
         <main
           ref={main}
           onScroll={t.onScroll}
@@ -763,6 +767,7 @@ export default function App() {
             <Transcript t={t} live={live} queue={queue} retry={retry} />
           </div>
         </main>
+        </ChatArea>
         <footer
           className={cn(
             column,
@@ -771,19 +776,14 @@ export default function App() {
           )}
         >
           <NewMessagePill t={t} />
+          {!rawOn && <Region where="bottom" />}
           <Composer input={input} busy={live.busy} replying={replying} onCancelReply={cancelReply} />
         </footer>
-      </div>
+      </Dress>
       <InfoHost target={info} turns={turns} onClose={() => setInfo(undefined)} />
     </Replies.Provider>
     {/* Outside Replies: an artifact's thread has its own Reply and Info. */}
     <ModalStack md={viewerMarkdown} todos={todos} send={submit} jump={t.jump} />
     </>
   )
-}
-
-// The main chat's own panels (components/Panels), docked under the header, as wide as the column.
-function MainPanels({ todos }: { todos: Todo[] }) {
-  const root = useRootId()
-  return <Panels thread={root} todos={todos} className={cn(column, "border-b-0 bg-transparent pt-2")} />
 }

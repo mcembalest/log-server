@@ -2,7 +2,7 @@
 // talking to the artifact's conversation) and the artifact on the right: Preview | Code, the version switcher,
 // copy and full screen. On a phone, tabs: Thread | Artifact. Loaded on demand by ArtifactHost (ArtifactCard.tsx).
 // A room opens the same way: its thread on the left and its members on the right. Above either, the home path.
-import { Panels } from "@/components/Panels"
+import { ChatArea, Dress, PlainToggle, Region, useWear } from "@/components/Clothes"
 import {
   Fragment,
   useCallback,
@@ -268,6 +268,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
   const { messages, live, queue } = thread
   const t = useTranscript({ messages, live, queue })
   const rawOn = useRaw()
+  const wear = useWear(id)
   const connected = useConnected()
   const input = useRef<HTMLTextAreaElement>(null)
   const draft = draftKey(id)
@@ -308,10 +309,11 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
   return (
     <Replies.Provider value={replies}>
       <Sender.Provider value={sendHere}>
-        <div className="flex h-full min-h-0 flex-col" data-artifact-thread>
-          <RawBar />
+        <Dress wear={wear} className="flex h-full min-h-0 flex-col" attrs={{ "data-artifact-thread": "" }}>
+          <RawBar before={<PlainToggle />} />
           {rawOn && <RawLog base={`/api/artifacts/${id}/raw`} />}
-          {!rawOn && <Panels thread={id} />}
+          {!rawOn && <Region where="top" />}
+          <ChatArea>
           <div
             ref={t.main}
             onScroll={t.onScroll}
@@ -328,6 +330,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
               <Transcript t={t} live={live} queue={queue} retry={onRetry} onSteer={onSteer} />
             </div>
           </div>
+          </ChatArea>
           <div
             className={cn(
               "relative px-3 pb-3",
@@ -338,6 +341,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
             {/* What the thread is doing now and whether log is reachable, as the main chat's header shows; hidden when idle and connected. */}
             <Offline connected={connected} inline />
             <StepLine busy={live.busy} step={live.busy ? currentStep(messages) : undefined} className="mb-2" />
+            {!rawOn && <Region where="bottom" className="px-0 pb-2" />}
             <Composer
               input={input}
               busy={live.busy}
@@ -348,7 +352,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
               draft={draft}
             />
           </div>
-        </div>
+        </Dress>
         <InfoHost target={info} turns={t.turns} onClose={() => setInfo(undefined)} />
       </Sender.Provider>
     </Replies.Provider>

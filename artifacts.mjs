@@ -855,8 +855,8 @@ export const artifactTool = defineTool({
 		"Clothes: how your thread looks to the user is yours to dress, one call: wear {clothes: {garments, theme?, css?}} " +
 		"replaces the whole outfit, wear {put: garment} adds or replaces one (by id), wear {take: id} removes one, wear {} " +
 		"reads it. A garment is {id?, where, title?, height?, folded?, bare?} holding one of artifact (an id, live at its " +
-		"newest version), cel (an address, its terminal live), view (meaning: your thread's Meaning chart; now: the open " +
-		"fronts), or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
+		"newest version), cel (an address, its terminal live), view (meaning: your thread's Meaning chart), " +
+		"or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
 		"beside the chat), behind (a layer under the messages, e.g. a quiet animation), instead (in place of the chat; the user " +
 		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
 		"sans|serif|mono, radius} takes CSS values; css is any CSS, scoped to your view. thread: dress another thread's " +
@@ -889,7 +889,7 @@ export const artifactTool = defineTool({
 			take: { type: "string", description: "wear: the id of a garment to remove" },
 			thread: { type: "number", description: "wear: another thread's id, to dress its view (only when user asks)" },
 			cel: { type: "string", description: "panel: a cel's address to show live (e.g. 1.0)" },
-			view: { type: "string", description: "panel: one of Log's views: meaning (your thread's), now (open fronts)" },
+			view: { type: "string", description: "panel: one of Log's views: meaning (your thread's)" },
 			height: { type: "number", description: "panel: its height in px (default fits)" },
 			off: { type: "boolean", description: "panel: true unpins it" },
 			todo: { type: "string", description: "flag: the id of the todo it is about; a flag about a todo another thread owns goes to that owner alone, not up the rooms (\"todo <id>\" in the text names one too)" },

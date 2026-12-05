@@ -5,6 +5,7 @@
 // holds. Local embeddings (nomic-embed-text v1.5 on llama.cpp, free), kept in <home>/recall.sqlite. A recall that
 // can't finish in RECALL_MS adds nothing. Which threads get it: <home>/recall.json {"threads": [ids]} or "all".
 // Every recall is measured in <home>/recall.jsonl (thread, entry, ms, hits) for the report.
+import { TZ } from "./organs.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -113,7 +114,7 @@ export function openRecall({ dbPath, home }) {
 	};
 	const lastCompaction = (thread) =>
 		log.prepare(`SELECT max(id) m FROM entries WHERE conversation_id = ? AND json_extract(record,'$.kind') = 'pi.compaction'`).get(thread)?.m ?? 0;
-	const day = (at) => (at ? new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(5) : "");
+	const day = (at) => (at ? new Date(at).toLocaleDateString("en-CA", { timeZone: TZ }).slice(5) : "");
 	const clip = (s) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > CHARS ? t.slice(0, CHARS - 1) + "…" : t; };
 
 	const search = async (text, thread) => {

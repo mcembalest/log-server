@@ -1,7 +1,7 @@
 // The raw durable view (BRIEF-raw-view): one toggle switches every durable thread (the main chat, rooms, artifact
 // threads) between its nice view and a direct listing of the entries in log.sqlite. One row per entry: time, kind,
 // a one-line preview; a large entry is cut and opens in full. Paged from the end, live at the end, read-only.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Braces, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Toggle } from "@/components/ui/toggle"
@@ -174,9 +174,10 @@ export function RawLog({ base }: { base: string }) {
 }
 
 // The strip above a thread: the toggle, right-aligned.
-export function RawBar() {
+export function RawBar({ before }: { before?: ReactNode } = {}) {
   return (
     <div className="flex justify-end px-3 pt-1.5">
+      {before}
       <RawToggle />
     </div>
   )

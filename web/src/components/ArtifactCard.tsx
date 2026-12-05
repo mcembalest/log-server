@@ -2,7 +2,7 @@
 // Artifacts system's list (its top-bar icon, #artifacts). An artifact opens as a modal at #artifact/<id>
 // (lib/modals; components/ArtifactView: its thread beside it). A room opens the same way (its thread beside its
 // members): rooms are folders, the main chat the outermost one, and the list shows the whole tree as tiles.
-import { panelsEvent, type Panel } from "@/components/Panels"
+import { clothesEvent, type Outfit } from "@/components/Clothes"
 import { createContext, useContext, useState, useSyncExternalStore } from "react"
 import { ChevronRight, Code2, Ellipsis, FileCode2, FileText, Folder, FolderInput, FolderPlus, Image, MessageSquareShare, PanelsTopLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -68,11 +68,11 @@ type ArtifactEvent =
   | { type: "artifact:live"; id: number; busy: boolean; text: string }
   | { type: "artifact:meta"; id: number; artifact: ArtifactMeta }
   | { type: "artifact:missing"; id: number }
-  | { type: "artifact:panels"; thread: number; panels: Panel[] }
+  | { type: "artifact:clothes"; thread: number; clothes: Outfit }
 const tell = () =>
   fetch("/api/artifacts/open", { method: "POST", body: JSON.stringify({ view: viewId, id: state.open ?? null }), headers: { "content-type": "application/json" } }).catch(() => {})
 export function artifactEvent(ev: ArtifactEvent) {
-  if (ev.type === "artifact:panels") return panelsEvent(ev)
+  if (ev.type === "artifact:clothes") return clothesEvent(ev)
   if (ev.type === "artifact:list") {
     set({ list: ev.artifacts, rooms: ev.rooms ?? [] })
     if ((ev.open ?? undefined) !== state.open) tell()

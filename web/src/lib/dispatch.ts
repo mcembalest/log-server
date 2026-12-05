@@ -9,22 +9,24 @@
 import { postOnce } from "@/lib/send"
 import { type Modal, modals } from "@/lib/modals"
 
-export const MAIN = 1
-export const LOG_ROOM = 16670
+import { MAIN, organ } from "@/lib/instance"
+
+export { MAIN }
+export const LOG_ROOM = organ("room")
 
 // Each window's owner thread. An open artifact goes to its own thread (whereOf).
 export const OWNERS = {
-  sheet: { screen: "Workers", to: 16685 },
-  todos: { screen: "Todos", to: 16694 },
-  todo: { screen: "Todos", to: 16694 },
-  file: { screen: "Ref", to: 16712 },
-  cost: { screen: "Usage", to: 16103 },
-  memory: { screen: "Memory", to: 29753 },
-  artifacts: { screen: "Artifacts", to: 16703 },
-  teach: { screen: "How log works", to: 25243 },
-  part: { screen: "How log works", to: 25243 },
-  explore: { screen: "Log explorer", to: 25243 },
-  q: { screen: "Records behind a number", to: 16103 },
+  sheet: { screen: "Workers", to: organ("workers") },
+  todos: { screen: "Todos", to: organ("todos") },
+  todo: { screen: "Todos", to: organ("todos") },
+  file: { screen: "Ref", to: organ("ref") },
+  cost: { screen: "Usage", to: organ("usage") },
+  memory: { screen: "Memory", to: organ("memory") },
+  artifacts: { screen: "Artifacts", to: organ("artifacts") },
+  teach: { screen: "How log works", to: organ("ui") },
+  part: { screen: "How log works", to: organ("ui") },
+  explore: { screen: "Log explorer", to: organ("ui") },
+  q: { screen: "Records behind a number", to: organ("usage") },
   secrets: { screen: "Give log a secret", to: MAIN },
 } as const satisfies Record<Exclude<Modal["kind"], "artifact">, { screen: string; to: number }>
 

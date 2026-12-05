@@ -4,6 +4,7 @@
 // - Gemini AI Pro (agy): an `Individual quota reached` / 429 answer, and each pro/key plan switch, is a row of
 //   log_state "quota" (one record per line). agy.mjs parses the text; this file appends and reports.
 // - quotaReport() is GET /api/usage/quota: the latest state, the last exhaustion, and turns/tokens since the reset.
+import { TZ } from "./organs.mjs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { append, lines } from "./state.mjs";
@@ -78,7 +79,7 @@ export const unifiedWindows = (q) => {
 
 // One short live-state string per plan id, for the model control (briefs/BRIEF-plan-state.md). Times are New York, "Fri 05:17".
 const NY = (ms, withTime) => {
-	const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map((x) => [x.type, x.value]));
+	const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map((x) => [x.type, x.value]));
 	return withTime ? `${p.weekday} ${p.hour}:${p.minute}` : p.weekday;
 };
 export const planStates = (report, now = Date.now()) => {

@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { celCwd, LABELS, loadedLabel, logHome } from "./places.mjs";
 import { causeOf, docsCheck, endRun, health, holding, markRun, notice, quarantinedId, quarantineDocs, quarantineNews, startRun, takeWriterLock, watchWriters } from "./heal.mjs";
 import { DatabaseSync } from "node:sqlite";
-import { extname, join, normalize } from "node:path";
+import { basename, extname, join, normalize } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
@@ -48,6 +48,7 @@ import { handleView } from "./view.mjs";
 import { costHistory } from "./costhistory.mjs";
 import { claudeCodeCalls } from "./claudecode.mjs";
 import { costGates, ORGAN_THREADS, WORKERS_THREAD } from "./cost-items.mjs";
+import { instanceScript, MAIN, ORGANS } from "./organs.mjs";
 import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, merge, openGates, ownerId, PENDING_MS, sharedList, sweepGates, todoLine, Todos, todoTool, todoView, withError, withPending, withPriority } from "./todos.mjs";
 import { startPush } from "./push.mjs";
 import { secrets } from "./secrets.mjs";
@@ -337,7 +338,7 @@ registry.install(
 					"Rexcel keeps one record per job in ~/.rexcel/jobs/ (`rexcel jobs` lists the latest): cel, brief (optional), todo, timing, " +
 					"outcome, result line, tokens and cost. A job is heard only for a report (DONE:, FAILED:, " +
 					"VERIFIED:) or a decision (blocked, stopped, exited, lease expired, #ERR), as a `[job · …]` note naming its " +
-					"record; read the record for the rest. Job notes go to the Workers thread (artifact 16685), which keeps the sheet " +
+					`record; read the record for the rest. Job notes go to ${ORGANS.workers ? `the Workers thread (artifact ${ORGANS.workers})` : "the main chat"}, which keeps the sheet ` +
 					"tidy, and to the thread that set the job, which follows it and lands it. " +
 					"Tell a todo's owner; don't gate or set jobs for a todo you don't own. " +
 					"Threads do their own work: the thread holding the context edits, tests (`node --check`, " +
@@ -943,7 +944,7 @@ const recalled = async (draft, thread) => (draft ? { ...draft, content: withReca
 // The daily flow reading (usage/flow.mjs, briefs/BRIEF-usage-flow.md): from 06:00, once a day, a child stores the last 30 days
 // (log_state "flow"), redraws ~/.log/media/log-flow-30d.png and prints the triggers that tripped; each is posted to the Usage
 // thread (16103) as a third-person note. Nothing tripped, nothing posted. Plain code: it wakes the thread only on a trip.
-const USAGE_THREAD = 16103;
+const USAGE_THREAD = ORGANS.usage ?? MAIN;
 let flowRunning = false;
 const runFlow = () => {
 	const day = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
@@ -987,7 +988,7 @@ const jobStore = openStore(home);
 const WORKERS_ROLE =
 	"(You are the Workers thread: [job] notes come to you. Keep the sheet showing only work in flight (`rexcel rm` cels " +
 	"whose work is reported); a job's own thread follows and lands it, and threads restart what they change themselves. " +
-	"Outcome lines for todos go to the Todos thread (artifact tell {id: 16694}). Tell the main chat (artifact tell {id: 1}) " +
+	`Outcome lines for todos go to the Todos thread (artifact tell {id: ${ORGANS.todos ?? MAIN}}). Tell the main chat (artifact tell {id: ${MAIN}}) ` +
 	"only what is worth the user's attention. Otherwise end quietly with `·`.)";
 const events = startEvents({
 	home,
@@ -1072,7 +1073,7 @@ const jobsView = handleJobs(jobStore);
 // The job behind a commit (its Job trailer): GET /api/why/<repo>/<commit>, what `rexcel why` prints, as JSON.
 const whyView = handleWhy(home);
 // The Todos memo thread (artifact 16694, in the Log room) keeps the user's one list and gets the daily todo notes.
-const TODOS_THREAD = 16694;
+const TODOS_THREAD = ORGANS.todos ?? MAIN;
 sharedList.root = root.id;
 for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads and the Log room write the same shared list
 sharedList.ids = () => new Set(todos.map((t) => t.id));
@@ -1080,7 +1081,7 @@ const TODOS_ROLE =
 	"(You are the Todos thread: this came to you, not the main chat. Your todo tool edits the user's one list. Handle it here: " +
 	"for the user's answer to a gate, do what he chose if you can (the gate's detail says what), or else tell the main chat exactly what he chose. " +
 	"Tell the main chat only what is worth it, case by case, with artifact tell {id: 1, text}; the main chat decides what to do " +
-	"with it, including whether to tell the user. Workers' [job] notes go to the Workers thread (16685). " +
+	`with it, including whether to tell the user. Workers' [job] notes go to the Workers thread (${ORGANS.workers ?? MAIN}). ` +
 	"A message marked (via a card) is a live block's text after his click, not his typing.)";
 // The user's word on todo `id` (draft: its input), to the Todos thread with the todo as it stands. mark: it shows on the todo
 // at once (pending, todos.mjs), so every open view sees the tap landed; the Todos thread's next todo write clears it
@@ -1232,6 +1233,9 @@ const send = (req, res, headers, data, cache) => {
 	res.writeHead(200, { ...headers, "content-length": data.length }).end(data);
 };
 const json = (req, res, value) => send(req, res, { "content-type": "application/json" }, Buffer.from(JSON.stringify(value)));
+// A built file's bytes; index.html carries this instance's organ threads and time zone (organs.mjs) as window.__log.
+const readBuilt = async (file) =>
+	basename(file) === "index.html" ? Buffer.from(String(await readFile(file)).replace("</head>", `${instanceScript()}</head>`)) : readFile(file);
 // Compress the build ahead of the first view (brotli at its best takes about a second on the bundle).
 const warm = async () => {
 	const fresh = files;
@@ -1239,7 +1243,7 @@ const warm = async () => {
 		for (const name of await readdir(dist, { recursive: true })) {
 			const file = join(dist, name);
 			if (!COMPRESSIBLE.test(TYPES[extname(file)] ?? "")) continue;
-			const entry = fresh.get(file) ?? { data: await readFile(file) };
+			const entry = fresh.get(file) ?? { data: await readBuilt(file) };
 			if (entry.data.length > 1024) for (const enc of ["br", "gzip"]) entry[enc] ??= compress(entry.data, enc, true);
 			fresh.set(file, entry);
 			await new Promise((r) => setImmediate(r)); // let requests through between files
@@ -1494,7 +1498,7 @@ const serve = async (req, res) => {
 	// {to, screen, item?, tab?, title?, text, url, at} lands in the owner thread `to` as a third-person message, and a
 	// one-line copy goes to the Log room (16670), which watches for repeats and drift. Answers {to, name, copy?}.
 	if (url.pathname === "/api/dispatch" && req.method === "POST") {
-		const LOG_ROOM = 16670;
+		const LOG_ROOM = ORGANS.room ?? MAIN;
 		const r = JSON.parse((await body(req)) || "{}");
 		const said = typeof r.text === "string" ? r.text.trim() : "";
 		const to = Number(r.to);
@@ -1536,7 +1540,7 @@ const serve = async (req, res) => {
 	if (!file.startsWith(dist)) return res.writeHead(403).end();
 	try {
 		let entry = files.get(file);
-		if (!entry) files.set(file, (entry = { data: await readFile(file) }));
+		if (!entry) files.set(file, (entry = { data: await readBuilt(file) }));
 		// Vite names what's under /assets by its content hash, so it never changes. index.html is checked every time,
 		// or a phone would keep an old build; the icons and manifest can be a day stale.
 		const cache = url.pathname.startsWith("/assets/")

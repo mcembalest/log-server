@@ -25,6 +25,7 @@ import { homedir } from "node:os";
 import { logHome } from "./places.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { defineDoc, defineTool } from "@earendil-works/pi-durable";
+import { MAIN, ORGANS } from "./organs.mjs";
 import { taskTitle } from "./workers/sheet.mjs";
 import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, stagedGitAsync } from "./workers/safegit.mjs";
 
@@ -451,7 +452,7 @@ export const todoTool = defineTool({
 			};
 		if (strayGates(api.conversationId, touchedItems).length)
 			return {
-				output: [{ type: "text", text: "Refused: gates and the user's moves go on the user's list, which this thread can't write. Tell the Todos thread: artifact tell {id: 16694, text}, with the gate, choices and detail, and it adds it." }],
+				output: [{ type: "text", text: `Refused: gates and the user's moves go on the user's list, which this thread can't write. Tell the Todos thread: artifact tell {id: ${ORGANS.todos ?? MAIN}, text}, with the gate, choices and detail, and it adds it.` }],
 			};
 		let items = [];
 		let changed = [];

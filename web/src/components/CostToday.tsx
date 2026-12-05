@@ -6,6 +6,7 @@
 // Data: GET /api/cost/daily?by=hour&from&to&calls=1 for the day (its buckets carry total, claudeCode, causes and threads;
 // its calls are log's model calls), the same for the day before (the header's comparison), and ?by=minute&from&to for
 // the hour picked (costhistory.mjs).
+import { TZ } from "@/lib/instance"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -21,12 +22,12 @@ import { fetchQ } from "@/components/Records"
 
 // The header's figure is Usage's named view cost-today (usage/views.sql: log's turns plus the day's jobs, from
 // log.sqlite and the job records), so a tap opens exactly the rows it adds up (standing 159945).
-const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ })
 // The chart's dollars from the same views (cost-by-hour, cost-by-minute: [{hour, minute?, threads, claude_code}]),
 // laid over telemetry's dense buckets, which keep tokens, causes and calls. Keyed by New York hour and minute.
 type Cell = { threads: number | null; claude_code: number | null }
 const nyHM = (ms: number) => {
-  const [h, m] = new Date(ms).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number)
+  const [h, m] = new Date(ms).toLocaleTimeString("en-GB", { timeZone: TZ, hour12: false }).split(":").map(Number)
   return { h: h % 24, m }
 }
 function useCells(name: "cost-by-hour" | "cost-by-minute", day: number) {
