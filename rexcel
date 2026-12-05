@@ -11,7 +11,7 @@
 #                    [--block BLOCK_ID]
 #                    [--replace] [--take] [--worktree] [--uncontained | --allow HOST...]  give a cel its job (grows the cel if new); refused
 #                    while the cel has a working job, unless --replace. Refused too, before anything is made or typed, when the
-#                    cel runs a program no formula started (Max's own Claude Code session, an editor: anything but its idle
+#                    cel runs a program no formula started (the user's own Claude Code session, an editor: anything but its idle
 #                    shell, an agent the engine started, or a shell formula's command), naming it, unless --take; --replace
 #                    alone never overrides that (BRIEF-no-takeover). An agent the engine started that runs in another folder
 #                    (or on another model) than the new formula's is restarted there by the engine itself (/exit, then a new
@@ -27,7 +27,7 @@
 #                    --uncontained: the agent runs on the Mac, as before 17 Nov 2026 (in a worktree only with --worktree,
 #                    which then lands itself); its formula is as given, the formula bar shows it as "[uncontained] > …"
 #                    (the models record, bar.lua), and the record has uncontained: true. For jobs that need the Mac: rex, rexcel, the log server, launchd, the
-#                    Keychain, Max's Google, Scan, the live web build, or edits outside one repo. --contained: the default
+#                    Keychain, the user's Google, Scan, the live web build, or edits outside one repo. --contained: the default
 #                    (still accepted). Shell formulas run as they always have. Briefs live in ~/Workers/briefs: a formula
 #                    naming ~/Code/log/briefs/X is set naming ~/Workers/briefs/X (refused if X isn't there), and a worktree
 #                    job's brief from there is committed on its branch as briefs/X by rexcel set (BRIEF-safegit-8).
@@ -76,7 +76,7 @@
 #   sonnet  checkers, scripts, writing, research, UI
 #   opus    engine and seam builds only
 # A message formula on another model (or --cwd folder) than its cel's agent runs on restarts that agent on it, with or
-# without "/clear |", when the engine started that agent; Max's own agent (only with --take) is never restarted: the
+# without "/clear |", when the engine started that agent; the user's own agent (only with --take) is never restarted: the
 # message goes to it as it is, and the record notes the mismatch (modelWarning).
 set -u
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -555,7 +555,7 @@ worker() {
 # --model haiku|sonnet|opus (message formulas only): the model the cel's agent runs on, kept in the job's record (model)
 # and handed to the engine in a models record (address -> { formula, model }), good for as long as that formula stays.
 # A cel whose job is working (queued, waiting or running) is refused, naming that job; --replace replaces it, and the
-# old record names its replacement (replacedBy). A cel running a program no formula started (foreign: Max's own session)
+# old record names its replacement (replacedBy). A cel running a program no formula started (foreign: the user's own session)
 # is refused whatever else, unless --take (BRIEF-no-takeover). A brief whose "Files:" line shares paths with a working job's brief warns
 # once per such job (its name, cel and the shared paths); the set goes on.
 # --beside X in place of ADDR: the cel is chosen next to X (see Adjacency) and printed first as "cel(ADDR): why".
@@ -565,9 +565,9 @@ worker() {
 set_() {
   local t="" f cwd="" model="" name="" task="" todo="" b x="" r replace="" take="" wt="" ct="" unc="" allow="" q blk="" from=${REXCEL_THREAD:-}
   local usage="usage: rexcel set ADDR|--beside X 'FORMULA' [--cwd DIR] [--model haiku|sonnet|opus] [--name NAME] [--task FILE] [--todo ID] [--from THREAD] [--block BLOCK_ID] [--replace] [--take] [--worktree] [--uncontained | --allow HOST...]
-  A cel running a program no formula started (Max's own session) is refused unless --take; --replace doesn't override it.
+  A cel running a program no formula started (the user's own session) is refused unless --take; --replace doesn't override it.
   A message formula (> …) runs contained, in a worktree of the repo --cwd is in. --uncontained runs it on the Mac (the
-  formula bar then shows [uncontained]): for jobs that use rex, rexcel, the log server, launchd, the Keychain, Max's Google,
+  formula bar then shows [uncontained]): for jobs that use rex, rexcel, the log server, launchd, the Keychain, the user's Google,
   Scan or the live web build, or work outside one repo."
   if [ "${1:-}" = --beside ]; then x=$(addr "${2:-}") && shift || { echo "$usage" >&2; return 2; }
   else t=$(addr "${1:-}") || { echo "$usage" >&2; return 2; }; fi
@@ -608,7 +608,7 @@ set_() {
   elif [[ $f == \>* ]]; then
     ct=1 wt=1
   fi
-  local ctwhy="or add --uncontained if the job needs the Mac (rex, rexcel, the log server, launchd, the Keychain, Max's Google, Scan, the live web build)"
+  local ctwhy="or add --uncontained if the job needs the Mac (rex, rexcel, the log server, launchd, the Keychain, the user's Google, Scan, the live web build)"
   # An agent started in a folder Claude Code doesn't trust stops at the trust prompt, and the first keys typed would
   # answer it; so a message formula there is refused until the folder is trusted (run claude there once, by hand).
   # With --worktree the agent starts in the new worktree instead, which rexcel trusts and checks below.
@@ -635,7 +635,7 @@ set_() {
     "$cc" system status > /dev/null 2>&1 || "$cc" system start --disable-kernel-install > /dev/null || { echo "? contained: container system start failed; $ctwhy" >&2; return 1; }
     "$cc" image inspect log-worker > /dev/null 2>&1 || { echo "? contained: no image log-worker; build it: $DIR/workers/container/build.sh; $ctwhy" >&2; return 1; }
     /usr/bin/security find-generic-password -s "${LOG_WORKER_KEY:-log-worker-claude}" > /dev/null 2>&1 || {
-      echo "? contained: no credential (Keychain item ${LOG_WORKER_KEY:-log-worker-claude}). Max's step: \`claude setup-token\`, then" >&2
+      echo "? contained: no credential (Keychain item ${LOG_WORKER_KEY:-log-worker-claude}). The user's step: \`claude setup-token\`, then" >&2
       echo "  security add-generic-password -U -s ${LOG_WORKER_KEY:-log-worker-claude} -a \"\$USER\" -w   (paste the token at its prompt)" >&2
       echo "  $ctwhy" >&2
       return 1; }
@@ -653,11 +653,11 @@ set_() {
   # A refused address writes nothing: no dirs record, no job record. Nor does a cel with a working job, unless
   # --replace (jobs.mjs guard prints which job; it also warns when the brief's Files overlap a working job's).
   reachable "$t" || return 1
-  # A cel running a program no formula started (Max's own Claude Code, say) is refused before anything is made or
+  # A cel running a program no formula started (the user's own Claude Code, say) is refused before anything is made or
   # typed, unless --take (BRIEF-no-takeover); --replace alone never overrides it.
   if [ -z "$take" ] && b=$(block_of "$t") && [ -n "$b" ]; then
     r=$(foreign "$b"); case $? in
-      0) [ -z "$r" ] || { echo "? cel($t) runs $r, which no formula started (Max's own); nothing set. --take to set it anyway" >&2; return 1; } ;;
+      0) [ -z "$r" ] || { echo "? cel($t) runs $r, which no formula started (the user's own); nothing set. --take to set it anyway" >&2; return 1; } ;;
       *) echo "? cel($t): couldn't read what runs there; nothing set. --take to set it anyway" >&2; return 1 ;;
     esac
   fi
@@ -752,7 +752,7 @@ done_() {
 # AP Google, so writes are guarded (briefs/BRIEF-gws-guard.md): `rexcel google install-guard` points ~/.local/bin/gws
 # at workers/gws-guard, which runs reads (get, list, export, search, schema, auth status/export) and refuses every other
 # method (exit 7) unless the caller passes --log-write "<the exact change, one line>"; each such write is appended to
-# log_state "google-writes" ($LOG_HOME/log.sqlite) first. Never pass --log-write for a change Max did not ask for. uninstall-guard puts
+# log_state "google-writes" ($LOG_HOME/log.sqlite) first. Never pass --log-write for a change the user did not ask for. uninstall-guard puts
 # back the old link, which install-guard saved in $H/gws-guard.prev.
 GWS=$HOME/.local/bin/gws
 GUARD=$DIR/workers/gws-guard

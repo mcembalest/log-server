@@ -13,7 +13,7 @@ const KINDS: Record<string, Kind> = {
   bash: { verb: "ran", one: "a command", many: "commands" },
   codemode: { verb: "ran", one: "a script", many: "scripts" },
   tell: { verb: "told", one: "a thread", many: "threads" },
-  flag: { verb: "flagged", one: "one thing for Max", many: "things for Max" },
+  flag: { verb: "flagged", one: "one thing for the user", many: "things for the user" },
   artifact: { verb: "updated", one: "an artifact", many: "artifacts" },
 }
 

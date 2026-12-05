@@ -1,4 +1,4 @@
-// Standing asks (BRIEF-standing-asks.md, BRIEF-standing-stop-guessing.md): a per-thread ledger of Max's standing
+// Standing asks (BRIEF-standing-asks.md, BRIEF-standing-stop-guessing.md): a per-thread ledger of the user's standing
 // instructions for the thread's work, in his own words, that no compaction touches. Model-written summaries of summaries
 // (log's compaction until BRIEF-lossless-switch.md) eroded old constraints: the AAF thread (46880) compacted 17 times in two days and twice lost his diagram goals.
 //
@@ -9,29 +9,29 @@
 //
 //   standing(id, cid, key, at, how, topic, quote, replaces, state, by, ts, history)
 //     cid       the thread (conversation id)
-//     key       the id of Max's entry that set it (48821; a second ask from the same message is 48821.2)
+//     key       the id of the user's entry that set it (48821; a second ask from the same message is 48821.2)
 //     at        that message's local date ("2026-11-16"), as the ledger line shows it
-//     how       one of HOWS: said (Max said it outright), confirmed (Max confirmed it when asked), relayed (confirmed
+//     how       one of HOWS: said (the user said it outright), confirmed (the user confirmed it when asked), relayed (confirmed
 //               by the thread it came from)
 //     topic     a few words added here (not his), or null
 //     quote     his words, checked against the message: they must occur in it (whitespace collapsed to single spaces,
 //               curly quotes matched to straight ones), or they are not recorded
 //     replaces  JSON array of the keys this ask replaced when it was recorded
-//     state     live, or replaced (by: the key that replaced it, or "dropped" when Max dropped it)
+//     state     live, or replaced (by: the key that replaced it, or "dropped" when the user dropped it)
 //     ts        ms when the row was written (an imported row: its file's mtime)
 //     history   1: a line of an old snapshot (a *.migrated file), kept as it was and never part of the ledger; its
 //               other lines (headers, notes) are rows of state "text" with the line in quote
 // A key's newest row (history 0) is its state: the standing asks are the keys whose newest row is live, the replaced
 // ones those whose newest row is replaced, each in the order of that row. Replacing an ask appends its replaced row.
 //
-// The ledger holds only Max's own words. Nothing is guessed at compaction (the Sonnet extraction that inferred lines
+// The ledger holds only the user's own words. Nothing is guessed at compaction (the Sonnet extraction that inferred lines
 // there was removed: 248 of 344 lines were never confirmed, and he dropped 13 of the 30 he reviewed).
 //
-// Ask, don't guess: when it is unclear whether something Max says is standing or one-off, the
+// Ask, don't guess: when it is unclear whether something the user says is standing or one-off, the
 // thread asks him at once with a one-tap Qcard ("Keep this for every version" / "Just this once"), or asks the thread a
 // relayed instruction came from, and records the answer.
 //
-// The thread records one itself when Max states it or confirms it: `await tools.standing({ quote, how, topic?,
+// The thread records one itself when the user states it or confirms it: `await tools.standing({ quote, how, topic?,
 // replaces? })` in codemode (a script-only tool, like history: no tool definition in any request), checked against his
 // recent messages in that thread (a relayed one against the third-person messages); `{ list: true }` reads it whole.
 //
@@ -54,7 +54,7 @@ const tokens = (s) => Math.ceil(s.length / 4);
 
 // ---- The ledger ----
 
-// How a line got there: only Max's own words are standing.
+// How a line got there: only the user's own words are standing.
 export const HOWS = ["said", "confirmed", "relayed"];
 export const emptyLedger = () => ({ asks: [], replaced: [] });
 
@@ -77,7 +77,7 @@ export const standingDb = (home = logHome()) => {
 };
 
 const lineOf = (a) =>
-	`- [${a.key} · ${a.date} · ${a.how ?? "said"}${a.topic ? ` · ${a.topic}` : ""}] "${a.quote}"${a.by === "dropped" ? " → dropped by Max" : a.by ? ` → replaced by ${a.by}` : ""}`;
+	`- [${a.key} · ${a.date} · ${a.how ?? "said"}${a.topic ? ` · ${a.topic}` : ""}] "${a.quote}"${a.by === "dropped" ? " → dropped by the user" : a.by ? ` → replaced by ${a.by}` : ""}`;
 
 const askOf = (r) => ({ key: r.key, date: r.at, how: r.how, ...(r.topic && { topic: r.topic }), quote: r.quote, ...(r.state === "replaced" && r.by && { by: r.by }) });
 
@@ -101,8 +101,8 @@ export const renderLedger = (cid, l) =>
 	[
 		`# Standing asks · conversation ${cid}`,
 		"",
-		"Max's standing instructions for this thread's work, quoted exactly from his messages (whitespace collapsed): " +
-			"[message id · date · how it got here (said: Max said it outright; confirmed: Max confirmed it when asked; relayed: " +
+		"The user's standing instructions for this thread's work, quoted exactly from his messages (whitespace collapsed): " +
+			"[message id · date · how it got here (said: the user said it outright; confirmed: the user confirmed it when asked; relayed: " +
 			"from another thread, confirmed there) · topic (added)]. Rows of log.sqlite's standing table, kept by " +
 			"~/Code/log/standing.mjs.",
 		"",
@@ -167,7 +167,7 @@ export const verbatim = (quote, text) => {
 const DAY = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
 const dateOf = (at) => (Number.isFinite(at) ? DAY.format(new Date(at)) : "date unknown");
 
-// Max's own messages among hook or storage entries: [{ id, at, text, via? }], oldest first. kinds: log.third too for a
+// The user's own messages among hook or storage entries: [{ id, at, text, via? }], oldest first. kinds: log.third too for a
 // relayed instruction. via "card": a live block's log.send after his click (log.mjs userInput; briefs/
 // BRIEF-origin-split-2.md): the words are the block's, which a thread wrote, so they are shown marked and never quoted
 // as his (applyAsks).
@@ -185,7 +185,7 @@ const nextKey = (l, id) => {
 
 // Applies asks ({ id, quote, how?, topic?, replaces?: [key], standing?: false }) from these messages to the ledger, in
 // place; how is said (default), confirmed or relayed, anything else is refused. A quote already standing is not added again.
-// standing: false records only what the message replaces (Max dropped a standing ask without setting a new one; the
+// standing: false records only what the message replaces (the user dropped a standing ask without setting a new one; the
 // replaced line names his message). Returns { added: [line], replaced: [line], rejected: [why] }.
 export const applyAsks = (l, asks, messages) => {
 	const byId = new Map(messages.map((m) => [m.id, m]));
@@ -193,11 +193,11 @@ export const applyAsks = (l, asks, messages) => {
 	for (const a of asks ?? []) {
 		const m = byId.get(Number(a?.id));
 		if (!m) {
-			out.rejected.push(`no message ${a?.id} of Max's here`);
+			out.rejected.push(`no message ${a?.id} of the user's here`);
 			continue;
 		}
 		if (m.via) {
-			out.rejected.push(`${m.id}: sent via a ${m.via}, not typed by Max: its words are the card's`);
+			out.rejected.push(`${m.id}: sent via a ${m.via}, not typed by the user: its words are the card's`);
 			continue;
 		}
 		const quote = verbatim(a.quote, m.text);
@@ -234,10 +234,10 @@ const key = a.standing === false ? String(m.id) : nextKey(l, m.id);
 // The section's instructions (scripts/standing-rows-check.mjs renders the old files with them too).
 export const HOW =
 	"The ledger is this thread's rows of the standing table in log.sqlite (`await tools.standing({ list: true })` reads it whole); " +
-	"no compaction touches it, and it holds only what Max said or confirmed. " +
-	"You keep it current, and you ask rather than guess (Max: \"Threads should be quite obsessive about clarifying with me " +
+	"no compaction touches it, and it holds only what the user said or confirmed. " +
+	"You keep it current, and you ask rather than guess (the user: \"Threads should be quite obsessive about clarifying with me " +
 	"or others what are persistent instructions versus what is just ephemeral context\"):\n" +
-	"- Max states a standing instruction for this work outright (a design goal or constraint, something ruled out, naming, " +
+	"- the user states a standing instruction for this work outright (a design goal or constraint, something ruled out, naming, " +
 	"formatting, always/never, \"I want\", \"the goal is\") or changes one: record it at once in codemode, " +
 	"`await tools.standing({ quote: \"<his exact words, copied from his message>\", how: \"said\", topic: \"<2-5 words>\", replaces: [\"<key>\"] })` " +
 	"(replaces: keys it changes; omit when none). A plainly one-off request (make a PDF, check the inbox) needs nothing.\n" +
@@ -251,7 +251,7 @@ export const HOW =
 // The "standing" section for conversation cid: never undefined, so it is present from the first request.
 export const standingSection = (home, cid) => {
 	const l = readLedger(home, cid);
-	if (!l.asks.length && !l.replaced.length) return `Max's standing asks for this thread: none recorded yet.\n\n${HOW}`;
+	if (!l.asks.length && !l.replaced.length) return `The user's standing asks for this thread: none recorded yet.\n\n${HOW}`;
 	const lines = [];
 	let used = 0;
 	for (let i = l.asks.length - 1; i >= 0; i--) {
@@ -262,7 +262,7 @@ export const standingSection = (home, cid) => {
 	}
 	const left = l.asks.length - lines.length;
 	const parts = [
-		"Max's standing asks for this thread's work, in his own words ([key: message id · date · how it got here · topic]; " +
+		"The user's standing asks for this thread's work, in his own words ([key: message id · date · how it got here · topic]; " +
 			"how: said outright, confirmed when asked, or relayed). They outrank anything older in your context where they disagree. " +
 			"Check your work against every one before you present it; never drop one silently.\n\n" +
 			HOW,
@@ -278,7 +278,7 @@ if (left) parts.push(`(${left} older standing ask${left === 1 ? "" : "s"} past t
 
 // ---- The thread's own tool ----
 
-const RECENT = 300; // of Max's messages searched for a quote
+const RECENT = 300; // of the user's messages searched for a quote
 
 // harness: () => Harness. Script-only (callers: ["tools"]), like history. home: whose log.sqlite holds the rows.
 export const standingTool = ({ harness, home }) =>
@@ -287,7 +287,7 @@ export const standingTool = ({ harness, home }) =>
 		callers: ["tools"],
 		description:
 			"This thread's standing-asks ledger (shown to you every turn as the standing section; rows of log.sqlite's standing table). " +
-			"Record one of Max's standing asks: " +
+			"Record one of the user's standing asks: " +
 			"`quote` must be his exact words from one of his messages in this thread (the newest containing it, or `id`; with how " +
 			"\"relayed\", from a third-person message), `how` \"said\" (he said it outright) or \"confirmed\" (he confirmed it when asked) or " +
 			"\"relayed\"; `replaces`: keys of asks it changes; `standing: false` records only that his message drops the `replaces` asks. " +
@@ -295,7 +295,7 @@ export const standingTool = ({ harness, home }) =>
 		parameters: {
 			type: "object",
 			properties: {
-				quote: { type: "string", description: "Max's exact words stating the ask" },
+				quote: { type: "string", description: "The user's exact words stating the ask" },
 				how: { type: "string", enum: ["said", "confirmed", "relayed"], description: "How it got here (default said)" },
 				topic: { type: "string", description: "2-5 words: what it governs" },
 				replaces: { type: "array", items: { type: "string" }, description: "Keys of standing asks this changes" },
@@ -322,7 +322,7 @@ export const standingTool = ({ harness, home }) =>
 				cursor = page.next;
 			} while (cursor && mine.length < RECENT);
 			mine.sort((a, b) => b.id - a.id);
-			const whose = how === "relayed" ? "relayed messages" : "Max's recent messages";
+			const whose = how === "relayed" ? "relayed messages" : "The user's recent messages";
 			const m = args.id !== undefined ? mine.find((x) => x.id === args.id) : mine.find((x) => !x.via && verbatim(args.quote, x.text));
 			if (!m) throw new Error(`standing: ${args.id !== undefined ? `no message ${args.id} among the ${whose} in this thread` : `those words aren't in any of the ${whose} in this thread`}; quote exactly`);
 			const { list: _list, ...ask } = args;

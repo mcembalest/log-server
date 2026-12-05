@@ -126,10 +126,10 @@ const API_TOKEN = ensureToken(tokenFile());
 	learn();
 }
 // The run ledger (heal.mjs, log_state "heal"): each run's start, end and why it ended, for /api/health, the notice to
-// Max after an unplanned restart, and the crash-loop brake: after 3 fast unplanned exits in a row, check that every
+// The user after an unplanned restart, and the crash-loop brake: after 3 fast unplanned exits in a row, check that every
 // live document replays before opening the Session, and set aside a broken pi.live tail (copied to repair/ first).
 const startedAt = Date.now();
-let settleMs; // how long this run holds before telling Max about the exits before it (startRun: past the last run's length)
+let settleMs; // how long this run holds before telling the user about the exits before it (startRun: past the last run's length)
 {
 	const run = startRun(home, startedAt, 15_000);
 	settleMs = run.settleMs;
@@ -174,7 +174,7 @@ const heal = (reason, error) => {
 	const cause = error?.cause ?? error;
 	const said = `${reason}: ${cause?.name && cause.name !== "Error" ? `${cause.name}: ` : ""}${cause?.message ?? cause}`;
 	// A braked run that fails on its loop's cause again would only come back to it: it stays up (health says failed),
-	// tells Max once, and exits after HOLD_MS to try again, so a loop is a restart every 15 min, not every minute.
+	// tells the user once, and exits after HOLD_MS to try again, so a loop is a restart every 15 min, not every minute.
 	const h = holding(home, said);
 	if (h) {
 		held = { ...h, at: Date.now() };
@@ -303,7 +303,7 @@ registry.install(
 		name: "rexcel",
 		tools: [todoTool, historyTool({ harness: () => harness }), standingTool({ harness: () => harness, home }), keysTool({ db: keysDb }), memoryTool({ db: memDb }), incidentTool({ harness: () => harness }), listenerTool],
 		// Every compaction, in every thread, is lossless and makes no model call: pi's verbatim tail plus a fixed text of
-		// the thread's open todos and Max's own messages from the replaced range (compaction.mjs); scripts search the
+		// the thread's open todos and the user's own messages from the replaced range (compaction.mjs); scripts search the
 		// rest, verbatim in log.sqlite, with tools.history (history.mjs).
 		hooks: [
 			compactionHook({
@@ -318,7 +318,7 @@ registry.install(
 			section(
 				"preamble",
 				() =>
-					"You are Max's Log: his personal log, and the agent he talks to. " +
+					"You are the user's Log: his personal log, and the agent he talks to. " +
 					"Be brief.",
 				{ tag: false },
 			),
@@ -330,7 +330,7 @@ registry.install(
 					"`rexcel set ADDR '> what to do, with the context it needs' --cwd DIR` messages the agent in cel ADDR " +
 					"(starting claude there if it is a shell); it runs contained (an Apple container, in a worktree of the repo DIR is " +
 					"in, landed by whoever set it with `rexcel land JOB`) unless you add --uncontained, which jobs that use rex, rexcel, " +
-					"the log server, launchd, the Keychain, Max's Google, Scan or the live web build need; a DIR outside a git repo " +
+					"the log server, launchd, the Keychain, the user's Google, Scan or the live web build need; a DIR outside a git repo " +
 					"is refused unless --uncontained. `rexcel set ADDR 'command'` runs a shell command; `rexcel rm ADDR` " +
 					"ends a job early and closes a cel a formula grew, once idle. A formula that reads a cel with -b ADDR reruns when " +
 					"that cel settles. " +
@@ -348,7 +348,7 @@ registry.install(
 					"formulas, not rex send or rex split, so the formula bar always says why a cel exists. To reuse a cel for a new job " +
 					"just set it (--replace while its job still works): the engine restarts its own " +
 					"agent in the new folder; never rex send /exit. rexcel set refuses a cel running a program no formula started " +
-					"(Max's own session); --take only when Max says so. Addresses: x digits left " +
+					"(the user's own session); --take only when the user says so. Addresses: x digits left " +
 					"of the dot, y digits right of it, origin lower-left; a side-by-side split adds an x digit (left 0, right 1), a " +
 					"stacked split a y digit (bottom 0, top 1), each further from the dot; a formula for an address one digit from " +
 					"an existing cel grows the sheet there. Read a cel with `rex capture -b ADDR --trim`.",
@@ -386,28 +386,28 @@ registry.install(
 				"memory",
 				() =>
 					"Long-term memory is the `memory` table in log.sqlite (tools.memory: list, read, search, write with cites). " +
-					"List the topics (tools.memory {list}) before relying on older conversation. When Max states a durable preference, goal, deadline, " +
+					"List the topics (tools.memory {list}) before relying on older conversation. When the user states a durable preference, goal, deadline, " +
 					"interest, decision, or fact about himself, write the right small topic and cite his entry id. " +
-					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; Max's messages are kind log.user ` +
+					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; the user's messages are kind log.user ` +
 					"with data.text/at/from; compaction markers are kind pi.compaction). Look things up there rather than guessing. " +
 					`Backups (daily, ~/Code/log/backup.mjs): ${BACKUP_DIR}, mirrored to Cloudflare R2 bucket rexcel-backups. ` +
 					"Rex updates (the app build, the CLI and the docs) come from the Rex thread's `software` listener, as [event · listener …] notes; never install updates. " +
-					"A message starting `[memory] correct the context: ` is Max correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite his message), " +
+					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite his message), " +
 					"and if the fix must hold, pin it with `node ~/Code/log/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
-					"If, after a compaction, you notice you asked Max something already answered, redid finished work, or broke a standing ask, record it with tools.incident({ what, entries }) citing the entry ids involved.",
+					"If, after a compaction, you notice you asked the user something already answered, redid finished work, or broke a standing ask, record it with tools.incident({ what, entries }) citing the entry ids involved.",
 			),
 			// Latent messages (briefs/BRIEF-latent.md): in every thread (the registry is shared), notes and drop-ins fold out
-			// of Max's view, and so does a reply ending in exactly `·` (the view's quiet signal, web/src/App.tsx foldLatent).
+			// of the user's view, and so does a reply ending in exactly `·` (the view's quiet signal, web/src/App.tsx foldLatent).
 			section(
 				"latent",
 				() =>
 					"Latent messages: a job or event note (`[job · …]`, `[event · …]` and other watcher, timer and update notes) and a " +
-					"third-person message from another thread are latent: Max's view folds them out of sight. When your turn answers " +
-					"only latent messages and has nothing for Max (no gate or decision, no discovery, no failure you can't settle, no " +
+					"third-person message from another thread are latent: the user's view folds them out of sight. When your turn answers " +
+					"only latent messages and has nothing for the user (no gate or decision, no discovery, no failure you can't settle, no " +
 					"answer he is waiting for), do what it needs without narrating and end the turn with a final text of exactly `·`: " +
 					"the view folds that quiet turn, tool steps and all, with the messages that caused it. Otherwise write as usual, " +
-					"and the turn shows. A message that asks for Max (a flag, a question or decision for him) always shows, and so " +
-					"does anything you decide in his place. Never answer Max's own message with `·`.",
+					"and the turn shows. A message that asks for the user (a flag, a question or decision for him) always shows, and so " +
+					"does anything you decide in his place. Never answer the user's own message with `·`.",
 				{ tag: false },
 			),
 			// Pinned memory topics (memory.mjs), in full as of the conversation's last compaction, and what changed in them
@@ -415,7 +415,7 @@ registry.install(
 			// tokens to every warm thread. Read before every model request.
 			section("pinned", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).pinned),
 			section("pinned-changes", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).changes, { tag: false }),
-			// Max's standing asks for this thread's work, in his words (standing.mjs, BRIEF-standing-asks.md): rows of log.sqlite outside
+			// The user's standing asks for this thread's work, in his words (standing.mjs, BRIEF-standing-asks.md): rows of log.sqlite outside
 			// compaction, read before every request; never omitted, so it never arrives later as a new section.
 			section("standing", (input) => standingSection(home, input.conversationId)),
 			// The keys (keys.mjs), in every thread; as of the newest compaction, so the cache holds between them.
@@ -465,7 +465,7 @@ watchWriters(storage, dbPath, (stored, ours) => {
 	heal("second writer", new Error(`log.sqlite next_id ${stored} > ours ${ours}`));
 }, 15_000);
 const root = await harness.root(ctx, { agent: { model: envModel || MODELS.Opus } });
-// A thread's open todos for its compaction text (compaction.mjs threadTodos): those it owns on Max's one list, and its
+// A thread's open todos for its compaction text (compaction.mjs threadTodos): those it owns on the user's one list, and its
 // own plan's.
 const openTodos = async (cid) =>
 	threadTodos({
@@ -494,7 +494,7 @@ const setModel = async (name) => {
 // (media.mjs) follow the text as image content; any other attached file is named after it by path, for
 // log to read with its tools. The entry keeps all their /media URLs, in `images` (the name predates documents).
 const USER = "log.user";
-// Notes from the cel event watcher (events.mjs), shown as system lines, never as Max's.
+// Notes from the cel event watcher (events.mjs), shown as system lines, never as the user's.
 const EVENT = "log.event";
 const stamp = (at) => {
 	const p = Object.fromEntries(
@@ -507,7 +507,7 @@ const stamp = (at) => {
 	);
 	return `${p.weekday} ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${p.timeZoneName}`;
 };
-// via "card": a live block's log.send, after Max's click in it (App.tsx LiveBlock): the words are the block's, which a
+// via "card": a live block's log.send, after the user's click in it (App.tsx LiveBlock): the words are the block's, which a
 // thread wrote, so the model reads them marked "(via a card) " and the entry keeps data.via, for the standing ledger and
 // the compaction's verbatim block to tell apart from his typing (briefs/BRIEF-origin-split-2.md).
 const VIA_CARD = "(via a card) ";
@@ -590,7 +590,7 @@ const text = (message) =>
 // either marks its turn stopped.
 const ABORTED_TOOL = /^<harness>\n\[error\] Tool \S+ was aborted/;
 // A message's id is its entry's id: stable, and increasing through the whole history.
-// A compaction sits where it happened, as a grey line that opens to its text (todos, Max's messages, the history line).
+// A compaction sits where it happened, as a grey line that opens to its text (todos, the user's messages, the history line).
 const COMPACTION = "pi.compaction";
 // pi-durable wraps the text in its own prefix and <summary> tags; the line shows only the text.
 const SUMMARY = /^[\s\S]*?<summary>\n?|\n?<\/summary>[\s\S]*$/g;
@@ -788,7 +788,7 @@ view.start(async (call) => {
 });
 
 // An empty answer (BRIEF-server-heal-2.md: 11-18 17:15, entry 61768: stopReason "stop", no content, 8 output tokens,
-// after Max had waited 3 hours) is retried once; a second one, or a retry that fails, says so plainly in the chat.
+// after the user had waited 3 hours) is retried once; a second one, or a retry that fails, says so plainly in the chat.
 // Aborted answers are not empty answers (Stop, a steer, a restart: 61757, 61763), and an error has its own Retry.
 let emptyRetry; // the empty answer's entry id while its retry runs
 let retryPlaced = false; // the retry's input is in the chat: the next answer is the retry's
@@ -811,7 +811,7 @@ function onAnswer(entry) {
 		retryPlaced = false;
 		console.log(`log: empty answer ${entry.id} (${how}); retrying once`);
 		// An input, not a "continue": after a finished turn pi has nothing to continue (it sends no request).
-		const note = `${RETRY_NOTE} (${how}). Answer Max's last message again.`;
+		const note = `${RETRY_NOTE} (${how}). Answer the user's last message again.`;
 		setTimeout(() => Promise.resolve(root.submit({ type: "input", content: note, entry: { kind: EVENT, data: { text: note, at: Date.now() } }, whenBusy: "followUp" }, ctx)).catch((e) => console.log("log: empty-answer retry failed", e?.message ?? e)), 300);
 		return;
 	}
@@ -819,7 +819,7 @@ function onAnswer(entry) {
 	retryPlaced = false;
 	const line = `Log's answer came back empty twice (last: ${how}). Nothing was said; send your message again or tap Retry.`;
 	console.log(`log: ${line}`);
-	tellMax(line, "failed");
+	tellUser(line, "failed");
 }
 
 // Turn a queued follow-up into a steer: withdraw it, submit it again as a steer, and interrupt the run's current step
@@ -935,7 +935,7 @@ const runBackup = () =>
 runBackup();
 setInterval(runBackup, 3_600_000).unref();
 keepFresh({ dbPath, storePath: `${home}/semantic.sqlite` });
-// Recall (recall.mjs): memory and Max's past words near a new message of his ride along with it, in the threads listed in
+// Recall (recall.mjs): memory and the user's past words near a new message of his ride along with it, in the threads listed in
 // <home>/recall.json.
 const recaller = openRecall({ dbPath, home });
 const recalled = async (draft, thread) => (draft ? { ...draft, content: withRecall(draft.content, await recaller.recall(draft.entry.data.text, thread)) } : draft);
@@ -988,7 +988,7 @@ const WORKERS_ROLE =
 	"(You are the Workers thread: [job] notes come to you. Keep the sheet showing only work in flight (`rexcel rm` cels " +
 	"whose work is reported); a job's own thread follows and lands it, and threads restart what they change themselves. " +
 	"Outcome lines for todos go to the Todos thread (artifact tell {id: 16694}). Tell the main chat (artifact tell {id: 1}) " +
-	"only what is worth Max's attention. Otherwise end quietly with `·`.)";
+	"only what is worth the user's attention. Otherwise end quietly with `·`.)";
 const events = startEvents({
 	home,
 	session: SHEET,
@@ -1027,7 +1027,7 @@ const sweep = () =>
 		const r = sweepGates(doc.items ?? [], Date.now(), gateConfig(home));
 		if (r.changed) doc.items = r.items;
 	}, ctx);
-// Max's taps the Todos thread left PENDING_MS without acting on turn into "not handled" (expirePending, todos.mjs).
+// The user's taps the Todos thread left PENDING_MS without acting on turn into "not handled" (expirePending, todos.mjs).
 const expire = () =>
 	todos.some((t) => t.pending) &&
 	root.commit(async (tx) => {
@@ -1071,18 +1071,18 @@ const todoDetail = todoView({ todos: () => todos, messages: () => messages, thre
 const jobsView = handleJobs(jobStore);
 // The job behind a commit (its Job trailer): GET /api/why/<repo>/<commit>, what `rexcel why` prints, as JSON.
 const whyView = handleWhy(home);
-// The Todos memo thread (artifact 16694, in the Log room) keeps Max's one list and gets the daily todo notes.
+// The Todos memo thread (artifact 16694, in the Log room) keeps the user's one list and gets the daily todo notes.
 const TODOS_THREAD = 16694;
 sharedList.root = root.id;
 for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads and the Log room write the same shared list
 sharedList.ids = () => new Set(todos.map((t) => t.id));
 const TODOS_ROLE =
-	"(You are the Todos thread: this came to you, not the main chat. Your todo tool edits Max's one list. Handle it here: " +
-	"for Max's answer to a gate, do what he chose if you can (the gate's detail says what), or else tell the main chat exactly what he chose. " +
+	"(You are the Todos thread: this came to you, not the main chat. Your todo tool edits the user's one list. Handle it here: " +
+	"for the user's answer to a gate, do what he chose if you can (the gate's detail says what), or else tell the main chat exactly what he chose. " +
 	"Tell the main chat only what is worth it, case by case, with artifact tell {id: 1, text}; the main chat decides what to do " +
-	"with it, including whether to tell Max. Workers' [job] notes go to the Workers thread (16685). " +
+	"with it, including whether to tell the user. Workers' [job] notes go to the Workers thread (16685). " +
 	"A message marked (via a card) is a live block's text after his click, not his typing.)";
-// Max's word on todo `id` (draft: its input), to the Todos thread with the todo as it stands. mark: it shows on the todo
+// The user's word on todo `id` (draft: its input), to the Todos thread with the todo as it stands. mark: it shows on the todo
 // at once (pending, todos.mjs), so every open view sees the tap landed; the Todos thread's next todo write clears it
 // (briefs/BRIEF-todo-ack.md). A card's words don't mark it: a live block can't take a gate off his list. note: what the
 // server adds (an approval it wrote). false when there is no Todos thread (the word goes to the main chat).
@@ -1152,7 +1152,7 @@ const costGate = async () => {
 	for (const o of opened) {
 		const note =
 			`cost gate opened on todo ${o.id} "${o.text}": $${o.usd.toFixed(2)}${o.cap ? `, past its cap of $${o.cap}` : ", past $100"}. ` +
-			`Max answers [todo ${o.id}] Keep going / Cap at $N / Stop. Keep going: remove the gate. Cap at $N: remove it and send cap: N. ` +
+			`The user answers [todo ${o.id}] Keep going / Cap at $N / Stop. Keep going: remove the gate. Cap at $N: remove it and send cap: N. ` +
 			`Stop: stop its work and close it with an outcome saying so.\n${TODOS_ROLE}`;
 		console.log(`log: ${note.split("\n")[0]}`);
 		const conv = await harness.conversation(TODOS_THREAD, ctx).catch(() => undefined);
@@ -1260,7 +1260,7 @@ const serve = async (req, res) => {
 	// origin.mjs frontDoor, before any route: what others wrote is served on the embed origin only (a 302 there); a
 	// state-changing request comes from the web view itself (sameOrigin) or carries the local token, or is refused
 	// (another site, a page on the embed origin, a sandboxed frame's "null", a script without the token).
-	// A plugin route that checks its own caller (voice.mjs: Max's tailnet login) comes before the page-origin check.
+	// A plugin route that checks its own caller (voice.mjs: the user's tailnet login) comes before the page-origin check.
 	if (plugins.ownsAuth(url.pathname) && (await plugins.handle(req, res, url, { json, body, send }))) return;
 	if (frontDoor(req, res, url, API_TOKEN)) return;
 	// Health (heal.mjs): the Session ok or failed, the last error, uptime, restarts today.
@@ -1298,7 +1298,7 @@ const serve = async (req, res) => {
 	}
 	if (url.pathname === "/api/send" && req.method === "POST") {
 		// With dryRun it answers the input it would submit (images as their size), and submits nothing.
-		// via "card": from a live block, after Max's click in it (App.tsx LiveBlock); marked for the model and kept on the
+		// via "card": from a live block, after the user's click in it (App.tsx LiveBlock); marked for the model and kept on the
 		// entry (userInput).
 		const { text: raw, replyTo, images: srcs, dryRun, nonce, via: how } = JSON.parse(await body(req));
 		const via = how === "card" ? "card" : undefined;
@@ -1312,12 +1312,12 @@ const serve = async (req, res) => {
 			const content = typeof draft.content === "string" ? draft.content : draft.content.map((c) => (c.type === "image" ? { type: "image", mimeType: c.mimeType, bytes: c.data.length } : c));
 			return json(req, res, { content, entry: draft.entry });
 		}
-		// Max's word on a todo ([todo <id>] …, from a gate's buttons or the todo modal) goes to the Todos thread, which keeps
+		// The user's word on a todo ([todo <id>] …, from a gate's buttons or the todo modal) goes to the Todos thread, which keeps
 		// his list.
 		// The thread gets the todo as it stands, acts, and tells the main chat if needed.
 		const tagged = /^\[todo ([^\]\s]+)\]/.exec(input);
 		const said = tagged && input.slice(tagged[0].length).trim();
-		// Timed: Max saw todo buttons hang at a tap (12-01 07:51); a slow one is logged so the cause shows next time.
+		// Timed: the user saw todo buttons hang at a tap (12-01 07:51); a slow one is logged so the cause shows next time.
 		const t0 = Date.now();
 		if (tagged && (await todoWord(tagged[1], said, draft, { mark: !!said && !via }))) {
 			if (Date.now() - t0 > 400) console.log(`log: slow todo tap ${tagged[1]}: ${Date.now() - t0} ms`);
@@ -1433,9 +1433,9 @@ const serve = async (req, res) => {
 		if (!call) return res.writeHead(404).end();
 		return json(req, res, call);
 	}
-	// What waits on Max, for the menu bar: open todos with a gate (his decision), newest last. Cel states aren't here;
-	// those are log's to handle (events.mjs wakes log), and only become Max's as a gate.
-	// Parked gates aren't counted. count is what the cap is about; closedPerDay, Max's rate over
+	// What waits on the user, for the menu bar: open todos with a gate (his decision), newest last. Cel states aren't here;
+	// those are log's to handle (events.mjs wakes log), and only become the user's as a gate.
+	// Parked gates aren't counted. count is what the cap is about; closedPerDay, the user's rate over
 	// the last 7 days, from the todo tool's history (cached 10 min), so the cap can be judged against it (L = λW).
 	// overdue: open items whose due day has passed.
 	if (url.pathname === "/api/needs") {
@@ -1443,7 +1443,7 @@ const serve = async (req, res) => {
 		if (!(closedCache.at > Date.now() - 600_000)) closedCache = { at: Date.now(), value: closedPerDay(dbPath) };
 		return json(req, res, { needs: gates.length, gates, count: gateCount(todos), overdue: overdueOf(todos).length, cap: gateConfig(home).cap, closedPerDay: closedCache.value ?? null });
 	}
-	// Max's star on a todo: instant, no LLM turn. On notes the owner thread once; off is silent.
+	// The user's star on a todo: instant, no LLM turn. On notes the owner thread once; off is silent.
 	const star = url.pathname.match(/^\/api\/todos\/([^/]+)\/priority$/);
 	if (star && req.method === "POST") {
 		const id = decodeURIComponent(star[1]);
@@ -1474,10 +1474,10 @@ const serve = async (req, res) => {
 		let notified = false;
 		if (item.priority && !prevPriority) {
 			const target = ownerId(item.owner, root.id);
-			const note = `Max starred todo ${item.id} ("${item.text}") as priority.${wasSomeday ? " (Unparked from Someday.)" : ""}\n${todoLine(item)}`;
+			const note = `The user starred todo ${item.id} ("${item.text}") as priority.${wasSomeday ? " (Unparked from Someday.)" : ""}\n${todoLine(item)}`;
 			try {
 				const conv = await harness.conversation(target, ctx);
-				await conv.submit({ ...thirdInput(note, "Max (Todos star)"), whenBusy: "followUp" }, ctx);
+				await conv.submit({ ...thirdInput(note, "The user (Todos star)"), whenBusy: "followUp" }, ctx);
 				notified = true;
 			} catch (e) {
 				console.log("log: priority note failed", e.message);
@@ -1505,10 +1505,10 @@ const serve = async (req, res) => {
 		const at = Number(r.at) || Date.now();
 		const screen = r.screen === "an artifact" ? `artifact ${to} "${name}"` : r.title && r.title !== r.screen ? `${r.screen}, ${r.title}` : r.screen;
 		const on = `${screen}${r.item && r.screen !== "an artifact" ? ` (${r.item})` : ""}${r.tab ? `, tab ${r.tab}` : ""}`;
-		const where = `\n\n(Screen: ${r.url ?? "?"}. Answer Max there; pass it to the Log room ${LOG_ROOM} with artifact tell when it isn't yours or spans systems.)`;
-		await conv.submit({ ...thirdInput(`From Max, on ${on}: ${said}${to === root.id ? "" : where}`, "Something's wrong", at), whenBusy: "followUp" }, ctx);
+		const where = `\n\n(Screen: ${r.url ?? "?"}. Answer the user there; pass it to the Log room ${LOG_ROOM} with artifact tell when it isn't yours or spans systems.)`;
+		await conv.submit({ ...thirdInput(`From the user, on ${on}: ${said}${to === root.id ? "" : where}`, "Something's wrong", at), whenBusy: "followUp" }, ctx);
 		const copy = to !== root.id && to !== LOG_ROOM && (await harness.conversation(LOG_ROOM, ctx).catch(() => undefined));
-		if (copy) await copy.submit({ ...thirdInput(`Copy: Max on ${on} → ${name} (${to}): ${said.replace(/\s+/g, " ").slice(0, 160)}`, "Something's wrong", at), whenBusy: "followUp" }, ctx);
+		if (copy) await copy.submit({ ...thirdInput(`Copy: the user on ${on} → ${name} (${to}): ${said.replace(/\s+/g, " ").slice(0, 160)}`, "Something's wrong", at), whenBusy: "followUp" }, ctx);
 		return json(req, res, { to, name, ...(copy && { copy: LOG_ROOM }) });
 	}
 	if (url.pathname === "/api/explorer" && req.method === "GET")
@@ -1531,7 +1531,7 @@ const serve = async (req, res) => {
 	if (await handleMemory(req, res, url, { json, dbPath, body })) return;
 	if (await (mentions ??= makeMentions({ dbPath, title: artifacts.title }))(req, res, url, { json })) return; // which threads mention a file (mentions.mjs)
 	if (await handleView(req, res, url, { json, body, home })) return; // every view's remembered state, to log_state "view" (view.mjs)
-	if (await handleUse(req, res, url, { home, sender })) return; // how Max uses the view, to log_state "use" (use.mjs)
+	if (await handleUse(req, res, url, { home, sender })) return; // how the user uses the view, to log_state "use" (use.mjs)
 	const file = normalize(join(dist, url.pathname === "/" || plugins.isSpaPath(url.pathname) ? "index.html" : url.pathname));
 	if (!file.startsWith(dist)) return res.writeHead(403).end();
 	try {
@@ -1586,7 +1586,7 @@ console.log(`log: http://localhost:${PORT}`);
 }
 
 // One row in the main chat (written, not sent: it doesn't wake log) and one push.
-function tellMax(line, tag = "restarted") {
+function tellUser(line, tag = "restarted") {
 	if (!harness.failure)
 		Promise.resolve(root.submit({ type: "write", entry: { kind: EVENT, data: { text: `[event · ${tag}] ${line}`, at: Date.now() } } }, ctx)).catch((e) => console.log("log: note failed", e?.message ?? e));
 	push.notify(line, "log-heal");
@@ -1595,7 +1595,7 @@ function tellMax(line, tag = "restarted") {
 setInterval(() => {
 	if (healing || harness.failure) return;
 	for (const d of quarantineNews(home))
-		tellMax(
+		tellUser(
 			d.served
 				? `Log set aside ${d.skipped.length} change${d.skipped.length === 1 ? "" : "s"} to document ${d.id} (${d.kind}) that wouldn't load (${d.error}) and kept going; the rest of it is intact.`
 				: `Document ${d.id} (${d.kind}) won't load (${d.error}); log skips it and kept going. What uses it fails until it is repaired (node heal.mjs check).`,
@@ -1603,13 +1603,13 @@ setInterval(() => {
 		);
 }, 5000).unref();
 // A message that waits too long (11-18: "i booked my nyc atl flights" sat in the inbox from 14:11 to 17:19, and two
-// copies of the 14:11 choice to 17:15, while the Session was dead): after HELD_MS in the inbox, Max is told once, with why.
+// copies of the 14:11 choice to 17:15, while the Session was dead): after HELD_MS in the inbox, the user is told once, with why.
 const HELD_MS = 5 * 60_000;
 const heldTold = new Set();
 setInterval(() => {
 	const now = Date.now();
 	// Only while the chat is silent too: a long run that is working keeps its queue, as it should.
-	if ((healing && !held) || now - lastActivity < HELD_MS) return; // a hold keeps watching: Max hears by push
+	if ((healing && !held) || now - lastActivity < HELD_MS) return; // a hold keeps watching: the user hears by push
 	for (const item of inbox(viewValue)) {
 		const at = item.entry?.data?.at;
 		if (item.entry?.kind !== USER || !at || now - at < HELD_MS || heldTold.has(item.id)) continue;
@@ -1622,7 +1622,7 @@ setInterval(() => {
 				: "log hasn't picked it up; send it again";
 		const line = `Not delivered yet: "${t.length > 80 ? t.slice(0, 80) + "…" : t}" (sent ${new Date(at).toTimeString().slice(0, 5)}, waiting ${Math.round((now - at) / 60_000)} min): ${why}.`;
 		console.log(`log: held: ${item.id}: ${line}`);
-		tellMax(line, "held");
+		tellUser(line, "held");
 	}
 }, 30_000).unref();
 
@@ -1701,7 +1701,7 @@ rex?.on("up", ({ restarted, from, version }) => {
 			if (e && tries > 1) return void setTimeout(() => reopen(tries - 1), 5000);
 			const what = e ? `open.lua failed (${(err || e.message).trim().split("\n").at(-1)})` : "macro bar retyped by open.lua";
 			console.log(`rex: after restart, ${what}`);
-			const note = `[event · Rex server restarted${from ? ` ${from} -> ${version}` : ""}] Every block came back as a plain shell; ${what}. Worker cels are plain shells now: restart any whose task isn't done. (Rexcel, not Max.)`;
+			const note = `[event · Rex server restarted${from ? ` ${from} -> ${version}` : ""}] Every block came back as a plain shell; ${what}. Worker cels are plain shells now: restart any whose task isn't done. (Rexcel, not the user.)`;
 			const at = Date.now();
 			Promise.resolve(root.submit({ type: "input", content: note, entry: { kind: EVENT, data: { text: note, at } }, whenBusy: "followUp" }, ctx)).catch((x) =>
 				console.log("log: restart note failed", x),

@@ -12,7 +12,7 @@
 // - A crash-loop brake. Each run is a row in log_state "heal" (state.mjs); after 3 fast unplanned exits in a row the next start
 //   first checks every live document replays (docsCheck), sets aside the bad tail of a pi.live one (copied to
 //   $LOG_HOME/repair first) and records what it found.
-// - What to tell Max (notice()) and GET /api/health (health()).
+// - What to tell the user (notice()) and GET /api/health (health()).
 //
 // Added 11-18 evening (BRIEF-server-heal-2.md), after a debug copy on old code wrote one bad delta into doc 16686
 // (conversation 16685's pi.live) at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
@@ -142,7 +142,7 @@ export function startRun(home, now = Date.now(), settle = 15_000) {
 }
 
 // Whether this run, braked for a loop with this cause, should hold instead of exiting on it: it would only come back
-// to the same failure. Records it on the run; first: true the first time this cause is held (tell Max then only).
+// to the same failure. Records it on the run; first: true the first time this cause is held (tell the user then only).
 export function holding(home, error) {
 	const s = readState(home);
 	const me = s.runs.findLast((r) => r.pid === process.pid && r.end === undefined);
@@ -178,7 +178,7 @@ export function markRun(home, fields) {
 	writeState(home, s);
 }
 
-// What to tell Max now that this run is up: the unplanned exits since the last notice, as one line, or undefined.
+// What to tell the user now that this run is up: the unplanned exits since the last notice, as one line, or undefined.
 // Marks them told. "back in Ns": from the last of those exits to this run's ready.
 // Each exit is told once (r.told), whenever the run after it held. Before 11-18 evening it kept `noticed` = its own
 // start and told only runs that started after that, which excluded the exit it was there to tell about.
@@ -281,7 +281,7 @@ const storageFault = (e) => (typeof e?.code === "string" && e.code.startsWith("E
 // - pi.live, read at "current": served without the deltas that don't apply. Later deltas are made against that value,
 //   so it replays the same way every time, until the next base makes the skipped ones moot.
 // - anything else: that read fails with a StorageRequestError, which pi-durable fails only the call for.
-// Each new quarantine is logged and kept in $LOG_HOME/quarantine.json; quarantineNews() hands it out once to tell Max.
+// Each new quarantine is logged and kept in $LOG_HOME/quarantine.json; quarantineNews() hands it out once to tell the user.
 export function quarantineDocs(storage, home) {
 	const t = storage.schema.tables;
 	const orig = storage.materializeDocument.bind(storage);

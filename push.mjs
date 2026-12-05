@@ -4,7 +4,7 @@
 //
 // When: a new gate, and nothing else. A gate is new when an open one appears or its
 // text changes (todos.mjs's gateAt), and it is pushed once, whether or not a view of log is visible. Not for a parked
-// gate, one Max has already tapped (pending), or one rewritten with the same text. Each push: title = the todo's text, body = the gate and its choices, url =
+// gate, one the user has already tapped (pending), or one rewritten with the same text. Each push: title = the todo's text, body = the gate and its choices, url =
 // /#todo/<id> (opens its modal), and a topic of its own so one gate's push never replaces another's. Replies aren't pushed.
 //
 // GET /api/push/key → { key } · POST /api/push/subscribe <PushSubscription JSON> · POST /api/push/unsubscribe

@@ -1,7 +1,7 @@
 // A thread's panels:
 // live things the thread pinned above its own chat (panels.mjs; the artifact tool's panel action). An artifact at its
 // newest version, a cel's terminal, or one of Log's views for this thread. Each folds to its title line; the fold is
-// remembered per thread (useView). Max can unpin one here; the thread pins.
+// remembered per thread (useView). The user can unpin one here; the thread pins.
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react"
 import { ChevronDown, ChevronRight, Maximize2, X } from "lucide-react"
 import Markdown from "react-markdown"
@@ -125,7 +125,7 @@ function ArtifactBody({ id, version, type, height }: { id: number; version: numb
   )
 }
 
-// Now: the open fronts, one line each. Gates first (Max's move, amber), then what is active, newest touched first.
+// Now: the open fronts, one line each. Gates first (the user's move, amber), then what is active, newest touched first.
 function Now({ todos }: { todos?: Todo[] }) {
   if (!todos) return <div className="border-t px-3 py-2 text-meta text-muted-foreground">Only in the main chat.</div>
   const open = todos.filter((t) => t.status !== "done" && !t.someday && !t.parked && (t.gate || t.status === "active"))

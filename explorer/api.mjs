@@ -1,7 +1,7 @@
 // GET /api/explorer?since=ms: Log's inner movements, read-only from log.sqlite, for the explorer view (UI 25243).
-// nodes: Max, every thread (artifact or room) and the stores, each {id, name, kind: mind|thing, home, top}; top is the
+// nodes: the user, every thread (artifact or room) and the stores, each {id, name, kind: mind|thing, home, top}; top is the
 // room under the main chat that a thread rolls up to. moves: [{at, from, to, kind, e, cel?}], one per message that
-// started a turn (Max, a tell, an event) and per tool call that reached a store (a commit, a job, a memory write,
+// started a turn (the user, a tell, an event) and per tool call that reached a store (a commit, a job, a memory write,
 // an artifact write). woke: turn starts per thread in the window.
 import { DatabaseSync } from "node:sqlite";
 
@@ -98,7 +98,7 @@ export const explorer = ({ dbPath, rooms, items, since, decisions }) => {
 		const nodes = [...ids].map((id) => ({ ...nodeOf(id), ...(order.has(id) && { order: order.get(id) }) }));
 		return { since, now: Date.now(), nodes, moves: kept, woke };
 		function nodeOf(id) {
-			if (id === "max") return { id, name: "Max", kind: "mind" };
+			if (id === "max") return { id, name: "User", kind: "mind" };
 			if (STORES[id]) return { id, name: STORES[id], kind: "thing" };
 			if (id === 1) return { id, name: "the main chat", kind: "mind" };
 			const t = things.get(id);

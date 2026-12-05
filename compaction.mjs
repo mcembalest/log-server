@@ -1,6 +1,6 @@
 // How log's context compacts (BRIEF-lossless-switch.md): losslessly, with no model call. pi chooses the cut and keeps a
 // verbatim recent tail (everything from `firstKept` on); the hook replaces the range before it with a short fixed text
-// that this code builds (compactionText): the thread's open todos, Max's own messages from the replaced range verbatim,
+// that this code builds (compactionText): the thread's open todos, the user's own messages from the replaced range verbatim,
 // and one line pointing at log.sqlite, where every entry stays verbatim and tools.history (history.mjs) searches it.
 // Pinned files, the standing-asks ledger (standing.mjs) and the keys (keys.mjs) already reach every request as system
 // sections, so the text does not copy them. When it compacts (the 45k-150k band) is cost.mjs.
@@ -25,7 +25,7 @@ import { CompactionTask, hook } from "@earendil-works/pi-durable";
 //
 // The hook never throws and never returns nothing: pi-durable's hooks.each (scheduler.js ~2582) catches a throwing hook,
 // reports it, and with no decision falls through to its own model summarizer (compaction.js select -> summarize), which
-// would quietly bring back the model-written summary Max removed. So a text that fails to build becomes the bare
+// would quietly bring back the model-written summary the user removed. So a text that fails to build becomes the bare
 // history line (the verbatim tail is still pi's), and the error is logged once per process.
 export const HOLD_POLL_MS = 1_000;
 let textFailed = false;
@@ -68,7 +68,7 @@ const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 export const todoBrief = (t) =>
 	`- [${t.status ?? "pending"}] ${t.id}: ${oneLine(t.text)}${t.next ? ` · next: ${oneLine(t.next)}` : ""}${t.gate ? ` · gate: ${oneLine(t.gate)}` : ""}`;
 
-// The thread's open todos (owner = this thread, todos.mjs ownerOf): on Max's one list (`main`, the root conversation's
+// The thread's open todos (owner = this thread, todos.mjs ownerOf): on the user's one list (`main`, the root conversation's
 // Todos doc), those whose owner is `cid` ("main" for the root); for a thread other than the root, also its own plan's
 // (`own`, its Todos doc) items owned by it or by no one. Deduplicated by id, in list order.
 export const threadTodos = ({ cid, rootId, main = [], own = [] }) => {
@@ -89,7 +89,7 @@ export const compactionText = ({ todos = [], entries = [] } = {}) => {
 	return parts.join("\n\n");
 };
 
-// ---- Max's words, verbatim (BRIEF-compaction-memory.md) ----
+// ---- the user's words, verbatim (BRIEF-compaction-memory.md) ----
 //
 // His messages from the range the compaction replaces, exactly as he wrote them, each under its local send time and
 // device. "His messages" are log.user entries only: no third-person drop-ins (log.third), events, wake-ups or job
@@ -97,7 +97,7 @@ export const compactionText = ({ todos = [], entries = [] } = {}) => {
 // to this cut. Messages after the cut stay verbatim in the context anyway and are not repeated; the next compaction's
 // range starts at them, so each message lands in exactly one block. The block is capped at VERBATIM_MAX_TOKENS (pi-ai's
 // estimate): past it the newest are kept, with one line counting the older ones left out, which tools.history finds.
-export const VERBATIM_HEADING = "Max's messages since the last compaction (verbatim):";
+export const VERBATIM_HEADING = "The user's messages since the last compaction (verbatim):";
 export const VERBATIM_MAX_TOKENS = 4_000;
 const USER = "log.user";
 

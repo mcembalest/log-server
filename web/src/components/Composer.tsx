@@ -196,7 +196,7 @@ export function Composer({
       try {
         images = await Promise.all(attachments.map((a) => a.upload))
       } catch {
-        return // the failed one says so; it stays for Max to remove
+        return // the failed one says so; it stays for the user to remove
       } finally {
         setSending(false)
       }

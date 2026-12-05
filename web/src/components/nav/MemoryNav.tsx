@@ -42,7 +42,7 @@ const VIEWS = new Set(["summary", "history", "prompt"])
 const iconOf = (p: Part) => (p.id === "summary" ? <MessageSquareQuote /> : p.id === "history" ? <History /> : p.id === "prompt" ? <Code2 /> : <FileText />)
 const metaOf = (p: Part) => [HOW[p.how], sizeOf(p), p.desc].filter(Boolean).join(" · ")
 const lastChange = (data: MemoryData, path: string) => data.commits.find((c) => c.files.includes(path))
-const who = (by?: string) => (by === "max" ? "Max" : by === "import" ? "the import" : by && /^\d+$/.test(by) ? `thread ${by}` : by)
+const who = (by?: string) => (by === "max" ? "User" : by === "import" ? "the import" : by && /^\d+$/.test(by) ? `thread ${by}` : by)
 
 export function MemoryNav({ md, send, onClose }: { md: MarkdownSetup; send: (text: string) => Promise<unknown>; onClose: () => void }) {
   const [data, load] = useMemory()

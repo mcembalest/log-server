@@ -1,4 +1,4 @@
-// Recall (Memory 29753, todo memory-recall; main's audit 12-04 21:29: "reads barely happen", "no recall"): when Max
+// Recall (Memory 29753, todo memory-recall; main's audit 12-04 21:29: "reads barely happen", "no recall"): when the user
 // writes in a thread, the few memory paragraphs and past messages of his that are nearest in meaning ride along with
 // his message, as a small <recall> block with their sources (topic, entry id), so a thread meets what Memory holds
 // without having to think of reading it. It goes into the message itself, not the system prompt, so the prompt cache
@@ -75,7 +75,7 @@ export function openRecall({ dbPath, home }) {
 		}
 	};
 
-	// Bring the index up to date: live, unpinned topics by paragraph; Max's own messages (four words or more).
+	// Bring the index up to date: live, unpinned topics by paragraph; the user's own messages (four words or more).
 	let lastMemory = -1, lastEntry = Math.max(0, ...[...mem.values()].filter((x) => x.kind === "max").map((x) => Number(x.ref.slice(1))));
 	// One at a time: a second caller waits for the running one.
 	let refreshing;
@@ -133,7 +133,7 @@ export function openRecall({ dbPath, home }) {
 		return [...pick("memory"), ...pick("max")];
 	};
 
-	// The <recall> block for Max's message text in thread (empty when off, short, slow or nothing is near).
+	// The <recall> block for the user's message text in thread (empty when off, short, slow or nothing is near).
 	const recall = async (text, thread) => {
 		const t0 = Date.now();
 		thread = Number(thread);
@@ -150,9 +150,9 @@ export function openRecall({ dbPath, home }) {
 		try { appendFileSync(`${home}/recall.jsonl`, JSON.stringify({ at: t0, thread, ms: Date.now() - t0, ...(error && { error }), hits: hits.map((h) => ({ ref: h.ref, s: +h.s.toFixed(3) })) }) + "\n"); } catch {}
 		if (!hits.length) return "";
 		const lines = hits.map((h) =>
-			h.kind === "memory" ? `- memory ${h.ref}: ${clip(h.text)}` : `- Max, ${h.ref} (${day(h.at)}, thread ${h.thread}): "${clip(h.text)}"`,
+			h.kind === "memory" ? `- memory ${h.ref}: ${clip(h.text)}` : `- the user, ${h.ref} (${day(h.at)}, thread ${h.thread}): "${clip(h.text)}"`,
 		);
-		return `\n\n<recall>\nFrom Memory and Max's past messages, nearest in meaning to this message (found automatically, may be off; open the source before relying on it):\n${lines.join("\n")}\n</recall>`;
+		return `\n\n<recall>\nFrom Memory and the user's past messages, nearest in meaning to this message (found automatically, may be off; open the source before relying on it):\n${lines.join("\n")}\n</recall>`;
 	};
 	// A first index in the background, so the first recall doesn't wait for it.
 	setTimeout(() => refresh().catch((e) => console.log("log: recall index", e.message)), 5000).unref?.();

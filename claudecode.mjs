@@ -1,5 +1,5 @@
 // What Claude Code costs on this machine, read from its own session logs: ~/.claude/projects/<project>/<session>.jsonl
-// and <session>/subagents/**/*.jsonl. Every Claude Code session counts, Max's own and the workers', so this is the spend
+// and <session>/subagents/**/*.jsonl. Every Claude Code session counts, the user's own and the workers', so this is the spend
 // of the machine, not of one job. Read-only.
 //
 // - Each API message is counted once, by message.id. Claude Code writes a message once per content block with the

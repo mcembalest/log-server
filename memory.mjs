@@ -7,7 +7,7 @@
 //                             keeps its name: the newest memory rows, as { at, subject, files: ["memory:<topic>"] }.
 // - GET  /api/memory/summary  the latest compaction text in full, for the modal's compaction row (the path keeps its old name).
 // - GET  /api/memory/topic?topic=me/x[&raw=1]  a live topic: { topic, text, version, at, by, cites } (raw: the text alone).
-// - POST /api/memory/topic    { topic, text, base }: Max's edit in the Memory window, a new row with by "max"; base is
+// - POST /api/memory/topic    { topic, text, base }: the user's edit in the Memory window, a new row with by "max"; base is
 //                             the version he read (null for a new topic): 409 if the topic moved on since.
 // - POST /api/memory/pin      { path, pinned }: adds or removes a row of log.sqlite's `pins` table (pins.mjs); path is
 //                             a topic ("me/x", "memory:me/x" or "me/x.md"), stored as "<topic>.md".
@@ -90,7 +90,7 @@ export const pinnedSection = async () => {
 	if (p === null) return null;
 	const { files, skipped } = p;
 	if (!files.length && !skipped.length) return undefined;
-	const parts = ["Pinned memory topics, by Max (shown in full; these outrank the rest of your context where they disagree):"];
+	const parts = ["Pinned memory topics, by the user (shown in full; these outrank the rest of your context where they disagree):"];
 	for (const f of files) parts.push(`### ${f.path}\n${f.text.trimEnd()}`);
 	const over = skipped.filter((s) => s.reason !== "missing");
 	if (over.length) parts.push(`Also pinned, not loaded: over the pin budget (${PIN_CAP / 1000}k tokens); read them when relevant: ${over.map((s) => s.path).join(", ")}`);
@@ -216,7 +216,7 @@ const topics = (pins) => {
 	});
 };
 
-const who = (by) => (by === "max" ? "Max" : by === "import" ? "the import" : /^\d+$/.test(by) ? `thread ${by}` : by);
+const who = (by) => (by === "max" ? "User" : by === "import" ? "the import" : /^\d+$/.test(by) ? `thread ${by}` : by);
 // The newest rows, in the shape the window's Recent changes reads.
 const commits = () => recent(mem(), 5).map((r) => ({ at: r.at, subject: `${r.topic} ${r.deleted ? "deleted" : "written"} by ${who(r.by)}`, files: [`memory:${r.topic}`] }));
 

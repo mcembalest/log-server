@@ -1,6 +1,6 @@
 import { LIBRARY, type Modal } from "@/lib/modals"
 
-// The nav shell (BRIEF-nav.md): one way to navigate Artifacts, Memory and Library. On since Max's "Turn it on" (gate nav,
+// The nav shell (BRIEF-nav.md): one way to navigate Artifacts, Memory and Library. On since the user's "Turn it on" (gate nav,
 // 2026-11-14 12:50); a device with localStorage.nav = "0" keeps the old views, exactly as they were.
 export const navOn = (() => {
   try {

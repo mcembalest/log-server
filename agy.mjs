@@ -6,7 +6,7 @@
 // - Effort: log_state "neon" (state.mjs) {"effort": "high"} (low, medium, high, xhigh), set via session/set_config_option
 //   ("thought_level") before each prompt: no rebuild, no restart.
 // - Plan: the same file's "plan" says what pays for Neon (the contact card's switch, POST /api/neon): "pro" runs
-//   ~/.local/bin/agy-pro (Max's AI Pro sign-in, subscription quota, $0), "key" runs ~/.local/bin/agy-key (his paid
+//   ~/.local/bin/agy-pro (the user's AI Pro sign-in, subscription quota, $0), "key" runs ~/.local/bin/agy-key (his paid
 //   Gemini key, billed per token at NEON_KEY_PRICES; the answer's responseModel ends in "@key"). Read at each turn.
 //   Each wrapper has its own agy home, so a conversation begun on one plan is not resumed on the other.
 // - System instructions go into session/new's `_meta.antigravity.systemPrompt.append` (250 KB measured whole, outside
@@ -181,11 +181,11 @@ export const agyPreset = {
 	billing: (info) => (isKey(info) ? { kind: "metered", label: "Gemini API key" } : { kind: "quota", label: "AI Pro subscription quota" }),
 	describe: (model, home) => {
 		const plan = home ? neonPlan(home) : DEFAULT_PLAN;
-		const on = plan === "key" ? "Max's paid Gemini API key (billed per token)" : "Max's AI Pro sign-in (subscription quota)";
+		const on = plan === "key" ? "The user's paid Gemini API key (billed per token)" : "The user's AI Pro sign-in (subscription quota)";
 		return (
 			`Model: Gemini 4 Neon (${model?.modelId ?? NEON_ID}), run through the Antigravity CLI (agy acp) on ${on} (~/Code/log/agy.mjs, acp.mjs). ` +
 			"Log's tools reach you via MCP (server log) and run in log's shell; agy's own shell, file and web tools run on the Mac itself. " +
-			"Both are shown to Max as steps and recorded in this conversation's history (log.sqlite). "
+			"Both are shown to the user as steps and recorded in this conversation's history (log.sqlite). "
 		);
 	},
 	// A conversation begun on the other plan lives in the other wrapper's agy home.

@@ -1,6 +1,6 @@
 # Rexcel design
 
-Principles from Max.
+Principles from the user.
 
 - **Empathy for the overwhelmed human.** The person at the sheet is juggling many agents. Every
   choice should lower what they must hold in their head.
@@ -23,7 +23,7 @@ Principles from Max.
   log, notes.
 - **Keep Rexcel thin.** Prefer Rex-native features (blocks, labels, splits, Lua) over building our
   own. Rex is the only store. (Loosened 12 Nov 07:52: "Rexcel is free to change in order to meet our goals";
-  packages and spending still go to Max.)
+  packages and spending still go to the user.)
 - **UI basics are stock.** log's web view is shadcn/ui: use a stock component before hand-rolling one. See
   `~/Artifacts/Log/UI.md`.
 

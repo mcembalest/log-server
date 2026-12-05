@@ -3,7 +3,7 @@
 // and store is a lane, top to bottom in the explorer's own order (up = purpose; Explorer's ordered), time runs left to
 // right, and each real move is a hairline from its sender's lane to its receiver's at its moment, ending in a tick on
 // the receiver, so a lane's worldline is the string of what reached it. Colour is where a move started
-// (lib/explorer origins): Max's, Log's own, or untraced; a lane's right-hand figure is its share started on its own. Lanes and time are a chart's two scales, not a hand-placed diagram. Day or week, fit to the width;
+// (lib/explorer origins): the user's, Log's own, or untraced; a lane's right-hand figure is its share started on its own. Lanes and time are a chart's two scales, not a hand-placed diagram. Day or week, fit to the width;
 // on a phone it scrolls, opening at now. Tapping a name opens its sheet (#explore/<id>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { explorerData, origins, type Origin, type XData, type XNode } from "@/lib/explorer"
@@ -123,7 +123,7 @@ export function Worldline({ span }: { span: "day" | "week" }) {
   const x = (t: number) => ((t - t0) / HOUR) * pxPerHour + 4
   const traced = origins(data)
   const moves = data.moves.map((m, i) => ({ ...m, o: traced[i] })).filter((m) => m.at >= t0 && y.has(m.from) && y.has(m.to))
-  // Per lane, what it sent: how much Max set going and how much Log started on its own.
+  // Per lane, what it sent: how much the user set going and how much Log started on its own.
   const sent = new Map<string, Record<Origin, number>>()
   for (const m of moves) {
     const r = sent.get(m.from) ?? { max: 0, own: 0, unknown: 0 }
@@ -152,7 +152,7 @@ export function Worldline({ span }: { span: "day" | "week" }) {
   return (
     <div className="flex flex-col gap-2" data-worldline={span} data-moves={moves.length}>
       <p className="text-meta text-pretty text-muted-foreground">
-        <span className="text-brand-text">{pct(all.max, moves.length)} traced to Max</span>, <span className="text-foreground">{pct(all.own, moves.length)} Log's own</span>{" "}
+        <span className="text-brand-text">{pct(all.max, moves.length)} traced to the user</span>, <span className="text-foreground">{pct(all.own, moves.length)} Log's own</span>{" "}
         (rounds, listeners, notices and what they set going), {pct(all.unknown, moves.length)} untraced, of {moves.length.toLocaleString()} moves. Traced from
         the last thing that reached each sender; entries don't record their cause.
       </p>
@@ -218,7 +218,7 @@ export function Worldline({ span }: { span: "day" | "week" }) {
             const cls = m.o === "max" ? "stroke-brand/60" : m.o === "own" ? "stroke-foreground/45" : "stroke-muted-foreground/20"
             return (
               <g key={i}>
-                <title>{`${when(m.at)} · ${name(m.from)} → ${name(m.to)} (${m.kind}) · ${m.o === "max" ? "traced to Max" : m.o === "own" ? "Log's own" : "untraced"}`}</title>
+                <title>{`${when(m.at)} · ${name(m.from)} → ${name(m.to)} (${m.kind}) · ${m.o === "max" ? "traced to the user" : m.o === "own" ? "Log's own" : "untraced"}`}</title>
                 <line x1={mx} x2={mx} y1={a} y2={b} strokeWidth={0.6} className={cls} />
                 <circle cx={mx} cy={b} r={1.6} className={m.o === "max" ? "fill-brand" : m.o === "own" ? "fill-foreground" : "fill-muted-foreground/50"} />
               </g>
@@ -262,7 +262,7 @@ export function Worldline({ span }: { span: "day" | "week" }) {
           if (!tot || n.id === "max" || ["clock", "listener", "server"].includes(n.id)) return null
           return (
             <text key={n.id} x={36} y={y.get(n.id)! + 4} fontSize={10} textAnchor="end" className="fill-muted-foreground tabular-nums">
-              <title>{`${name(n.id)} sent ${tot}: ${r!.max} traced to Max, ${r!.own} Log's own, ${r!.unknown} untraced`}</title>
+              <title>{`${name(n.id)} sent ${tot}: ${r!.max} traced to the user, ${r!.own} Log's own, ${r!.unknown} untraced`}</title>
               {pct(r!.own, tot)}
             </text>
           )

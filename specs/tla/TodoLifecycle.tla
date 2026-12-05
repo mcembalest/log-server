@@ -1,13 +1,13 @@
 ---- MODULE TodoLifecycle ----
-\* One todo on Max's one list (the log.todos doc in log.sqlite), as todos.mjs and its callers in log.mjs move it.
+\* One todo on the user's one list (the log.todos doc in log.sqlite), as todos.mjs and its callers in log.mjs move it.
 \* No line numbers: each action names the function that does it.
 \*   Add, Write, Drop   todoTool (todos.mjs): a write from the main chat or the Todos thread, merged by merge
-\*   Tap                withPending (todos.mjs), via todoWord (log.mjs): Max's tap on a gate's choice
+\*   Tap                withPending (todos.mjs), via todoWord (log.mjs): the user's tap on a gate's choice
 \*   Expire             expirePending (todos.mjs): a tap the Todos thread left PENDING_MS becomes "not handled"
 \*   Park               sweepGates (todos.mjs): an open gate older than GATES.parkDays is parked
 \*   Fail, Recover      withError (todos.mjs), via setError (log.mjs): #ERR after repeated worker failures, cleared on success
 \*   CostGate           costGates (todos.mjs): the "Still worth it?" gate, once at $100 (costAlertAt), again at a cap
-\*   Star               withPriority (todos.mjs): Max's priority star
+\*   Star               withPriority (todos.mjs): the user's priority star
 \* Fields kept abstract: status, gate (an open gate's text exists), parked, tap (pending / unhandled), err (#ERR),
 \* star (priority), cap (a dollar cap is set), alerted (costAlertAt is set), alerts (first-$100 gates opened).
 EXTENDS Naturals
@@ -43,7 +43,7 @@ Add ==
   /\ UNCHANGED <<parked, tap, err, star, alerted, alerts>>
 
 \* todoTool: a write of an item already on the list. merge carries parked only while the same gate stays open,
-\* error and priority only while not done, cap only while not done; Max's tap (pending / unhandled) only while
+\* error and priority only while not done, cap only while not done; the user's tap (pending / unhandled) only while
 \* gate and status are unchanged (unchanged). costAlertAt is always carried. A done item may be written open again.
 Write ==
   /\ status # "none"
@@ -63,7 +63,7 @@ Drop ==
   /\ gate' = FALSE /\ parked' = FALSE /\ tap' = "none" /\ err' = FALSE
   /\ star' = FALSE /\ cap' = FALSE /\ alerted' = FALSE /\ alerts' = 0
 
-\* withPending: Max's tap replaces the last one and clears "not handled".
+\* withPending: the user's tap replaces the last one and clears "not handled".
 Tap ==
   /\ status # "none"
   /\ tap' = "pending"
@@ -104,7 +104,7 @@ CostGate ==
   /\ alerts' = IF alerted THEN alerts ELSE alerts + 1
   /\ UNCHANGED <<status, parked, tap, err, star>>
 
-\* withPriority: Max stars or unstars an open todo.
+\* withPriority: the user stars or unstars an open todo.
 Star ==
   /\ Open
   /\ star' = ~star

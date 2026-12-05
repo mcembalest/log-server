@@ -19,11 +19,11 @@
 --                      `rexcel set --model` gave one (its models record, for as long as the formula stays), else
 --                      the contact card's Workers default (models["default"], default_model) else MODEL (sonnet). Whose agent (BRIEF-no-takeover): the engine records each agent it starts
 --                      (launched, by block: its pid and job); any other program in a cel, an agent included, is
---                      Max's own, which `rexcel set` refuses to set a formula into unless --take (--replace
+--                      The user's own, which `rexcel set` refuses to set a formula into unless --take (--replace
 --                      alone doesn't). With `rexcel set --cwd DIR` (or --model M), an agent of the engine's own
 --                      running elsewhere (or on another model: its argv's --model, none is Claude Code's
 --                      default) is restarted in DIR on M ("/exit" once idle, then "cd DIR && AGENT"), with or
---                      without "/clear |"; Max's own is never exited, and gets the message as is. Either way
+--                      without "/clear |"; the user's own is never exited, and gets the message as is. Either way
 --                      its cwds record says where and on what it ran (a mismatch noted), for the job's record.
 --                      What starts is decided once (agent_start) and fails closed: workers/contained for a
 --                      contained formula, AGENT on the Mac only for one set --uncontained (the models record
@@ -51,9 +51,9 @@ local ADDR = "[01]*%.[01]*"
 local path = rex.args.macros
 -- Worker cels only: Claude Code rings the terminal bell on a permission prompt and when it waits for input (checked
 -- 14 Nov, 2.1.325), which Rex reports as terminal.bell: events.mjs's catch-all for blocked, when no PermissionRequest
--- hook said so first. Max's own terminals keep their own setting (~/.claude/settings.json is never touched).
+-- hook said so first. The user's own terminals keep their own setting (~/.claude/settings.json is never touched).
 -- promptSuggestionEnabled false hides the grey suggested next prompt in the input box (https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled); the box is
--- read with its styles anyway (bottom()), since Max's own sessions show suggestions.
+-- read with its styles anyway (bottom()), since the user's own sessions show suggestions.
 -- BRIEF-hooks-phase1: the same object carries Claude Code hooks (workers/hooks.mjs): each of HOOK_EVENTS
 -- appends its stdin payload plus _ts (ms) as one line to $REXCEL_HOME/hooks/<REX_BLOCK>.jsonl (REX_BLOCK: Rex's id of the
 -- cel, in every cel's environment), which events.mjs reads onto the job's record and decides on (background work,
@@ -108,7 +108,7 @@ end
 -- of AGENT, but only when ~/.claude.json says codeModeCaveatsAcceptedV1: true, read at each start (a reset or another
 -- account can clear it). Without it Claude Code shows a consent dialog at start, which a formula's message would answer
 -- ("No, start without it" is preselected), so then the agent starts without the var and stderr says why. The engine
--- never writes ~/.claude.json (Max accepts the dialog once, in a session of his own). A stand-in (rex.args.agent) is
+-- never writes ~/.claude.json (the user accepts the dialog once, in a session of his own). A stand-in (rex.args.agent) is
 -- started as given. Contained agents get the var and the keys from workers/contained and container/entry.sh.
 -- CODEMODE-BEGIN (the unit test loads from here to CODEMODE-END)
 local CODE_MODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"
@@ -133,7 +133,7 @@ end
 -- CODEMODE-END
 -- The model a worker agent starts on unless its formula asks for another (`rexcel set --model`): Sonnet (the waste audit,
 -- analysis/waste-audit/REPORT.md §1). Passed as AGENT's --model, never through ~/.claude/settings.json or
--- /model, which would change Max's own sessions too.
+-- /model, which would change the user's own sessions too.
 local MODEL = rex.args.model or "sonnet"
 local BOOT = tonumber(rex.args.boot) or 8 -- seconds an agent that reports no status gets to start
 local GIVEUP = tonumber(rex.args.giveup) or 60 -- seconds a message formula may wait for its agent to be in front
@@ -1227,7 +1227,7 @@ end
 -- How a message formula's agent starts at a shell, decided here and nowhere else, failing closed (BRIEF-contain-closed):
 -- the contained start command (workers/contained and the job's record) when the models entry for this very formula
 -- has one; AGENT on the Mac (mac_agent: with Code Mode when ~/.claude.json has accepted it) only when that entry says
--- uncontained: true (`rexcel set --uncontained`, Max's tap) and has no contained command. Anything else returns nil and
+-- uncontained: true (`rexcel set --uncontained`, the user's tap) and has no contained command. Anything else returns nil and
 -- why, and the formula gives up (#AGENT, its job FAILED) with no agent started: no entry (a hand-written formula, a lost set), an entry for another formula (a rename the engine
 -- didn't see), a garbled entry, or one that says neither. Never a fallback to the Mac.
 local function agent_start(t, cmd)
@@ -1276,14 +1276,14 @@ local function running_model(fg)
   return (" " .. args):match("%s%-%-model[%s=]+([%w%.%-]+)") or "default"
 end
 
--- Whose agent (BRIEF-no-takeover, 29 Nov: a job formula set into a cel where Max was talking to his own Claude Code
+-- Whose agent (BRIEF-no-takeover, 29 Nov: a job formula set into a cel where the user was talking to his own Claude Code
 -- typed into it). launched: block_id -> { pid, addr, job, at }, the agent the engine started in that cel, recorded the
 -- first time it is seen in front after the engine typed its start (started, or an undelivered entry's fresh after a
 -- restart); rexcel set reads it and refuses a cel whose program is neither its idle shell nor the engine's (--take
 -- overrides). An agent is the engine's when its pid is that cel's launched pid, or (agents started before this record
 -- existed) when it was started as only the engine starts one: the contained agent (argv0 claude-contained), or claude
 -- with the worker --settings (promptSuggestionEnabled false inline, or the path of the settings file, agent-settings.json;
--- Max's own sessions never pass either). Any other agent is Max's:
+-- The user's own sessions never pass either). Any other agent is the user's:
 -- the engine never types /exit into it, and never restarts it; a formula still set there (--take, or a hand-written
 -- line) is typed into it as is.
 local launched = mine.launched
@@ -1534,7 +1534,7 @@ local function message(t, id, cmd)
     -- An agent of the engine's own (owned) in another folder than --cwd gave, or on another model than --model gave,
     -- exits (/exit) and a new one starts in the right folder on the right model (the shell branch below), with or
     -- without "/clear |" (BRIEF-no-takeover: a new job's agent belongs in its own worktree; Workers once typed /exit by
-    -- hand for this). Max's own agent (not owned) is never exited: the message goes to it as is, and the job's record
+    -- hand for this). The user's own agent (not owned) is never exited: the message goes to it as is, and the job's record
     -- says where and on what it ran (record_cwd's warn and modelWarn).
     local away, other
     if not fresh and owned(id, fg) then

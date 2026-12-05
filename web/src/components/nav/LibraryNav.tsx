@@ -1,7 +1,7 @@
 // The Library in the nav shell: its four sections (Reading, Research by topic, Docs, Hardware) as groups, Continue
 // first when something is half read, the shell's rows and search, the old Library's sorts and filters (Library.tsx
 // useLibraryView, shared, so both list the same items in the same order), and the Library thread on its left. An item
-// opens alone in FileViewer (no thread beside it unless Max opens one with its Threads button; nav/Doc), which keeps the PDF reader, the Original |
+// opens alone in FileViewer (no thread beside it unless the user opens one with its Threads button; nav/Doc), which keeps the PDF reader, the Original |
 // Annotated tabs and the place in each document. Lazy, as the Library always was (it is part of the viewer's chunk).
 // The file last opened from here is remembered (view state "ref.open", lib/view.ts): #library with nothing over it
 // reopens that file, where lib/reading.ts puts it back at its place; FileViewer records it on every open and nothing clears it; back at this list a Continue row reopens it.

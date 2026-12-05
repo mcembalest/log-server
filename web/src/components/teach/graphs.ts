@@ -7,11 +7,11 @@
 // (briefs/BRIEF-organ-diagrams-show.md): a picture is names, plain verbs on its edges, and the
 // motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
 // result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
-// sense, fix its names and edges. Up is purpose: Max is the first partition, on top. An edge is a real flow, in its
+// sense, fix its names and edges. Up is purpose: the user is the first partition, on top. An edge is a real flow, in its
 // direction, with a plain verb where a reader would otherwise guess; its part (./parts.ts) holds the file#symbol, and
 // depth (a lifecycle's other actions, its invariants) is in the part modals, a tap away. trip: the edge's
 // place in the story, so its dot plays in order (equal numbers play together); back: a trip the other way along a
-// two-way edge. The one accent: the dots, and what Max sees (sees).
+// two-way edge. The one accent: the dots, and what the user sees (sees).
 //
 // Data only (Node imports this file for layout.mjs and check.mjs, stripping the types): no imports, no JSX.
 
@@ -21,7 +21,7 @@ export type GNode = {
   sub?: string[] // under the name, one entry per line: only ever itself a name (a path, a result), never an explanation
   part?: string
   topic?: string // a link to another tab
-  sees?: boolean // what Max sees: the accent
+  sees?: boolean // what the user sees: the accent
   mono?: boolean // a real name: a file, a table, a branch
   view?: boolean // a generated view of records, or a heading: muted, italic
   size?: number
@@ -83,12 +83,12 @@ export const labelSize = (e: GEdge) => {
 const log: Graph = {
   id: "log",
   label:
-    "Max asks the main chat, and it answers him. Ref, Memory, Todos and Artifacts hang from the main chat; it sets Workers a job only for long or parallel work, and the report comes back to it. UI and Usage cut across all of it.",
-  // Max's drawing (~/Artifacts/Log/drawing.jpg): Max over the main chat, the organs hanging from it, Workers at the end
+    "user asks the main chat, and it answers him. Ref, Memory, Todos and Artifacts hang from the main chat; it sets Workers a job only for long or parallel work, and the report comes back to it. UI and Usage cut across all of it.",
+  // The user's drawing (~/Artifacts/Log/drawing.jpg): the user over the main chat, the organs hanging from it, Workers at the end
   // of its line. UI and Usage cut across everything, so they are the tab's one line, not peers in the graph.
   elk: { "elk.layered.crossingMinimization.forceNodeModelOrder": "true", "elk.spacing.nodeNode": "22" },
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "log/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "log/max", p: 0 },
     { id: "main", name: "the main chat", size: SIZE.big, part: "log/main", p: 1 },
     { id: "ref", name: "Ref", topic: "ref", p: 2 },
     { id: "memory", name: "Memory", topic: "memory", p: 2 },
@@ -97,17 +97,17 @@ const log: Graph = {
     { id: "workers", name: "Workers", topic: "workers", p: 3 },
   ],
   edges: [
-    // ev: log.mjs:userInput; Max's log.user messages since entry 120000: main chat 178 (every other thread 41 or fewer)
+    // ev: log.mjs:userInput; the user's log.user messages since entry 120000: main chat 178 (every other thread 41 or fewer)
     { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
-    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "ref", plain: true },
-    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "memory", plain: true },
     // ev: log.mjs#rexcel; job notes back to the setter: log.mjs:deliver
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
     // ev: todos.mjs:todoTool; todo tool calls since entry 100000: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
-    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts.mjs:flagUp)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts.mjs:flagUp)
     { from: "main", to: "artifacts", plain: true },
   ],
 }
@@ -117,9 +117,9 @@ const log: Graph = {
 const ref: Graph = {
   id: "ref",
   label:
-    "Scan.app scans into ~/Ref; log and workers add sources to it and set ref-catalog records, which render ~/Ref's README.md. Ref, the reader, opens ~/Ref and shows Max a page, and keeps his place in reading.",
+    "Scan.app scans into ~/Ref; log and workers add sources to it and set ref-catalog records, which render ~/Ref's README.md. Ref, the reader, opens ~/Ref and shows the user a page, and keeps his place in reading.",
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "ref/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "ref/max", p: 0 },
     { id: "view", name: "Ref", sees: true, size: SIZE.big, part: "ref/view", p: 1 },
     { id: "reading", name: "reading", mono: true, size: SIZE.small, part: "ref/reading", p: 1 },
     { id: "files", name: "~/Ref", sub: ["reading/ software/ hardware/"], mono: true, size: SIZE.big, part: "ref/files", p: 2 },
@@ -151,11 +151,11 @@ const ref: Graph = {
 const memory: Graph = {
   id: "memory",
   label:
-    "Left to right: Max opens the Memory window, which edits and pins topics, rows of log.sqlite. Each turn a thread has in mind, in order, after the prompt: pinned topics, from the memory and pins tables; standing asks, from standing; keys, as they are; the compaction and the recent entries, from entries. A thread writes back into entries.",
+    "Left to right: the user opens the Memory window, which edits and pins topics, rows of log.sqlite. Each turn a thread has in mind, in order, after the prompt: pinned topics, from the memory and pins tables; standing asks, from standing; keys, as they are; the compaction and the recent entries, from entries. A thread writes back into entries.",
   dir: "RIGHT",
   // Where a table and what's in mind share a name (keys), it is one name; a line only where the names differ.
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "memory/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "memory/max", p: 0 },
 
     { id: "view", name: "Memory", sees: true, part: "memory/view", p: 1 },
     { id: "thread", name: "a thread", part: "memory/thread", p: 1 },
@@ -198,10 +198,10 @@ const memory: Graph = {
 const todos: Graph = {
   id: "todos",
   label:
-    "The main chat adds a todo to log.todos, the one list. A gate goes up through Todos, the window, to Max; his tap goes to the Todos thread, which closes it on the list. Workers' commits carry Todo: <id>, so the todo lists its work.",
+    "The main chat adds a todo to log.todos, the one list. A gate goes up through Todos, the window, to the user; his tap goes to the Todos thread, which closes it on the list. Workers' commits carry Todo: <id>, so the todo lists its work.",
   // The fewest true lines: two writers, the gate up, the tap down, the work in. Read top to bottom by the dot.
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "todos/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "todos/max", p: 0 },
     { id: "view", name: "Todos", sees: true, size: SIZE.big, part: "todos/list", p: 1 },
     { id: "thread", name: "Todos thread", part: "todos/threads", p: 1 },
     { id: "main", name: "the main chat", part: "todos/threads", p: 2 },
@@ -258,9 +258,9 @@ const todoLife: Graph = {
 const artifacts: Graph = {
   id: "artifacts",
   label:
-    "Max talks to an artifact's thread, which writes a version into the artifact; every version is kept, v1, v2, v3, and a file in ~/Artifacts can back them. The artifact's home is a room, whose home is the main chat; a flag climbs that tree, up one room at a time.",
+    "The user talks to an artifact's thread, which writes a version into the artifact; every version is kept, v1, v2, v3, and a file in ~/Artifacts can back them. The artifact's home is a room, whose home is the main chat; a flag climbs that tree, up one room at a time.",
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "artifacts/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "artifacts/max", p: 0 },
     { id: "main", name: "the main chat", part: "log/main", p: 1 },
     { id: "room", name: "a room", part: "artifacts/room", p: 2 },
     { id: "room2", name: "another room", part: "artifacts/room", p: 2 },
@@ -270,7 +270,7 @@ const artifacts: Graph = {
     { id: "file", name: "~/Artifacts", mono: true, size: SIZE.small, part: "artifacts/files", p: 4 },
   ],
   edges: [
-    // ev: Max's log.user messages since entry 120000 in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
+    // ev: the user's log.user messages since entry 120000 in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
     { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
     // ev: artifacts.mjs:version
     { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
@@ -295,8 +295,8 @@ const workers: Graph = {
     "A thread sets a job, a line in ~/.log/macros, which runs in a cel, contained by default; the cel commits to its branch job/<id>, which the thread lands on main. Beside it, log follows the cel, writes jobs/<id>.json and sends the thread a job note.",
   // The fewest true lines, none round the outside: down the middle the ask becomes a commit on main; log beside the
   // cel it follows, its record under it.
-  // Max isn't here: the job comes from a thread, and its results reach him through that thread. The Workers thread,
-  // which only tidies the sheet since Max's 11-30 22:18 call, is one tap away (workers/notes), not drawn.
+  // The user isn't here: the job comes from a thread, and its results reach him through that thread. The Workers thread,
+  // which only tidies the sheet since the user's 11-30 22:18 call, is one tap away (workers/notes), not drawn.
   nodes: [
     { id: "asker", name: "a thread", part: "workers/asker", p: 0 },
     { id: "macros", name: "~/.log/macros", mono: true, size: SIZE.small, part: "workers/macros", p: 2 },
@@ -367,11 +367,11 @@ const jobLife: Graph = {
 const usage: Graph = {
   id: "usage",
   label:
-    "Every thread's call writes an entry and a span in telemetry.sqlite; Claude Code's calls are indexed into cc-call; Max's taps go to use. Usage reads entries, telemetry.sqlite and cc-call, and shows Max.",
+    "Every thread's call writes an entry and a span in telemetry.sqlite; Claude Code's calls are indexed into cc-call; the user's taps go to use. Usage reads entries, telemetry.sqlite and cc-call, and shows the user.",
   // Four stores in one row: a little less room between names, so the row and its labels fit the frame.
   elk: { "elk.spacing.nodeNode": "18" },
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "usage/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "usage/max", p: 0 },
     { id: "view", name: "Usage", sees: true, part: "usage/view", p: 1 },
     { id: "use", name: "use", mono: true, size: SIZE.small, part: "usage/use", p: 2 },
     { id: "entries", name: "entries", mono: true, size: SIZE.small, part: "usage/entries", p: 2 },
@@ -405,22 +405,22 @@ const usage: Graph = {
 const ui: Graph = {
   id: "ui",
   label:
-    "Max says yes on a gate to the UI thread, which asked. It commits to web/ itself, which builds the one window: a Dialog on the Mac, a Drawer on the phone.",
-  // One line down the middle, from Max's yes to his two screens. Max's yes is a tap
+    "The user says yes on a gate to the UI thread, which asked. It commits to web/ itself, which builds the one window: a Dialog on the Mac, a Drawer on the phone.",
+  // One line down the middle, from the user's yes to his two screens. The user's yes is a tap
   // on the UI thread's gate (it reaches the thread through the Todos thread), never a word to workers or the UI thread.
   groups: [
     { id: "mac", name: "Mac", part: "ui/bar", style: "outline", round: 6, p: 4 },
     { id: "phone", name: "phone", style: "outline", round: 12, p: 4 },
   ],
   nodes: [
-    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "ui/max", p: 0 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "ui/max", p: 0 },
     { id: "thread", name: "UI thread", part: "ui/thread", p: 1 },
     { id: "web", name: "web/", mono: true, size: SIZE.small, part: "ui/web", p: 3 },
     { id: "dialog", name: "Dialog", sees: true, size: SIZE.small, part: "ui/modal", in: "mac" },
     { id: "drawer", name: "Drawer", sees: true, size: SIZE.small, part: "ui/modal", in: "phone" },
   ],
   edges: [
-    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); Max's log.user to the UI thread since entry 120000: 0
+    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user's log.user to the UI thread since entry 120000: 0
     { from: "max", to: "thread", label: "yes, on a gate", straight: true, part: "todos/gate", trip: 1 },
     // ev: log.mjs#rexcel; the UI thread's 97d6951 (12-01)
     { from: "thread", to: "web", label: "commits", straight: true, part: "ui/web", trip: 2 },

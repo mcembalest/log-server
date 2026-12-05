@@ -1,4 +1,4 @@
-// Claude Code on this machine: every Claude Code session (Max's own and the workers'), read
+// Claude Code on this machine: every Claude Code session (the user's own and the workers'), read
 // from ~/.claude/projects by claudecode.mjs and priced with the same published table (GET /api/cost/daily, claudeCode).
 // A sentence and one compact table by source (costhistory.mjs sourceOf): Rexcel workers (each job, or the brief a
 // session's prompts named) and Other sessions (by the folder each started in). Part of the overall cost (lib/cost overall). And the line that

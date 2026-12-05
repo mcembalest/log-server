@@ -292,7 +292,7 @@ export function TileGrid({ members }: { members: Member[] }) {
 
 // ---- Rename and Delete (the Artifacts list only) ----
 // Each artifact tile and room title in the list has a ⋯ menu: Rename (a Dialog with the title in an Input) and Delete
-// (confirmed in an AlertDialog). Both go to /api/rooms as Max. Delete takes the thing off the list (server: deleteIn);
+// (confirmed in an AlertDialog). Both go to /api/rooms as the user. Delete takes the thing off the list (server: deleteIn);
 // its document, versions and thread stay in the durable history, and a room's members move up to its home. The list
 // updates from the artifacts event stream.
 type Act = { m: Member; what: "rename" | "delete" | "room" | "move" }

@@ -163,7 +163,7 @@ const w = agg(week);
 const fast = [...calls.values()].filter((c) => c.fast).length;
 const sub = [...calls.values()].filter((c) => c.sub).length;
 console.log(`  fast-mode calls (priced higher, not modelled here): ${fast}; subagent calls (included above): ${sub}`);
-console.log(`  these are every Claude Code session on this machine (Max's own and workers'); workers.json keeps only live workers, so the split can't be made from logs`);
+console.log(`  these are every Claude Code session on this machine (the user's own and workers'); workers.json keeps only live workers, so the split can't be made from logs`);
 const logWeek = rows.filter((r) => r.at >= week).reduce((n, r) => n + r.u.cost.total, 0);
 console.log(`  log's own transcript cost over the same 7 days: ${usd(logWeek)}; Claude Code / log = ${(w.cost / logWeek).toFixed(2)}x`);
 // The Usage UI's Claude Code series (/api/cost/daily claudeCode, by the folder each session started in) against this

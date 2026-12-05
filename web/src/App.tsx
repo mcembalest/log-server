@@ -43,9 +43,9 @@ export type ToolCall = {
 }
 // The message a reply answers, as the server recorded it: its id in the view, who said it, its first line.
 export type ReplyTo = { id: number; author: "log" | "me" | "event"; excerpt: string }
-// images: the /media URLs of what Max attached.
+// images: the /media URLs of what the user attached.
 export type Queued = { id: string; mode: "steer" | "followUp"; text: string; replyTo?: ReplyTo; event?: boolean; by?: string; images?: string[] }
-// from: the device Max sent it from (iPhone, MacBook…).
+// from: the device the user sent it from (iPhone, MacBook…).
 export type Message = { id: number; role: "user" | "assistant" | "event" | "third"; text: string; at?: number; from?: string; by?: string; tools?: Tool[]; stopped?: boolean; error?: string; replyTo?: ReplyTo; images?: string[]; cost?: number }
 type Event =
   | { type: "reset"; build?: string; messages: Message[]; more?: boolean; model?: string; models?: string[]; neonPlan?: string; busy?: boolean; text?: string; todos?: Todo[]; queue?: Queued[] }
@@ -421,7 +421,7 @@ function ExpandButton() {
 
 const retry = () => void fetch("/api/retry", { method: "POST" })
 // The four systems' icons in the top bar (components/systems), each opening its modal. Todos carries the number of
-// gates waiting on Max and overdue items (the menu bar's count, /api/needs), or while log works through its plan, a ring of its progress.
+// gates waiting on the user and overdue items (the menu bar's count, /api/needs), or while log works through its plan, a ring of its progress.
 function SystemButton({ name, todos }: { name: (typeof SYSTEMS)[number]["name"]; todos: Todo[] }) {
   const s = SYSTEMS.find((x) => x.name === name)!
   // Overdue items (a due date passed) count with the gates, as /api/needs counts them.

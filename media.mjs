@@ -1,4 +1,4 @@
-// What Max attaches in the view. An image is shrunk and re-encoded by the view first (longest side 2048px, which also
+// What the user attaches in the view. An image is shrunk and re-encoded by the view first (longest side 2048px, which also
 // drops its EXIF, location included) and POSTed to /api/upload; it lands in the media folder as <timestamp>-<name>,
 // served at /media/<name>, and the input the model gets carries it as image content after its text. Any other file
 // (a deck, a PDF, a zip, …) is kept as it is, under its own name, sanitized, and named to log by its path, for it to

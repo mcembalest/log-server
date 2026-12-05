@@ -49,11 +49,11 @@ export const read = (home, from, to) => {
 		const k = e.kind;
 		if (k === "log.user" || k === "log.third" || k === "log.event") {
 			const t = e.data?.at;
-			last[c] = k === "log.user" ? { cls: "max", src: "Max" }
+			last[c] = k === "log.user" ? { cls: "max", src: "User" }
 				: k === "log.event" ? { cls: "machine", src: "clocks", wake: /^\[event · daily round\]/.test(e.data?.text ?? "") }
 				: ((s) => ({ cls: ["jobs", "clocks", "other"].includes(s) ? "machine" : "talk", src: s }))(fromBy(e.data?.by));
 			if (!(t >= from && t < to)) continue;
-			if (k === "log.user") msgs.push({ t, c, kind: "user", src: "Max" });
+			if (k === "log.user") msgs.push({ t, c, kind: "user", src: "User" });
 			else if (k === "log.third") msgs.push({ t, c, kind: "third", src: fromBy(e.data.by) });
 			else msgs.push({ t, c, kind: "event", src: /^\[(job|event) · \d\d:\d\d(:\d\d)? · cel|cel\(/.test(e.data?.text ?? "") ? "jobs" : "clocks" });
 		} else if (k === "pi.assistant") {
@@ -89,7 +89,7 @@ export const read = (home, from, to) => {
 export const summarize = (data, from, to, days) => {
 	const edges = new Map();
 	const add = (a, b) => { if (a !== b) edges.set(`${a}>${b}`, (edges.get(`${a}>${b}`) ?? 0) + 1); };
-	const hourMax = new Array(24).fill(0), hourAll = new Array(24).fill(0);
+	const hourUser = new Array(24).fill(0), hourAll = new Array(24).fill(0);
 	const perNode = {}, daily = {};
 	const P = (n) => (perNode[n] ??= { inn: 0, visible: 0, quiet: 0, cost: 0, user: 0, third: 0, events: 0 });
 	const D = (t) => (daily[ymd(t)] ??= { user: 0, third: 0, events: 0, visible: 0, quiet: 0, jobs: 0, cost: 0, foldedCost: 0, byTrigger: { max: { cost: 0, turns: 0 }, talk: { cost: 0, turns: 0 }, machine: { cost: 0, turns: 0 } }, talkFolded: 0, talkShown: 0 });
@@ -100,7 +100,7 @@ export const summarize = (data, from, to, days) => {
 		const key = { user: "user", third: "third", event: "events" }[m.kind];
 		P(n)[key]++;
 		D(m.t)[key]++;
-		if (m.kind === "user") hourMax[hr(m.t)]++;
+		if (m.kind === "user") hourUser[hr(m.t)]++;
 		hourAll[hr(m.t)]++;
 	}
 	for (const x of data.calls.filter((x) => inn(x.t))) { P(node(x.c)).cost += x.cost; D(x.t).cost += x.cost; }
@@ -112,7 +112,7 @@ export const summarize = (data, from, to, days) => {
 		if (x.folded) dd.foldedCost += x.cost;
 		if (x.cls === "talk") dd[x.folded ? "talkFolded" : "talkShown"]++;
 		if (x.folded) { P(n).quiet++; D(x.t).quiet++; quietCost[n] = (quietCost[n] ?? 0) + x.cost; }
-		else { P(n).visible++; D(x.t).visible++; if (x.c === 1) add(n, "Max"); visibleCost[n] = (visibleCost[n] ?? 0) + x.cost; }
+		else { P(n).visible++; D(x.t).visible++; if (x.c === 1) add(n, "User"); visibleCost[n] = (visibleCost[n] ?? 0) + x.cost; }
 	}
 	let jobCost = 0, jobs = 0;
 	const outcomes = {};
@@ -120,7 +120,7 @@ export const summarize = (data, from, to, days) => {
 		add(j.from, "jobs"); jobs++; D(j.t).jobs++; jobCost += j.cost;
 		outcomes[j.outcome] = (outcomes[j.outcome] ?? 0) + 1;
 	}
-	return { days, edges: Object.fromEntries([...edges].sort((a, b) => b[1] - a[1])), perNode, daily, hourMax, hourAll, jobs, jobCost, quietCost, visibleCost, outcomes };
+	return { days, edges: Object.fromEntries([...edges].sort((a, b) => b[1] - a[1])), perNode, daily, hourUser, hourAll, jobs, jobCost, quietCost, visibleCost, outcomes };
 };
 
 // ---- Triggers ----
@@ -165,14 +165,14 @@ export const triggers = (data, now, png) => {
 			notes.push(`Flow trigger: ${bad.length} of ${js.length} jobs set in the last 7 days ended FAILED, stopped, removed or lease-expired without landing (${Math.round((100 * bad.length) / js.length)}%, trigger 25%; replaced jobs not counted). Top brief by repeats: ${b}, ${n}.` + tail);
 		}
 	}
-	// 5. Folded turns per Max message, this week against the week before.
+	// 5. Folded turns per user message, this week against the week before.
 	{
 		const rate = (a, b) => {
 			const u = win(data.msgs, a, b).filter((m) => m.kind === "user").length;
 			return u ? win(data.turns, a, b).filter((x) => x.folded).length / u : undefined;
 		};
 		const now7 = rate(w0, today), prev7 = rate(w0 - 7 * DAY, w0);
-		if (now7 !== undefined && prev7 && now7 / prev7 > 1.5) notes.push(`Flow trigger: folded turns per Max message rose from ${prev7.toFixed(1)} to ${now7.toFixed(1)} week over week (+${Math.round((100 * (now7 / prev7 - 1)))}%, trigger 50%).` + tail);
+		if (now7 !== undefined && prev7 && now7 / prev7 > 1.5) notes.push(`Flow trigger: folded turns per user message rose from ${prev7.toFixed(1)} to ${now7.toFixed(1)} week over week (+${Math.round((100 * (now7 / prev7 - 1)))}%, trigger 50%).` + tail);
 	}
 	// 6. Talk-triggered cost over $60 a day, or over 1.5× the 7 days before, last 7 days (share of spend is the baseline, not a trigger).
 	{
@@ -206,11 +206,11 @@ export const drawSvg = async (F) => {
 	const MIN = 2; // per day
 	const E = Object.entries(F.edges).map(([k, n]) => { const [a, b] = k.split(">"); return { a, b, d: n / F.days }; });
 	const keep = E.filter((e) => e.d >= MIN && e.a !== "unknown");
-	const NAMES = ["Max", "main", "Todos", "Workers", "work threads", "UI", "Log", "Usage", "Log room", "Artifacts", "Ref", "Memory", "jobs", "clocks"];
+	const NAMES = ["User", "main", "Todos", "Workers", "work threads", "UI", "Log", "Usage", "Log room", "Artifacts", "Ref", "Memory", "jobs", "clocks"];
 	const cost = (n) => (F.perNode[n] ? `$${Math.round(F.perNode[n].cost / F.days)}/day` : n === "jobs" ? `$${Math.round(F.jobCost / F.days)}/day` : "");
 	const inflow = (n) => E.filter((e) => e.b === n).reduce((s, e) => s + e.d, 0);
 	const fs = 20, cw = 11;
-	const PART = { Max: 0, main: 1, "work threads": 1, Todos: 2, clocks: 2, Workers: 3, jobs: 4, UI: 4, Log: 4, Usage: 5, "Log room": 5, Artifacts: 6, Ref: 6, Memory: 6 };
+	const PART = { User: 0, main: 1, "work threads": 1, Todos: 2, clocks: 2, Workers: 3, jobs: 4, UI: 4, Log: 4, Usage: 5, "Log room": 5, Artifacts: 6, Ref: 6, Memory: 6 };
 	const shows = (n) => (n !== "main" && F.perNode[n] ? Math.round(F.perNode[n].visible / F.days) : 0);
 	const label = (n) => [n, [cost(n), shows(n) >= 2 ? `shows ${shows(n)}` : ""].filter(Boolean).join(" · ")].filter(Boolean);
 	const graph = {
@@ -220,7 +220,7 @@ export const drawSvg = async (F) => {
 		edges: keep.map((e, i) => ({ id: `e${i}`, sources: [e.a], targets: [e.b], labels: [{ text: String(Math.round(e.d)), width: String(Math.round(e.d)).length * 9.5 + 2, height: 15 }] })),
 	};
 	const g = await new ELK().layout(graph);
-	const kind = (e) => ((e.a === "Max" || e.a === "main" || e.b === "jobs") && e.b !== "Max" ? "out" : e.b === "Max" || e.b === "main" ? "back" : "across");
+	const kind = (e) => ((e.a === "User" || e.a === "main" || e.b === "jobs") && e.b !== "User" ? "out" : e.b === "User" || e.b === "main" ? "back" : "across");
 	const COL = { out: "#111", back: "#b4462f", across: "#999" };
 	let svg = "";
 	g.edges.forEach((ge, i) => {
@@ -238,10 +238,10 @@ export const drawSvg = async (F) => {
 	});
 	for (const n of g.children) {
 		n.L.forEach((s, k) => (svg += `<text x="${n.x + n.width / 2}" y="${n.y + fs + k * (fs + 2)}" font-size="${k ? 15 : fs}" font-weight="${k ? 400 : 600}" fill="${k ? "#666" : "#111"}" text-anchor="middle">${s}</text>`));
-		if (inflow(n.id) < MIN && n.id !== "Max" && n.id !== "clocks") svg += `<text x="${n.x + n.width / 2}" y="${n.y + n.height + 10}" font-size="15" fill="#b4462f" text-anchor="middle">${inflow(n.id).toFixed(1)} in/day</text>`;
+		if (inflow(n.id) < MIN && n.id !== "User" && n.id !== "clocks") svg += `<text x="${n.x + n.width / 2}" y="${n.y + n.height + 10}" font-size="15" fill="#b4462f" text-anchor="middle">${inflow(n.id).toFixed(1)} in/day</text>`;
 	}
 	const marker = (k) => `<marker id="a-${k}" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="${COL[k]}"/></marker>`;
-	const CAP = [`Log's daily flow, last ${F.days} days to ${F.to}: messages per day`, "black: out from Max or main, or a job set", "red: back to main or Max · grey: organ to organ", "shows N: replies a day Max can read there", "$: model cost a day · under 2/day not drawn"];
+	const CAP = [`Log's daily flow, last ${F.days} days to ${F.to}: messages per day`, "black: out from the user or main, or a job set", "red: back to main or the user · grey: organ to organ", "shows N: replies a day the user can read there", "$: model cost a day · under 2/day not drawn"];
 	const W = Math.ceil(g.width + 20), Hh = Math.ceil(g.height + 20 + CAP.length * 20 + 10);
 	CAP.forEach((c, k) => (svg += `<text x="0" y="${g.height + 26 + k * 20}" font-size="${k ? 15 : 16}" font-weight="${k ? 400 : 600}" fill="${k ? "#555" : "#111"}">${c}</text>`));
 	return { W, H: Hh, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${W} ${Hh}" width="${W}" height="${Hh}" font-family="-apple-system, Helvetica, sans-serif"><defs>${["out", "back", "across"].map(marker).join("")}</defs><rect x="-10" y="-10" width="${W}" height="${Hh}" fill="#fff"/>${svg}</svg>` };

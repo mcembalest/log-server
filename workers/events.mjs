@@ -723,7 +723,7 @@ export const startEvents = ({
 			return n.line;
 		});
 		const ids = [...new Set(notes.map((n) => n.id))];
-		const text = `${lines.join("\n")}\n(Rexcel jobs, not Max. Records: ${ids.map((i) => `jobs/${i}.json`).join(", ")})`;
+		const text = `${lines.join("\n")}\n(Rexcel jobs, not the user. Records: ${ids.map((i) => `jobs/${i}.json`).join(", ")})`;
 		Promise.resolve(deliver(text, notes, at)).catch((e) => log("events: deliver failed", e));
 	};
 	const tell = (job, kind, text, { excerpt, sep } = {}) => {
@@ -799,7 +799,7 @@ export const startEvents = ({
 	// residue, and cleanupJob leaves it all. Async: `jobs.mjs cleanup ID` runs in its own process; the watcher doesn't wait.
 	// BRIEF-safegit-9: a data-repo job (job.data) that ended DONE or VERIFIED has its changes under its --cwd committed by
 	// the Mac then, once its container is gone (`rexcel land JOB`: jobs.mjs landData, through stagedGit; nothing checked
-	// out). One that failed is left as it is: its files stay as written, uncommitted, for Max or log to look at.
+	// out). One that failed is left as it is: its files stay as written, uncommitted, for the user or log to look at.
 	const jobsEnv = { ...process.env, LOG_HOME: home, REXCEL_HOME: home };
 	const uncontaining = new Set(); // the jobs whose cleanup this watcher has started (seed's sweep starts no second)
 	const unContain = (job) => {

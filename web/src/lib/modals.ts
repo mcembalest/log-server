@@ -226,5 +226,5 @@ export const onModals = (fn: () => void) => {
 }
 export const useModals = () => useSyncExternalStore(onModals, modals)
 
-// For the menu bar app: its count opens the todo that waits on Max.
+// For the menu bar app: its count opens the todo that waits on the user.
 ;(window as unknown as { logOpenTodo: (id: string) => void }).logOpenTodo = (id: string) => openModal({ kind: "todo", id })

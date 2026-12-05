@@ -259,7 +259,7 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
       </svg>
       {pick && (
         <p className="text-meta">
-          <span className="text-muted-foreground">{pick.who === "max" ? "Max" : pick.who === "note" ? "a note" : name} · {dateLabel(pick.at)} {timeLabel(pick.at)} · </span>
+          <span className="text-muted-foreground">{pick.who === "max" ? "User" : pick.who === "note" ? "a note" : name} · {dateLabel(pick.at)} {timeLabel(pick.at)} · </span>
           {pick.head}
         </p>
       )}

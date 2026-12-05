@@ -32,7 +32,8 @@ import { configure, defineDoc, defineExtension, defineTool, LiveDoc } from "@ear
 import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit, stagedGitAsync } from "./workers/safegit.mjs";
 import { logHome } from "./places.mjs";
 import { shareLine } from "./sharing.mjs";
-import { onPanels, panelArg, panelsOf, pin, unpin } from "./panels.mjs";
+import { Clothes, describe, dress, onClothes, told } from "./clothes.mjs";
+import { del as stateDel, entries as stateEntries } from "./state.mjs";
 
 const TYPES = ["react", "html", "markdown", "svg", "code"];
 const USER = "log.user";
@@ -58,23 +59,23 @@ export const ArtifactIndex = defineDoc({
 	checkpointWhen: ({ deltasSinceBase }) => deltasSinceBase >= 50,
 });
 
-// Third person: a message dropped into a thread by someone other than Max (first person) and the thread itself
+// Third person: a message dropped into a thread by someone other than the user (first person) and the thread itself
 // (second person), e.g. log in the main chat. Shown centered between the two.
 export const THIRD = "log.third";
 export const thirdInput = (text, by, at = Date.now()) => ({
 	type: "input",
-	content: `[${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} · third person: from ${by}, not Max] ${text}`,
+	content: `[${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} · third person: from ${by}, not the user] ${text}`,
 	entry: { kind: THIRD, data: { text, at, by } },
 });
 
 const instructions = (id, title, path) =>
-	`You are editing artifact ${id} ("${title}") in its own thread. Max sees the artifact beside this thread, live. ` +
+	`You are editing artifact ${id} ("${title}") in its own thread. The user sees the artifact beside this thread, live. ` +
 	(path ? `It is the file ${path}: every version is written to it, and edits made to the file outside become versions too. ` : "") +
 	`Make each requested change as a new version with the artifact tool (update, id ${id}): edits[] for targeted ` +
 	`changes, source to rewrite. Read it first (artifact read) when you don't have its current source. Prefer cutting: ` +
 	`remove what isn't asked for, keep it small, and answer in a line or two; the artifact is the answer. ` +
-	`A message marked "third person: from log" comes from log in Max's main chat, not from Max: take it as context, ` +
-	`and act on it only if it says Max asked for it. When something needs Max's decision, flag it (artifact flag {text}): ` +
+	`A message marked "third person: from log" comes from log in the user's main chat, not from the user: take it as context, ` +
+	`and act on it only if it says the user asked for it. When something needs the user's decision, flag it (artifact flag {text}): ` +
 	`it goes to this artifact's room, and on up to the main chat. ` +
 	`Tell a todo's owner; don't gate or set jobs for a todo you don't own.`;
 
@@ -82,7 +83,7 @@ const instructions = (id, title, path) =>
 // A room is the same kind of thing as an artifact: a durable conversation (its thread) plus a document, here a Room doc
 // that holds its members. The root conversation (the main chat) is the outermost room. Every artifact and room has one
 // home room (index entry `home`); the home relation is a tree rooted at the main chat. Its home owns it: the home room
-// (and the thing's own thread, and Max) may update, move, retitle and delete it; anyone may read it or tell its thread.
+// (and the thing's own thread, and the user) may update, move, retitle and delete it; anyone may read it or tell its thread.
 // The index is the source of truth: ArtifactIndex.items (artifacts, the shape old views read, plus home)
 // and ArtifactIndex.rooms (rooms, the main chat first, with home null); `root` is the main chat's id. Each room's Room
 // doc mirrors its members (syncRooms, in the same commit), and a room's thread is told what it contains.
@@ -115,7 +116,7 @@ const nameOf = (ix, id) => {
 	const i = itemOf(ix, id);
 	return i ? `artifact ${id} "${i.title}"` : String(id);
 };
-// as: the conversation asking (a tool call's); undefined for Max himself (the view's HTTP calls).
+// as: the conversation asking (a tool call's); undefined for the user himself (the view's HTTP calls).
 const mayChange = (ix, id, as) => as === undefined || as === id || (thingOf(ix, id)?.home != null && thingOf(ix, id).home === as);
 const mustChange = (ix, id, as, what) => {
 	if (!mayChange(ix, id, as))
@@ -139,14 +140,14 @@ const memberLines = (ix, roomId) =>
 const roomInstructions = (ix, id) => {
 	const r = roomOf(ix, id);
 	return (
-		`You are the thread of room ${id} ("${r.title}") in log, Max's workspace. A room holds artifacts and other rooms, ` +
+		`You are the thread of room ${id} ("${r.title}") in log, the user's workspace. A room holds artifacts and other rooms, ` +
 		`each with its own thread; the main chat is the outermost room. This room's home: ${homePath(ix, id).slice(0, -1).map((x) => nameOf(ix, x.id)).join(" › ")}.\n` +
 		`It contains:\n${memberLines(ix, id)}\n` +
 		`You own what is homed here: update, move, retitle and delete it with the artifact tool. Anything you can ` +
 		`read, and tell its thread (artifact tell {id, text}). Make new things here (artifact create or room, with room ${id}). ` +
-		`A message "flag for Max" from a member's thread: settle it yourself if you can, otherwise pass it up with artifact ` +
+		`A message "flag for the user" from a member's thread: settle it yourself if you can, otherwise pass it up with artifact ` +
 		`flag {text} (say who it came from), which goes to this room's home and on up to the main chat. ` +
-		`A message marked "third person" comes from another thread, not from Max. ` +
+		`A message marked "third person" comes from another thread, not from the user. ` +
 		`Tell a todo's owner; don't gate or set jobs for a todo you don't own. Be brief.`
 	);
 };
@@ -266,7 +267,7 @@ const ownerRoute = (ix, as, text, items, explicit) => {
 
 // A flag goes up one room: from a thread to its home room's thread, as a third-person message. Answers where it went.
 // A flag naming a todo that another thread owns goes to that owner alone, not up the tree. todos(): the list now.
-// main: a flag that is plainly Max's call by kind (a package, spending, a deletion, anything public, a design change)
+// main: a flag that is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change)
 // skips the rooms and goes straight to the main chat (Log room 12-04: rooms passed 12 of 15 such flags up unchanged).
 export const flagUp = async (ix, as, text, conversation, context, { todos = async () => [], todo, main = false } = {}) => {
 	const items = (await todos()) ?? [];
@@ -277,10 +278,10 @@ export const flagUp = async (ix, as, text, conversation, context, { todos = asyn
 	if (!conv) throw new Error(`no thread for ${nameOf(ix, to)}`);
 	const ask =
 		to === ix.root
-			? "Make it a gated todo for Max (todo tool, with gate), unless you can settle it yourself."
+			? "Make it a gated todo for the user (todo tool, with gate), unless you can settle it yourself."
 			: "Settle it if you can; otherwise pass it up with artifact flag {text}, saying who it came from.";
 	const own = routed ? `You own todo ${routed.todo}, so it came to you. ` : "";
-	const body = withTodoLines(ix, `Flag for Max from ${nameOf(ix, as)}: ${text}\n\n${own}${ask}`, text, items, todo);
+	const body = withTodoLines(ix, `Flag for the user from ${nameOf(ix, as)}: ${text}\n\n${own}${ask}`, text, items, todo);
 	const draft = { ...thirdInput(body, nameOf(ix, as)), whenBusy: "followUp" };
 	const sub = await conv.submit(draft, context);
 	if (flagEnv.ctx)
@@ -296,7 +297,7 @@ export const flagUp = async (ix, as, text, conversation, context, { todos = asyn
 // in between drops the retry. The model still decides what the flag means. flagEnv is set by startArtifacts.
 const flagEnv = { ctx: undefined, conversation: undefined, note: undefined, index: undefined, home: undefined };
 export const FLAG_RETRY_MS = Number(process.env.REXCEL_FLAG_RETRY_MS) || 120_000;
-// The error a submission's run ended in, or undefined when it was answered (or Max stopped it).
+// The error a submission's run ended in, or undefined when it was answered (or the user stopped it).
 export const runError = async (sub, ctx) => {
 	const rec = await sub.wait(ctx);
 	if (rec.status !== "unanswered" || ["aborted", "manual"].includes(rec.reason)) return undefined;
@@ -313,7 +314,7 @@ export const guardFlag = async ({ sub, draft, from, to, ctx, conversation, note,
 	return "noted";
 };
 
-// Max's notes dropped by a new version (droppedNotes): one flag to the artifact's home thread, by flagUp, with the
+// The user's notes dropped by a new version (droppedNotes): one flag to the artifact's home thread, by flagUp, with the
 // writer, the diff and a one-step restore. The version itself stays; nothing is blocked or reverted.
 const notesFlag = async (id, n, dropped, writer) => {
 	if (!flagEnv.ctx || !dropped) return;
@@ -324,7 +325,7 @@ const notesFlag = async (id, n, dropped, writer) => {
 	const did = [count(dropped.lines.length, "removed"), count(dropped.changes.length, "changed")].filter(Boolean).join(" and ");
 	const changed = dropped.changes.length ? `\n\nChanged (before → after):\n${dropped.changes.map((c) => `- ${c.before.trim()} → ${c.after.trim()}`).join("\n")}` : "";
 	const text =
-		`v${n} (writer: ${who}) ${did} of Max's notes (above ## Agent notes). The version stays.${changed}` +
+		`v${n} (writer: ${who}) ${did} of the user's notes (above ## Agent notes). The version stays.${changed}` +
 		`\n\n\`\`\`diff\n${dropped.diff}\n\`\`\`\n\nRestore, which puts them back in the newest version (a changed line in place, the rest on top): ` +
 		`curl -sX POST http://localhost:${port}/api/artifacts/${id}/restore -H 'content-type: application/json' -H "x-log-token: $(cat ${tokenFile()})" -d '{"version":${n}}'`;
 	return flagUp(ix, id, text, flagEnv.conversation, flagEnv.ctx);
@@ -333,14 +334,14 @@ const flagNotes = (id, a) => a?.dropped && notesFlag(id, a.version, a.dropped, a
 
 const listText = (ix, roomId) => `${homePath(ix, roomId).map((x) => nameOf(ix, x.id)).join(" › ")}\n${memberLines(ix, roomId)}`;
 
-// Whether the newest input of the calling conversation is Max's own (first person, not a cel event or a drop-in).
+// Whether the newest input of the calling conversation is the user's own (first person, not a cel event or a drop-in).
 const maxAsked = async (tx, conversationId) => {
 	const page = await tx.scanEntries({ conversationId, order: "descending" }, 60);
 	for (const e of page.items) if (e.kind === USER || e.kind === EVENT || e.kind === THIRD) return e.kind === USER;
 	return false;
 };
 
-// The message that asked for a change: the newest input of the calling conversation (Max's, or a cel event's).
+// The message that asked for a change: the newest input of the calling conversation (the user's, or a cel event's).
 const askingMessage = async (tx, conversationId) => {
 	const page = await tx.scanEntries({ conversationId, order: "descending" }, 60);
 	for (const e of page.items) {
@@ -386,26 +387,26 @@ const writerText = (v, name = String) => {
 	if (w.kind === "thread") return name(w.id);
 	if (w.kind === "job") return `cel ${w.cel} (job ${w.id})`;
 	if (w.kind === "commit") return `commit ${String(w.hash).slice(0, 10)}`;
-	if (w.kind === "max") return "Max (web)";
+	if (w.kind === "max") return "The user (web)";
 	return w.via ? `unknown (${w.via})` : "unknown";
 };
-// An HTTP request's writer: Max when the browser says the request came from log's own page (origin.mjs sameOrigin:
+// An HTTP request's writer: the user when the browser says the request came from log's own page (origin.mjs sameOrigin:
 // Origin one of the view's own, Sec-Fetch-Site same-origin when sent; a page's script can set neither). A token
 // holder (a script) or anything else is an unknown HTTP caller.
 const httpWriter = (req) => (sameOrigin(req) ? { kind: "max", via: "web" } : { kind: "unknown", via: "http" });
 
-// ---- Max's notes ----
-// In a markdown artifact, everything above the first line that is exactly `## Agent notes` (trimmed) is Max's notes (his words
+// ---- the user's notes ----
+// In a markdown artifact, everything above the first line that is exactly `## Agent notes` (trimmed) is the user's notes (his words
 // on top, AI writing below). A `---` line is only a section break and means nothing here. droppedNotes(before, after, guard): what a new version took from the notes, or undefined when it
-// took nothing that flags (no heading before, only additions, edits below the heading, or changes back to Max's own text).
+// took nothing that flags (no heading before, only additions, edits below the heading, or changes back to the user's own text).
 //   - A line diff's hunk that deletes notes lines and inserts others pairs them in order (non-blank lines only): each
 //     pair is a change, before → after. The deleted lines left over are removals. An inserted line that was below the
 //     heading before moved up; it pairs with nothing.
 //   - A removed line whose text still occurs anywhere in the new version, notes or below the heading, isn't removed
 //     (extended, or moved), and a change whose old text still occurs isn't a change (extended in place).
 //   - Every line above the heading is guarded, whatever wrote it, except guard.moved (notesGuard): AI lines a version not
-//     written by Max moved up from below the heading, and that no Max-written version has in its notes.
-//   - guard.max: the trimmed lines Max had in his notes. A change to one of them doesn't flag (a change back to his
+//     written by the user moved up from below the heading, and that no user-written version has in its notes.
+//   - guard.max: the trimmed lines the user had in his notes. A change to one of them doesn't flag (a change back to his
 //     wording).
 // Returns { lines: [{ at (1-based in before), text }] (removals), changes: [{ at, before, after, alone }], diff (short
 // unified diff), block (the removed lines, blanks included, for a restore) }.
@@ -416,23 +417,23 @@ export const notesOf = (source) => {
 	const rule = lines.findIndex(isBoundary);
 	return rule < 0 ? undefined : lines.slice(0, rule);
 };
-// A version Max wrote: the view's save, or (before writers were recorded) an HTTP save labelled by the view.
-const isMax = (v) => v.writer?.kind === "max" || (!v.writer && v.by === "http" && v.message === "edited by Max");
+// A version the user wrote: the view's save, or (before writers were recorded) an HTTP save labelled by the view.
+const isUser = (v) => v.writer?.kind === "max" || (!v.writer && v.by === "http" && v.message === "edited by the user");
 const trimmed = (lines) => (lines ?? []).map((l) => l.trim()).filter(Boolean);
 const belowOf = (source) => {
 	const lines = String(source ?? "").split("\n");
 	return lines.slice(lines.findIndex(isBoundary) + 1 || lines.length);
 };
-// What guards the notes, from the versions before n: max, the trimmed lines Max wrote in his notes; moved, the lines a
-// version not written by Max moved up from below the heading (above it there, below it in the version before), less
+// What guards the notes, from the versions before n: max, the trimmed lines the user wrote in his notes; moved, the lines a
+// version not written by the user moved up from below the heading (above it there, below it in the version before), less
 // max's. Only those are unguarded (BRIEF-authorship.md, 23:30): text any writer added above the heading stays guarded.
 export const notesGuard = (versions, n = Infinity) => {
 	const vs = versions.filter((v) => v.n < n);
-	const max = new Set(vs.filter(isMax).flatMap((v) => trimmed(notesOf(v.source))));
+	const max = new Set(vs.filter(isUser).flatMap((v) => trimmed(notesOf(v.source))));
 	const moved = new Set();
 	vs.forEach((v, k) => {
 		const p = vs[k - 1];
-		if (!p || isMax(v)) return;
+		if (!p || isUser(v)) return;
 		const [was, below] = [new Set(trimmed(notesOf(p.source))), new Set(trimmed(belowOf(p.source)))];
 		for (const l of trimmed(notesOf(v.source))) if (!was.has(l) && below.has(l) && !max.has(l)) moved.add(l);
 	});
@@ -480,7 +481,7 @@ export const droppedNotes = (before, after, { max = new Set(), moved = new Set()
 			if (guarded(a[i]) && !bText.includes(a[i].trim()) && !his(after)) changes.push({ at: i + 1, to: ins[k] + 1, before: a[i], after, alone });
 		});
 	}
-	const kept = (l) => !l.trim() || !guarded(l) || bText.includes(l.trim()); // not a removal of Max's notes
+	const kept = (l) => !l.trim() || !guarded(l) || bText.includes(l.trim()); // not a removal of the user's notes
 	const lines = gone.filter(([i]) => !kept(a[i])).map(([i]) => ({ at: i + 1, text: a[i] }));
 	if (!lines.length && !changes.length) return undefined;
 	// Blank lines between two removed lines go with them (the diff matched them to blanks elsewhere), so a run of
@@ -514,7 +515,7 @@ export const droppedNotes = (before, after, { max = new Set(), moved = new Set()
 	while (block.length && !block[0].trim()) block.shift();
 	return { lines, changes: changes.map(({ to: _, ...c }) => c), diff, block };
 };
-// The newest source with Max's notes put back: a changed line that was changed alone (one line for one line) and is
+// The newest source with the user's notes put back: a changed line that was changed alone (one line for one line) and is
 // still in the newest notes goes back to its old text in place; removed lines, and other changed lines' old text (the
 // new lines stay, as nothing is deleted on a guess), go on top, skipping lines already in the notes, with a blank
 // line between them and what follows (keeps the heading on its own). When the newest has no
@@ -724,7 +725,7 @@ const createIn = async (tx, { title, type, source, language, message, from, writ
 	return { id: thread.id, title, type, version: 1, ...fileFields, home };
 };
 // base: the version the change was made from; a file-backed artifact refuses a change made from an older one.
-// asked: Max's own message asked the artifact's own thread for this change (the tool sets it); no notes flag then, since
+// asked: the user's own message asked the artifact's own thread for this change (the tool sets it); no notes flag then, since
 // he asked for the edit and watches the artifact beside its thread.
 const updateIn = async (tx, id, { source, edits, message, by, writer, base, title, path, as, asked }) => {
 	const ix = await tx.doc(ArtifactIndex);
@@ -821,7 +822,7 @@ const updateIn = async (tx, id, { source, edits, message, by, writer, base, titl
 	// Written before the commit lands: a failed write fails the commit, and a commit that failed after it shows up as
 	// an outside edit, so the file and the versions never disagree for long.
 	if (doc.path) writeThrough(doc.path, next);
-	// Max's notes: checked for every writer but Max's own web edits; flagged by the caller once the commit lands.
+	// The user's notes: checked for every writer but the user's own web edits; flagged by the caller once the commit lands.
 	const ownAsk = asked && writer?.kind === "thread" && idOf(writer.id) === idOf(id);
 	const dropped = doc.type === "markdown" && writer?.kind !== "max" && !ownAsk ? droppedNotes(doc.source, next, notesGuard(doc.versions)) : undefined;
 	const n = version(doc, next, message, by, writer);
@@ -829,14 +830,14 @@ const updateIn = async (tx, id, { source, edits, message, by, writer, base, titl
 	return { id, title: doc.title, type: doc.type, version: n, ...(dropped && { dropped, writer }) };
 };
 
-const ACTIONS = ["create", "update", "read", "delete", "tell", "room", "move", "list", "flag", "panel"];
+const ACTIONS = ["create", "update", "read", "delete", "tell", "room", "move", "list", "flag", "wear", "panel"];
 export const artifactTool = defineTool({
 	name: "artifact",
 	description:
-		"Artifacts: a page, diagram, document or snippet Max sees in its own panel, each with its own thread for iterating " +
+		"Artifacts: a page, diagram, document or snippet the user sees in its own panel, each with its own thread for iterating " +
 		"on it. create {title, type, source} makes one (version 1) and opens its thread; the chat shows a card, so don't " +
 		"repeat the source in your answer. update {id, source | edits[]} makes a new version (edits: exact-text " +
-		"replacements, like the edit tool); update {id, title} renames it; update {id, path} moves a file-backed artifact's file, or makes one with no file file-backed there (same id, thread and versions); delete {id} takes it off the list (Max asks first); tell {id, text} drops a message from you into its thread, shown as third person (not Max's). read {id, version?} returns the source. Types: react (TSX module whose " +
+		"replacements, like the edit tool); update {id, title} renames it; update {id, path} moves a file-backed artifact's file, or makes one with no file file-backed there (same id, thread and versions); delete {id} takes it off the list (user asks first); tell {id, text} drops a message from you into its thread, shown as third person (not the user's). read {id, version?} returns the source. Types: react (TSX module whose " +
 		"default export is a component; may import react, lucide-react, @xyflow/react, elkjs; Tailwind classes work), " +
 		"html (a whole page; Tailwind classes work), markdown, svg, code. No network: everything an artifact uses comes " +
 		"from that list or is inline. A file can be an artifact: create {path} opens it (type from its extension; the same " +
@@ -847,15 +848,20 @@ export const artifactTool = defineTool({
 		"has one home room. room {title, room?} makes a room; create {..., room?} makes an artifact in one (default: your " +
 		"own room); move {id, room} changes a thing's home; list {room?} shows a room's members. A thing's home room may " +
 		"update, move, retitle and delete it; anyone may read it and tell its thread. update {id, title} renames a room; " +
-		"delete {id} on a room moves its members up to its home. flag {text}: something needs Max's decision; it goes to " +
+		"delete {id} on a room moves its members up to its home. flag {text}: something needs the user's decision; it goes to " +
 		"your home room's thread, which settles it or flags it on up, to the main chat, which makes it a gated todo; flag {text, main: true} " +
-		"goes straight to the main chat when it is plainly Max's call by kind (a package, spending, a deletion, anything public, a design change); flag {text, todo} " +
+		"goes straight to the main chat when it is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change); flag {text, todo} " +
 		"about a todo another thread owns goes to its owner instead. A tell or flag that names a todo ends with that todo's state now. " +
-		"Panels: live things docked above your own thread's chat, in your view only, collapsible. panel {id} pins an " +
-		"artifact (it stays live at its newest version: update it to change the panel), panel {cel: \"1.0\"} a cel's live " +
-		"terminal (a worker you set), panel {view: \"meaning\"} your thread's Meaning chart, panel {view: \"now\"} the open fronts (active todos, gates); title and height (px) optional; " +
-		"off: true unpins. create {..., panel: true} makes an artifact and pins it in one call. Be visual: pin what Max " +
-		"should see while you work.",
+		"Clothes: how your thread looks to the user is yours to dress, one call: wear {clothes: {garments, theme?, css?}} " +
+		"replaces the whole outfit, wear {put: garment} adds or replaces one (by id), wear {take: id} removes one, wear {} " +
+		"reads it. A garment is {id?, where, title?, height?, folded?, bare?} holding one of artifact (an id, live at its " +
+		"newest version), cel (an address, its terminal live), view (meaning: your thread's Meaning chart; now: the open " +
+		"fronts), or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
+		"beside the chat), behind (a layer under the messages, e.g. a quiet animation), instead (in place of the chat; the user " +
+		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
+		"sans|serif|mono, radius} takes CSS values; css is any CSS, scoped to your view. thread: dress another thread's " +
+		"view, only when user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
+		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work.",
 	parameters: {
 		type: "object",
 		required: ["action"],
@@ -875,9 +881,13 @@ export const artifactTool = defineTool({
 				items: { type: "object", required: ["oldText", "newText"], properties: { oldText: { type: "string" }, newText: { type: "string" } } },
 			},
 			version: { type: "number", description: "read: which version (default the newest)" },
-			text: { type: "string", description: "tell: the message for the thread; flag: what Max must decide, and why" },
-			main: { type: "boolean", description: "flag: true to skip the rooms and go straight to the main chat, for a call that is plainly Max's by kind (package, spending, deletion, public, design)" },
-			panel: { type: "boolean", description: "create: also pin it as a panel above your thread's chat" },
+			text: { type: "string", description: "tell: the message for the thread; flag: what the user must decide, and why" },
+			main: { type: "boolean", description: "flag: true to skip the rooms and go straight to the main chat, for a call that is plainly the user's by kind (package, spending, deletion, public, design)" },
+			panel: { type: "boolean", description: "create: also wear it at the top of your thread's view" },
+			clothes: { type: "object", description: "wear: the whole outfit {garments: [garment], theme?, css?}" },
+			put: { type: "object", description: "wear: one garment to add or replace (by id)" },
+			take: { type: "string", description: "wear: the id of a garment to remove" },
+			thread: { type: "number", description: "wear: another thread's id, to dress its view (only when user asks)" },
 			cel: { type: "string", description: "panel: a cel's address to show live (e.g. 1.0)" },
 			view: { type: "string", description: "panel: one of Log's views: meaning (your thread's), now (open fronts)" },
 			height: { type: "number", description: "panel: its height in px (default fits)" },
@@ -893,10 +903,10 @@ export const artifactTool = defineTool({
 			const file = args.path ? await fileInfo(args.path) : undefined;
 			const a = await api.commit(async (tx) => createIn(tx, { ...args, file, message: await askingMessage(tx, as), from: as, writer: { kind: "thread", id: as }, as, call: api.callId, model }), context);
 			await api.details({ artifact: a }, context);
-			if (args.panel === true && !a.existed) pin(as, { kind: "artifact", id: a.id, ...(args.height && { height: Number(args.height) }) });
+			if (args.panel === true && !a.existed) told(as, await api.commit((tx) => dress(tx, as, { put: { where: "top", artifact: a.id, ...(args.height && { height: args.height }) } }), context));
 			const where = a.path ? ` (the file ${a.path}${a.readOnly ? ", read-only" : ""})` : "";
 			return {
-				output: [{ type: "text", text: a.existed ? `${a.path} is already artifact ${a.id} "${a.title}", v${a.version}.` : `Created artifact ${a.id} "${a.title}" (${a.type}), v1${where}. Max sees it as a card and iterates on it in its own thread.` }],
+				output: [{ type: "text", text: a.existed ? `${a.path} is already artifact ${a.id} "${a.title}", v${a.version}.` : `Created artifact ${a.id} "${a.title}" (${a.type}), v1${where}. The user sees it as a card and iterates on it in its own thread.` }],
 			};
 		}
 		if (args.action === "room") {
@@ -905,10 +915,18 @@ export const artifactTool = defineTool({
 			await api.details({ artifact: { id: r.id, title: r.title, room: true } }, context);
 			return { output: [{ type: "text", text: `Created room ${r.id} "${r.title}" in ${nameOf(await index(), r.home)}. It has its own thread; put things in it with create {room: ${r.id}} or move.` }] };
 		}
-		if (args.action === "panel") {
-			const p = panelArg(args);
-			const list = args.off === true ? unpin(as, p) : pin(as, p);
-			return { output: [{ type: "text", text: `${args.off === true ? "Unpinned" : "Pinned"}. Panels above this thread now: ${list.map((x) => x.title ?? (x.kind === "artifact" ? `artifact ${x.id}` : x.kind === "cel" ? `cel(${x.addr})` : x.name)).join(", ") || "none"}.` }] };
+		if (args.action === "wear" || args.action === "panel") {
+			const who = args.thread != null ? Number(args.thread) : as;
+			if (!Number.isInteger(who) || who <= 0) throw new Error("thread: a thread id");
+			let change = {};
+			if (args.action === "panel") {
+				const what = args.cel ? { cel: args.cel } : args.view ? { view: args.view } : { artifact: args.id };
+				const id = args.cel ? `cel:${String(args.cel).replace(/^cel\(|\)$/g, "")}` : args.view ? `view:${args.view}` : `artifact:${Number(String(args.id ?? "").replace(/^a/, ""))}`;
+				change = args.off === true ? { take: id } : { put: { where: "top", ...what, ...(args.title && { title: args.title }), ...(args.height && { height: args.height }) } };
+			} else change = args.clothes ? { clothes: args.clothes } : args.put ? { put: args.put } : args.take ? { take: args.take } : {};
+			const c = await api.commit((tx) => dress(tx, who, change), context);
+			if (args.action === "panel" || args.clothes || args.put || args.take) told(who, c);
+			return { output: [{ type: "text", text: `${who === as ? "Your" : `Thread ${who}'s`} view wears: ${describe(c)}.` }] };
 		}
 		if (args.action === "list") {
 			const ix = await index();
@@ -948,7 +966,7 @@ export const artifactTool = defineTool({
 			return { output: [{ type: "text", text: a.path ? `${id} moved to ${a.path}; still v${a.version}.` : a.renamed ? `${id} is now "${a.title}"; still v${a.version}.` : a.same ? `No change; ${id} stays v${a.version}.` : `${id} is now v${a.version}.` }] };
 		}
 		if (args.action === "tell") {
-			// A third-person message into an artifact's thread: from log, shown between Max and the thread.
+			// A third-person message into an artifact's thread: from log, shown between the user and the thread.
 			const said = String(args.text ?? "").trim();
 			if (!said) throw new Error("tell needs text");
 			const conv = await api.conversation(id, context);
@@ -982,7 +1000,7 @@ export const artifactStep = (c) => {
 				: a.action === "room"
 					? `room "${a.title ?? ""}"${a.room ? ` in room ${a.room}` : ""}`
 					: a.action === "flag"
-						? "flag for Max"
+						? "flag for the user"
 						: `${a.action ?? ""} ${a.id ?? a.room ?? ""}${a.version ? ` v${a.version}` : ""}${a.room && a.id ? ` → room ${a.room}` : ""}`;
 	const text = a.action === "tell" && String(a.text ?? "").trim();
 	return { id: c.id, name: c.name, summary, artifact: { action: a.action, ...(a.id && { id: a.id }), ...(text && { text: text.length > 280 ? `${text.slice(0, 279)}…` : text }), call: c.id } };
@@ -1236,7 +1254,18 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 		follow();
 		for (const c of clients) write(c.res, listEvent(c.open));
 	});
-	onPanels((thread, panels) => { for (const c of clients) write(c.res, { type: "artifact:panels", thread, panels }); });
+	onClothes((thread, clothes) => { for (const c of clients) write(c.res, { type: "artifact:clothes", thread, clothes }); });
+	// Tonight's panels (log_state "panels", panels.mjs before clothes) become garments at the top, once.
+	for (const [thread, list] of stateEntries("panels")) {
+		if (!Array.isArray(list) || !list.length) {
+			stateDel("panels", thread);
+			continue;
+		}
+		await root.commit(async (tx) => {
+			for (const p of list) await dress(tx, Number(thread), { put: { where: "top", ...(p.kind === "artifact" ? { artifact: p.id } : p.kind === "cel" ? { cel: p.addr } : { view: p.name }), ...(p.title && { title: p.title }), ...(p.height && { height: p.height }) } });
+		}, ctx);
+		stateDel("panels", thread);
+	}
 
 	// An artifact as the view gets it: everything but the versions' sources, which come one at a time.
 	// who: the version's writer as a label (writerText).
@@ -1391,7 +1420,7 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 			}
 			return true;
 		}
-		if (!p.startsWith("/api/artifacts") && p !== "/api/rooms" && p !== "/api/panels") return false;
+		if (!p.startsWith("/api/artifacts") && p !== "/api/rooms" && p !== "/api/clothes") return false;
 		if (p === "/api/artifacts" && req.method === "POST") {
 			// Create without a model call: {title, type, source}, or {path} to open a file (the view's "Open as artifact"),
 			// limited to what the file viewer may show (files.mjs); the same path answers its artifact.
@@ -1410,20 +1439,20 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 			}
 		}
 		if (p === "/api/artifacts") return json(req, res, index), true;
-		// A thread's panels (panels.mjs): GET ?thread=ID; POST {thread, id | cel | view, off} as Max (unpin from the panel).
-		if (p === "/api/panels" && req.method === "GET") return json(req, res, panelsOf(Number(url.searchParams.get("thread")) || root.id)), true;
-		if (p === "/api/panels" && req.method === "POST") {
+		// A thread's clothes (clothes.mjs): GET ?thread=ID; POST {thread, take: garment id} as the user (taking one off).
+		if (p === "/api/clothes" && req.method === "GET") return json(req, res, (await harness.snapshot(Clothes, Number(url.searchParams.get("thread")) || root.id, ctx).catch(() => undefined)) ?? { garments: [] }), true;
+		if (p === "/api/clothes" && req.method === "POST") {
 			const a = JSON.parse((await body(req)) || "{}");
 			try {
 				const t = Number(a.thread) || root.id;
-				return json(req, res, a.off === true ? unpin(t, panelArg(a)) : pin(t, panelArg(a))), true;
+				return json(req, res, told(t, await root.commit((tx) => dress(tx, t, a.take ? { take: a.take } : {}), ctx))), true;
 			} catch (e) {
 				return res.writeHead(400, { "content-type": "text/plain" }).end(e.message), true;
 			}
 		}
 		if (p === "/api/rooms" && req.method === "GET") return json(req, res, { root: root.id, rooms, artifacts: index }), true;
 		if (p === "/api/rooms" && req.method === "POST") {
-			// Rooms without a model call, as Max: {action: room|rename|move|delete, id, room, title}, and
+			// Rooms without a model call, as the user: {action: room|rename|move|delete, id, room, title}, and
 			// flag {from, text} (as if the thread `from` flagged it).
 			const a = JSON.parse((await body(req)) || "{}");
 			try {
@@ -1506,11 +1535,11 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 			const prev = doc?.versions.find((x) => x.n === n - 1);
 			if (!v || !prev) return res.writeHead(404, { "content-type": "text/plain" }).end(`no version ${n} (with one before it) of artifact ${id}`), true;
 			const d = droppedNotes(prev.source, v.source, notesGuard(doc.versions, n));
-			if (!d) return json(req, res, { id, version: doc.version, same: true, why: `v${n} removed or changed none of Max's notes` }), true;
+			if (!d) return json(req, res, { id, version: doc.version, same: true, why: `v${n} removed or changed none of the user's notes` }), true;
 			const next = restoreNotes(doc.source, d.block, d.changes);
 			if (next === doc.source) return json(req, res, { id, version: doc.version, same: true, why: "the notes are already back" }), true;
 			try {
-				const r = await root.commit((tx) => updateIn(tx, id, { source: next, base: doc.version, message: `restored Max's notes removed in v${n}`, by: "http", writer: httpWriter(req) }), ctx);
+				const r = await root.commit((tx) => updateIn(tx, id, { source: next, base: doc.version, message: `restored the user's notes removed in v${n}`, by: "http", writer: httpWriter(req) }), ctx);
 				const { dropped: _, ...out } = r;
 				return json(req, res, out), true;
 			} catch (e) {
@@ -1566,7 +1595,7 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 		}
 		if (what === "recent") {
 			// ?n=2: the thread's newest said things, for a preview (hover or long-press on a tile), without opening it:
-			// [{who, text, at}], oldest first; text only (Max's, the thread's, a third's), no tool output or events.
+			// [{who, text, at}], oldest first; text only (the user's, the thread's, a third's), no tool output or events.
 			const want = Math.min(Math.max(Number(url.searchParams.get("n")) || 2, 1), 10);
 			const conv = known(id) && id !== root.id && (await harness.conversation(id, ctx).catch(() => undefined));
 			if (!conv) return res.writeHead(404).end(), true;
@@ -1578,7 +1607,7 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 				for (const e of page.items) {
 					const m = toMessage(e);
 					const said = m && m.role !== "event" && String(m.text ?? "").trim();
-					if (said) out.push({ who: m.role === "user" ? "Max" : m.role === "third" ? (m.by ?? "someone") : "thread", text: said.slice(0, 400), at: m.at ?? e.at });
+					if (said) out.push({ who: m.role === "user" ? "User" : m.role === "third" ? (m.by ?? "someone") : "thread", text: said.slice(0, 400), at: m.at ?? e.at });
 					if (out.length >= want) break;
 				}
 				seen += page.items.length;

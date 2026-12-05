@@ -1,18 +1,18 @@
 // How Log works (components/teach): one modal of diagram tabs, the whole and one per organ.
-// Every picture has the same three rows: what Max sees on top, who
+// Every picture has the same three rows: what the user sees on top, who
 // writes and reads in the middle, what it keeps at the bottom. Opened from anywhere with openTeach(topic)
 // (lib/modals), or by the link /#teach/<topic> (/#about is the Log tab). Kept tiny: it is in the main bundle, the
 // tabs' bodies are a lazy chunk. The labels live here so the tab bar shows at once.
 export const LESSONS = [
   { topic: "explorer", short: "Explorer", title: "Log explorer", description: "The whole system this week, live: every thread and store on one line, and every real move between them." },
-  { topic: "log", short: "Log", title: "Log", description: "The whole: Max, the main chat, four organs, the message bus and Workers, with UI and Usage across all, kept in one record." },
-  { topic: "ref", short: "Ref", title: "Ref", description: "What the work reads and cites: Max's files in ~/Ref, the catalog records the README is drawn from, and his place in each thing." },
+  { topic: "log", short: "Log", title: "Log", description: "The whole: the user, the main chat, four organs, the message bus and Workers, with UI and Usage across all, kept in one record." },
+  { topic: "ref", short: "Ref", title: "Ref", description: "What the work reads and cites: the user's files in ~/Ref, the catalog records the README is drawn from, and his place in each thing." },
   { topic: "memory", short: "Memory", title: "Memory", description: "What log knows and what it has in mind: the memory table, every thread's verbatim history, its standing asks and its keys." },
-  { topic: "todos", short: "Todos", title: "Todos", description: "Max's one list: written by the main chat and the Todos thread, answered by Max, and a todo's life from its TLA+ spec." },
-  { topic: "artifacts", short: "Artifacts", title: "Artifacts and rooms", description: "Max's documents, each with its own thread and every version kept, homed in a tree of rooms." },
+  { topic: "todos", short: "Todos", title: "Todos", description: "The user's one list: written by the main chat and the Todos thread, answered by the user, and a todo's life from its TLA+ spec." },
+  { topic: "artifacts", short: "Artifacts", title: "Artifacts and rooms", description: "The user's documents, each with its own thread and every version kept, homed in a tree of rooms." },
   { topic: "workers", short: "Workers", title: "Workers", description: "Contained jobs: a brief in, a job record out, and a job's life from its TLA+ spec." },
-  { topic: "usage", short: "Usage", title: "Usage", description: "What Log costs and how Max uses it: every call counted where it is made." },
-  { topic: "ui", short: "UI", title: "UI", description: "One app on the Mac, the phone and any browser: what Max taps is counted, and the UI thread changes it through workers." },
+  { topic: "usage", short: "Usage", title: "Usage", description: "What Log costs and how the user uses it: every call counted where it is made." },
+  { topic: "ui", short: "UI", title: "UI", description: "One app on the Mac, the phone and any browser: what user taps is counted, and the UI thread changes it through workers." },
 ] as const
 
 export type Tab = (typeof LESSONS)[number]["topic"]

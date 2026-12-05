@@ -1,11 +1,11 @@
 // The Log explorer's data (components/explorer): one week of Log's real movements from GET /api/explorer (log.mjs,
-// read-only over log.sqlite): every message Max sends, every tell between threads, every event that wakes one, and
+// read-only over log.sqlite): every message the user sends, every tell between threads, every event that wakes one, and
 // what threads write to the stores. Shared by the picture and its node sheets, fetched once and refreshed while open.
 
 export type XNode = {
   id: string
   name: string
-  // mind: Max and the threads, which think; thing: the clock, listeners, cels and the stores.
+  // mind: the user and the threads, which think; thing: the clock, listeners, cels and the stores.
   kind: "mind" | "thing"
   // Its place top to bottom (up = purpose); nodes without one follow, busiest first.
   order?: number
@@ -41,8 +41,8 @@ export function explorerData(fresh = false): Promise<XData> {
 
 // Ids as strings everywhere (the server sends thread ids as numbers), and the window's end.
 type Raw = { since: number; now?: number; nodes: (Omit<XNode, "id"> & { id: string | number })[]; moves: (Omit<XMove, "from" | "to"> & { from: string | number; to: string | number })[]; woke: Record<string, number> }
-// Max, the main chat and the organs (each with an order, up = purpose) stand on their own; every other thread is folded
-// into its room under the main chat (top), so the picture is the rooms Max sees in his sidebar, not every artifact.
+// The user, the main chat and the organs (each with an order, up = purpose) stand on their own; every other thread is folded
+// into its room under the main chat (top), so the picture is the rooms the user sees in his sidebar, not every artifact.
 function normal(d: Raw): XData {
   const own = new Set(d.nodes.filter((n) => n.kind === "thing" || n.order !== undefined || n.id === "max" || n.id === 1).map((n) => String(n.id)))
   const into = new Map(d.nodes.map((n) => [String(n.id), own.has(String(n.id)) || n.top == null ? String(n.id) : String(n.top)]))
@@ -89,7 +89,7 @@ export function buckets(data: XData, id: string, n: number) {
 
 // Where each move started. Traced, not recorded: entries don't name their
 // cause, so a move takes the origin of the last move that reached its sender (within TRACE), and a job's notes take
-// the job's. max: Max asked, directly or down a chain from his ask. own: Log started it itself (a daily round, a
+// the job's. max: the user asked, directly or down a chain from his ask. own: Log started it itself (a daily round, a
 // listener, a server notice) and what that set going. unknown: nothing traceable reached the sender before it.
 export type Origin = "max" | "own" | "unknown"
 const TRACE = 6 * 3600e3

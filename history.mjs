@@ -5,7 +5,7 @@
 // searchTools(). Read-only, and only the calling conversation's own (fork-aware) entries, never another's.
 import { defineTool } from "@earendil-works/pi-durable";
 
-// kind -> entry kinds. "user" is Max's own messages (log.user; pi.user for a plain input), not third-person drop-ins.
+// kind -> entry kinds. "user" is the user's own messages (log.user; pi.user for a plain input), not third-person drop-ins.
 const KINDS = { user: ["log.user", "pi.user"], assistant: ["pi.assistant"], toolResult: ["pi.tool-result"], compaction: ["pi.compaction"] };
 const KIND_OF = Object.fromEntries(Object.entries(KINDS).flatMap(([k, ks]) => ks.map((x) => [x, k])));
 const SNIPPET = 300;
@@ -26,7 +26,7 @@ export const entryText = (e) => {
 	if (!text) return undefined;
 	const at = Number.isFinite(e.data?.at) ? e.data.at : m?.timestamp;
 	const tool = m?.role === "toolResult" ? m.toolName : undefined;
-	// via "card": a live block's text after Max's click, not his typing (log.mjs userInput).
+	// via "card": a live block's text after the user's click, not his typing (log.mjs userInput).
 	const via = e.kind === "log.user" && e.data?.via ? { via: String(e.data.via) } : {};
 	return { id: e.id, ...(at !== undefined && { at: new Date(at).toISOString() }), kind, ...via, ...(tool && { tool }), text };
 };
@@ -52,7 +52,7 @@ export const historyTool = ({ harness }) =>
 		callers: ["tools"],
 		replay: "safe",
 		description:
-			"Search this conversation's own full raw history, including everything a compaction replaced: Max's messages, " +
+			"Search this conversation's own full raw history, including everything a compaction replaced: the user's messages, " +
 			"answers, tool results, and earlier compaction entries. Newest first. Returns { matches: [{ id, at, kind, tool?, snippet }], " +
 			"scanned, more }; { id, full: true } returns one entry's whole text as { entry: { id, at, kind, tool?, text } }.",
 		parameters: {

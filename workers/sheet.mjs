@@ -1,5 +1,5 @@
 // The sheet, seen and driven from log's view: the rexcel session's cels drawn from Rex's layout, each cel's terminal
-// streamed live, and (when Max takes control of one) typing into it.
+// streamed live, and (when the user takes control of one) typing into it.
 //
 // GET  /api/sheet                  windows (leaf rects from Rex's split tree), every cel's label, size, program status
 //                                  (with kind, and since: when its state last changed), foreground program and cwd, last
@@ -155,7 +155,7 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 	// A failed job someone follows up: a later job for the same todo (or the same brief, builder or checker) exists.
 	const key = (j) => j.todo ?? String(j.name).replace(/-check$/, "");
 	const followed = (job) => jobs().some((x) => x !== job && (x.set ?? 0) > (job.set ?? 0) && key(x) === key(job));
-	// A cel's one state. Needs Max: blocked on a question, or failed (its program errored, or its job FAILED or is a
+	// A cel's one state. Needs the user: blocked on a question, or failed (its program errored, or its job FAILED or is a
 	// #CYCLE) with nobody following it up. A finished run never needs him, and a stuck one is log's to handle.
 	// busy: busyOf's answer (background tasks, or a spinner) for an agent Rex calls idle: that's working.
 	const stateOf = (st, job, busy) => {
@@ -257,7 +257,7 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 		return undefined;
 	};
 
-	// ---- Needs you: how many cels of the active window need Max, by stateOf, from statuses and job records alone (no
+	// ---- Needs you: how many cels of the active window need the user, by stateOf, from statuses and job records alone (no
 	// screens), cheap enough for the menu bar to ask every few seconds ----
 	let needsCache = { at: 0, value: undefined };
 	const needs = async () => {

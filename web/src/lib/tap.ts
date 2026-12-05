@@ -1,5 +1,5 @@
 // A gate's answer buttons and the tap line, as plain logic (no React; briefs/BRIEF-tap-once.md). The modal draws what
-// this says. Every button sends Max's word as an ordinary [todo <id>] message (/api/send).
+// this says. Every button sends the user's word as an ordinary [todo <id>] message (/api/send).
 export type TapGate = { review?: unknown[]; choices?: string[] }
 export type GateButton = { label: string; pressed: boolean; quiet: boolean; disabled: boolean; outline: boolean; word: string }
 
@@ -9,7 +9,7 @@ export const tapLabel = (text: string) => (isApproved(text) ? "Approved" : text)
 // Pending "approved" counts as pressing a choice labelled "Approve" (case-insensitive).
 export const pressedBy = (tap: string | undefined, label: string) => !!tap && (tap === label || (isApproved(tap) && /^approve$/i.test(label.trim())))
 
-// The buttons a gate offers. tap: Max's answer as the view knows it (pending, or tapped just now); busy: a request is
+// The buttons a gate offers. tap: the user's answer as the view knows it (pending, or tapped just now); busy: a request is
 // in flight. A pressed button is inert; all of them are while busy. Null for a gate the review list draws.
 export function gateButtons(g: TapGate, tap: string | undefined, busy: boolean): GateButton[] | null {
   const b = (label: string, word: string, outline = false): GateButton => {

@@ -18,7 +18,7 @@
 //   span matched (placed), as compactionCall cost, never more than the whole gap; what can't be placed stays in gap,
 //   and flag says |gap| > $0.01.
 //
-// Claude Code (claudecode.mjs): every Claude Code session on this machine (~/.claude/projects), Max's own and the
+// Claude Code (claudecode.mjs): every Claude Code session on this machine (~/.claude/projects), the user's own and the
 // workers', priced with the same published table. A series of its own, `claudeCode`, never part of log's total: per
 // bucket { total, calls, cwds }, and overall { total, calls, models, cwds: { folder: { cost, calls } }, unpriced, fast,
 // first (the oldest call still on disk) }. A folder is where its session started.
@@ -653,7 +653,7 @@ export const itemThreads = (read) => {
 };
 
 // ---- Acknowledging a ! (briefs/BRIEF-cost-ack.md; web/UI.md §Rules 7) ----
-// Max acknowledges an item's ! from its popover (web/src/components/CostAlert.tsx), or by answering its todo's "Still
+// The user acknowledges an item's ! from its popover (web/src/components/CostAlert.tsx), or by answering its todo's "Still
 // worth it?" gate: the ! leaves every row in every client until the item reaches the next $100 above what it was
 // acknowledged at (acknowledged at $134, it returns at $200). An artifact or room whose week falls below $80 loses its
 // acknowledgement, so climbing back over is news too (checked once a minute, and on every GET).

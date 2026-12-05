@@ -1,6 +1,6 @@
 // Lays out How Log works' pictures with ELK (elkjs, the layered algorithm, orthogonal routes) and writes ./layout.json,
 // which ./Diagram.tsx draws. Nothing in a picture is placed by hand: the graphs (./graphs.ts) are names, flows and
-// partitions (Max first), and ELK computes every box, bend and label position. ELK is deterministic (a fixed seed), so
+// partitions (the user first), and ELK computes every box, bend and label position. ELK is deterministic (a fixed seed), so
 // the same graphs give the same file, and check.mjs fails when layout.json is stale.
 //
 //   node web/src/components/teach/layout.mjs          rewrite layout.json

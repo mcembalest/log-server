@@ -2,7 +2,7 @@
 --   cel(0.1)  fx  = command                                   Ready
 -- The Name Box shows the selected cel: the focused one, or the last one focused while the macro bar has focus.
 -- In one row the bar and the macro> prompt share the row: while the macro bar has focus nothing is drawn, and on
--- gaining it the prompt is redrawn (Ctrl-L, typed to its readline), so what Max types is never painted over.
+-- gaining it the prompt is redrawn (Ctrl-L, typed to its readline), so what the user types is never painted over.
 -- The formula is the cel's line in the macros file, its job ("= command", or "> message" to its agent), or else
 -- its foreground program. The status counts cels whose
 -- program reports working, or names one that is blocked.

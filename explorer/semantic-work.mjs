@@ -1,5 +1,5 @@
 // One thread's path through meaning, computed off the server's event loop (a worker thread of ./semantic.mjs).
-// Turns: what came in (Max, third-person notes) and what the thread said, in order (as ~/Workers/explorer/semantic/turns.mjs).
+// Turns: what came in (the user, third-person notes) and what the thread said, in order (as ~/Workers/explorer/semantic/turns.mjs).
 // Each is embedded once by nomic-embed-text v1.5 on the local llama-server and kept in
 // $LOG_HOME/semantic.sqlite, a cache that can be rebuilt. Then, in the thread's top 6 principal directions (where the
 // test with Math 69711 found its structure): nested regions, each region's turns split by spherical k-means inside
@@ -91,7 +91,7 @@ function pcs(rows, k, d) {
 	}
 	return out;
 }
-// Who is speaking shapes an embedding as much as what about (Max's short asks against the thread's long answers): on
+// Who is speaking shapes an embedding as much as what about (the user's short asks against the thread's long answers): on
 // main the first direction split the two. Each speaker's own mean is taken out, so the axes are topics.
 const speakerMean = (rows) => {
 	const m = {}, n = {};

@@ -1,4 +1,4 @@
-// How Max used the view, the last N days: the Usage thread (artifact 16103) runs this in its daily routine, from the
+// How the user used the view, the last N days: the Usage thread (artifact 16103) runs this in its daily routine, from the
 // events web/src/lib/use.ts records and use.mjs appends to log_state "use" (briefs/BRIEF-usage-patterns.md).
 // What was opened and for how long, which controls were tapped, and which were on screen but never tapped, with the
 // counts that back a proposal ("Pause/Drop/Split: 0 taps in 7 days, on screen in 14 todo opens").
@@ -40,7 +40,7 @@ const kind = (target = "") => target.split("/")[0] || "?";
 
 const out = [];
 const of = (ev) => events.filter((e) => e.ev === ev);
-out.push(`# How Max used the view, ${ymd(since)} to ${ymd(now)} (${days} days): ${events.length} events`);
+out.push(`# How the user used the view, ${ymd(since)} to ${ymd(now)} (${days} days): ${events.length} events`);
 if (!events.length) {
 	console.log(out.join("\n"));
 	process.exit(0);

@@ -21,7 +21,7 @@
 // - On a resumed turn, only changed system sections (<thread folder>/system.json holds per-part digests) are sent as
 //   `<system-update>`, usually none. Prompts stay within promptMax (opts; DEFAULT_PROMPT_MAX bytes of UTF-8, newest kept).
 // - After Log compacts the thread, or once a session's last model call exceeded RESUME_MAX, the next turn starts a new
-//   session from the compaction text (compaction.mjs: todos, Max's verbatim messages, the history line) and kept
+//   session from the compaction text (compaction.mjs: todos, the user's verbatim messages, the history line) and kept
 //   messages rather than resuming the oversized one.
 //
 // Tools:
@@ -171,7 +171,7 @@ const callLine = (c) => {
 // the message comes back with the next one): still shown to the CLI, but as stopped, never as a live request (after
 // Claude Code's "[Request interrupted by user]" and pi's stopReason "aborted").
 export const CUT_MARKS = {
-	stopped: "[stopped by Max before it finished; do not act on it unless asked again]",
+	stopped: "[stopped by the user before it finished; do not act on it unless asked again]",
 	restart: "[cut off by a server restart before it finished; do not act on it unless asked again]",
 };
 // `self`: the harness's provider id; its own earlier answers are "you", every other model's are named. `cut`: the
@@ -974,7 +974,7 @@ export const createAcpAdapter = (
 					const answer = live.waiting.get(r.toolCallId);
 					live.waiting.delete(r.toolCallId);
 					const content = (r.content ?? []).map((b) => (b.type === "image" ? { type: "image", data: b.data, mimeType: b.mimeType } : { type: "text", text: b.text ?? "" }));
-					if (steer && i === results.length - 1) content.push({ type: "text", text: `\n\n[Max, while this ran:]\n${steer}` });
+					if (steer && i === results.length - 1) content.push({ type: "text", text: `\n\n[The user, while this ran:]\n${steer}` });
 					answer({ isError: !!r.isError, content });
 				});
 				return respond(live, out, options.signal);

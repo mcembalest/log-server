@@ -56,7 +56,7 @@ export const isImage = (file: File) =>
   (file.type.startsWith("image/") && file.type !== "image/svg+xml") || /\.(heic|heif)$/i.test(file.name)
 // The same, for a /media URL already uploaded (what the server keeps as an image).
 export const isImageUrl = (src: string) => /\.(jpe?g|png|gif|webp)$/i.test(src)
-// A /media file's name as Max gave it, without the <timestamp>-<rand>- the server prefixes.
+// A /media file's name as the user gave it, without the <timestamp>-<rand>- the server prefixes.
 export const displayName = (src: string) => {
   const name = src.split("/").pop() ?? src
   try {

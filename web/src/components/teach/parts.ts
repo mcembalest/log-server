@@ -37,7 +37,7 @@ export const PARTS: Part[] = [
   // ---- Log: the whole ----
   {
     id: "log/max",
-    name: "Max",
+    name: "User",
     sub: "the one person Log serves",
     lines: ["He talks to the main chat, reads every entry as it happens, and answers gates; every organ exists so he doesn't have to hold it in his head."],
     links: [{ part: "log/talks" }, { part: "todos/gate" }, { tab: "ui" }],
@@ -45,10 +45,10 @@ export const PARTS: Part[] = [
   {
     id: "log/talks",
     name: "talks · reads · taps",
-    sub: "Max and the main chat",
+    sub: "The user and the main chat",
     lines: ["A message goes in as POST /api/send and becomes a log.user entry; every entry log commits comes back to every open view over /api/events.", "A tap on a gate's choice goes to the Todos thread as [todo <id>]; a voice memo (POST /api/voice or the recorder's drop box) is transcribed and goes in as his message."],
     links: [
-      { file: "log.mjs", sym: "userInput", does: "Max's message and its log.user entry" },
+      { file: "log.mjs", sym: "userInput", does: "The user's message and its log.user entry" },
       { file: "voice.mjs", sym: "startVoice", does: "a voice memo, transcribed, as his message" },
       { file: "log.mjs", sym: "todoWord", does: "a tap on a gate, to the Todos thread" },
       { part: "log/entries" },
@@ -58,7 +58,7 @@ export const PARTS: Part[] = [
     id: "log/main",
     name: "the main chat",
     sub: "log, the agent",
-    lines: ["The one conversation Max talks to, and the root of the room tree. pi-durable makes it durable: every step is committed to log.sqlite before it shows.", "Its model turns run on a harness; its tools reach every organ."],
+    lines: ["The one conversation the user talks to, and the root of the room tree. pi-durable makes it durable: every step is committed to log.sqlite before it shows.", "Its model turns run on a harness; its tools reach every organ."],
     links: [
       { file: "log.mjs", sym: "root", does: "the root conversation, the same one every start" },
       { part: "log/durable" },
@@ -113,7 +113,7 @@ export const PARTS: Part[] = [
     id: "log/tools",
     name: "tools",
     sub: "how the main chat reaches the organs",
-    lines: ["bash, read, edit and write; todo edits Max's list; artifact makes, tells and flags threads; keys, standing, history and incident are script-only tools."],
+    lines: ["bash, read, edit and write; todo edits the user's list; artifact makes, tells and flags threads; keys, standing, history and incident are script-only tools."],
     links: [
       { file: "todos.mjs", sym: "todoTool", does: "the todo tool" },
       { file: "artifacts.mjs", sym: "artifactTool", does: "the artifact tool" },
@@ -159,7 +159,7 @@ export const PARTS: Part[] = [
     id: "log/entries",
     name: "entries",
     sub: "every step, in order",
-    lines: ["log.user is Max's message; pi.assistant a model turn with its tokens; pi.tool-result a tool's result; pi.compaction a compaction; log.event a job or listener note; log.third another thread's tell."],
+    lines: ["log.user is the user's message; pi.assistant a model turn with its tokens; pi.tool-result a tool's result; pi.compaction a compaction; log.event a job or listener note; log.third another thread's tell."],
     links: [
       { file: "log.mjs", sym: "userInput", does: "a log.user entry" },
       { file: "artifacts.mjs", sym: "THIRD", does: "a log.third entry" },
@@ -202,7 +202,7 @@ export const PARTS: Part[] = [
     lines: ["Tweets, sharing and its feedback, reading, scan, the night routine and voice load as plugins; core log runs without them. LOG_PLUGINS picks which load."],
     links: [
       { file: "plugins.mjs", sym: "createPluginRegistry", does: "the plugin seam" },
-      { file: "plugins/personal.mjs", sym: "personalPlugins", does: "Max's organs" },
+      { file: "plugins/personal.mjs", sym: "personalPlugins", does: "The user's organs" },
     ],
   },
 
@@ -222,7 +222,7 @@ export const PARTS: Part[] = [
     id: "ref/item",
     name: "an item",
     sub: "its text, its Annotated scan",
-    lines: ["A paper or book opens in the file viewer, a PDF by range so page 1 comes first; Max's pen-marked scan of it is its Annotated tab."],
+    lines: ["A paper or book opens in the file viewer, a PDF by range so page 1 comes first; the user's pen-marked scan of it is its Annotated tab."],
     links: [{ file: "files.mjs", sym: "handleFiles", does: "serves ~/Ref read-only, refusing secrets" }, { part: "ref/scan" }, { part: "ref/place" }],
   },
   {
@@ -237,8 +237,8 @@ export const PARTS: Part[] = [
   {
     id: "ref/scan",
     name: "Scan.app",
-    sub: "Max's desk scanner",
-    lines: ["Shoots Max's pen-marked pages with the overhead scanner on his desk and saves them as annotated.pdf in the paper's own folder."],
+    sub: "The user's desk scanner",
+    lines: ["Shoots the user's pen-marked pages with the overhead scanner on his desk and saves them as annotated.pdf in the paper's own folder."],
     links: [{ file: "~/Code/scan/scan.swift", does: "the app" }, { part: "ref/hardware" }],
   },
   {
@@ -259,11 +259,11 @@ export const PARTS: Part[] = [
     id: "ref/free-copies",
     name: "legal free copies only",
     lines: ["A book or paper with no legal free copy gets a catalog entry marked (no file), often noting it can be scanned."],
-    links: [{ file: "memtable.mjs", sym: "readTopic", does: "Max's rule: the memory topic projects/ref" }],
+    links: [{ file: "memtable.mjs", sym: "readTopic", does: "The user's rule: the memory topic projects/ref" }],
   },
   {
     id: "ref/max",
-    name: "Max",
+    name: "User",
     sub: "reads",
     lines: ["He reads in the Ref window on the Mac or the phone; the reader keeps his place in each thing, so either opens where he left off."],
     links: [{ part: "ref/place" }, { part: "ref/view" }],
@@ -287,13 +287,13 @@ export const PARTS: Part[] = [
   {
     id: "ref/place",
     name: "his place",
-    lines: ["Where Max is in each thing, written by the reader through /api/reading into one log_state record, shared by the phone and the Mac."],
+    lines: ["Where the user is in each thing, written by the reader through /api/reading into one log_state record, shared by the phone and the Mac."],
     links: [{ file: "reading.mjs", sym: "handleReading", does: "GET and PUT /api/reading" }, { part: "ref/reading" }],
   },
   {
     id: "ref/files",
     name: "~/Ref",
-    sub: "Max's own files",
+    sub: "The user's own files",
     lines: ["reading/ in one flat folder named author-year-title, software/ with each tool's docs and its update.sh, hardware/, and images/."],
     links: [{ part: "ref/readme" }, { part: "ref/hardware" }, { part: "log/files" }],
   },
@@ -325,7 +325,7 @@ export const PARTS: Part[] = [
     id: "ref/reading",
     name: "reading",
     sub: "log_state, his place",
-    lines: ["One log_state document: Max's place in each thing he reads."],
+    lines: ["One log_state document: the user's place in each thing he reads."],
     links: [{ file: "reading.mjs", sym: "handleReading", does: "reads and writes it" }],
   },
 
@@ -334,7 +334,7 @@ export const PARTS: Part[] = [
     id: "memory/view",
     name: "Memory",
     sub: "what the Log knows, and what it has in mind",
-    lines: ["Every part that can steer log, each a row saying how it reaches the model: always, by compaction, or on demand.", "Max pins or unpins a topic here, opens one to edit, or corrects the context."],
+    lines: ["Every part that can steer log, each a row saying how it reaches the model: always, by compaction, or on demand.", "The user pins or unpins a topic here, opens one to edit, or corrects the context."],
     links: [{ part: "memory/topic" }, { file: "web/src/components/MemoryModal.tsx", sym: "MemoryModal", does: "the window" }, { file: "memory.mjs", sym: "handleMemory", does: "its data and its writes" }],
   },
   {
@@ -346,20 +346,20 @@ export const PARTS: Part[] = [
   {
     id: "memory/topic",
     name: "a topic",
-    sub: "opened, edited by Max",
-    lines: ["A memory topic opens in the window; Max's edit is a new version, written only if the topic hasn't changed since he opened it."],
+    sub: "opened, edited by the user",
+    lines: ["A memory topic opens in the window; the user's edit is a new version, written only if the topic hasn't changed since he opened it."],
     links: [{ file: "web/src/components/MemoryTopic.tsx", sym: "TopicView", does: "shows and edits it" }, { file: "memory.mjs", sym: "handleMemory", does: "POST /api/memory/topic: a row by max" }],
   },
   {
     id: "memory/summary",
     name: "the compaction",
     sub: "what stands in for older entries",
-    lines: ["The latest compaction's fixed text, in full: the thread's open todos, Max's own messages from the replaced range word for word, and a pointer to history."],
+    lines: ["The latest compaction's fixed text, in full: the thread's open todos, the user's own messages from the replaced range word for word, and a pointer to history."],
     links: [{ file: "web/src/components/MemoryModal.tsx", sym: "SummaryView", does: "shows it" }, { part: "memory/compaction" }],
   },
   {
     id: "memory/max",
-    name: "Max",
+    name: "User",
     sub: "pins, edits, corrects",
     lines: ["He pins a topic into mind, edits one, or sends a correction to log; nothing he writes here is guessed at."],
     links: [{ part: "memory/pins-arrow" }, { part: "memory/edits" }],
@@ -391,7 +391,7 @@ export const PARTS: Part[] = [
   {
     id: "memory/edits",
     name: "edits",
-    lines: ["Max's edit of a topic is a new row by max; the version before stays."],
+    lines: ["The user's edit of a topic is a new row by max; the version before stays."],
     links: [{ file: "memory.mjs", sym: "handleMemory", does: "the write" }],
   },
   {
@@ -403,7 +403,7 @@ export const PARTS: Part[] = [
   {
     id: "memory/facts",
     name: "reads · writes",
-    lines: ["A thread reads the pinned topics every turn and any other topic when it needs it; it writes each durable fact Max states to the right topic, citing his message."],
+    lines: ["A thread reads the pinned topics every turn and any other topic when it needs it; it writes each durable fact the user states to the right topic, citing his message."],
     links: [{ file: "memory.mjs", sym: "pinnedSection", does: "the pinned topics, every turn" }, { file: "memtable.mjs", sym: "memoryTool", does: "tools.memory" }, { part: "memory/table" }],
   },
   {
@@ -441,8 +441,8 @@ export const PARTS: Part[] = [
   {
     id: "memory/standing",
     name: "standing",
-    sub: "rows, Max's standing asks",
-    lines: ["Rows of the standing table: Max's lasting asks for a thread's work, in his own words, only what he said or confirmed, checked against his message; replacing one appends a row."],
+    sub: "rows, the user's standing asks",
+    lines: ["Rows of the standing table: the user's lasting asks for a thread's work, in his own words, only what he said or confirmed, checked against his message; replacing one appends a row."],
     links: [{ file: "standing.mjs", sym: "standingTool", does: "records an ask" }, { file: "standing.mjs", sym: "readLedger", does: "a thread's ledger from its rows" }],
   },
 
@@ -451,7 +451,7 @@ export const PARTS: Part[] = [
     id: "todos/list",
     name: "Todos",
     sub: "by whose move it is",
-    lines: ["Your move holds the gates and what only Max can do; Log's move, what log or a worker is on, each with its holdup line.", "Someday folds away; done items fold into Done today and the Logbook."],
+    lines: ["Your move holds the gates and what only the user can do; Log's move, what log or a worker is on, each with its holdup line.", "Someday folds away; done items fold into Done today and the Logbook."],
     links: [{ part: "todos/todo" }, { file: "web/src/components/TodoModal.tsx", sym: "TodosModal", does: "the list" }, { part: "todos/holdup" }, { part: "todos/star" }],
   },
   {
@@ -464,13 +464,13 @@ export const PARTS: Part[] = [
   {
     id: "todos/star",
     name: "★ priority",
-    lines: ["Max stars a todo in its window; it floats to the top of its group, is never parked, and the star goes when it is done."],
+    lines: ["The user stars a todo in its window; it floats to the top of its group, is never parked, and the star goes when it is done."],
     links: [{ file: "todos.mjs", sym: "withPriority", does: "the star" }],
   },
   {
     id: "todos/gate",
     name: "a gate",
-    sub: "a decision only Max makes",
+    sub: "a decision only the user makes",
     lines: ["A question with its choices as buttons and detail behind a tap; each new one is pushed to his phone once and counted in the menu bar.", "An open gate past 7 days is parked, silently."],
     links: [
       { file: "push.mjs", sym: "gatePushes", does: "each new gate, pushed once" },
@@ -495,7 +495,7 @@ export const PARTS: Part[] = [
   },
   {
     id: "todos/max",
-    name: "Max",
+    name: "User",
     sub: "taps a choice",
     lines: ["His tap marks the todo at once, so every open view shows it landed, and goes to the Todos thread with the todo as it stands."],
     links: [{ part: "todos/tap" }],
@@ -515,7 +515,7 @@ export const PARTS: Part[] = [
     id: "todos/threads",
     name: "two threads",
     sub: "the main chat and the Todos thread",
-    lines: ["Both write Max's one list; any other thread's todo tool keeps only its own small plan and must tell the Todos thread instead.", "A write from an older copy that would undo another's change is refused."],
+    lines: ["Both write the user's one list; any other thread's todo tool keeps only its own small plan and must tell the Todos thread instead.", "A write from an older copy that would undo another's change is refused."],
     links: [{ file: "todos.mjs", sym: "sharedList", does: "the two writers" }, { file: "todos.mjs", sym: "staleIds", does: "the refusal" }],
   },
   {
@@ -610,7 +610,7 @@ export const PARTS: Part[] = [
   {
     id: "todos/while-open",
     name: "while open",
-    lines: ["Tap: Max's choice, pending. Expire: a tap untouched 30 minutes is not handled. Park: a gate past 7 days is parked. Fail: its worker keeps failing, #ERR. Recover: a later success clears #ERR.", "CostGate: Still worth it? at its first $100 or its cap. Star: Max's priority star."],
+    lines: ["Tap: the user's choice, pending. Expire: a tap untouched 30 minutes is not handled. Park: a gate past 7 days is parked. Fail: its worker keeps failing, #ERR. Recover: a later success clears #ERR.", "CostGate: Still worth it? at its first $100 or its cap. Star: the user's priority star."],
     links: [
       { file: "specs/tla/TodoLifecycle.tla", sym: "Tap", does: "withPending" },
       { file: "specs/tla/TodoLifecycle.tla", sym: "Expire", does: "expirePending" },
@@ -675,8 +675,8 @@ export const PARTS: Part[] = [
   {
     id: "artifacts/latent",
     name: "latent",
-    sub: "read by the model, folded for Max",
-    lines: ["Job notes and third-person tells reach the model unchanged but fold out of Max's view; a turn with nothing for him ends with a quiet ·."],
+    sub: "read by the model, folded for the user",
+    lines: ["Job notes and third-person tells reach the model unchanged but fold out of the user's view; a turn with nothing for him ends with a quiet ·."],
     links: [{ file: "web/src/components/Transcript.tsx", sym: "foldLatent", does: "how the view folds them" }],
   },
   {
@@ -688,10 +688,10 @@ export const PARTS: Part[] = [
   },
   {
     id: "artifacts/max",
-    name: "Max",
+    name: "User",
     sub: "saves, talks to its thread",
     lines: ["His own save in the editor is a version marked as his; a message to the thread asks it to change the work."],
-    links: [{ file: "artifacts.mjs", sym: "httpWriter", does: "a save from the app is Max's" }],
+    links: [{ file: "artifacts.mjs", sym: "httpWriter", does: "a save from the app is the user's" }],
   },
   {
     id: "artifacts/outside",
@@ -703,7 +703,7 @@ export const PARTS: Part[] = [
   {
     id: "artifacts/versions",
     name: "versions",
-    lines: ["Each change is a new version with its writer: a thread, a job, a commit or Max, as far as there is evidence, never a guess."],
+    lines: ["Each change is a new version with its writer: a thread, a job, a commit or the user, as far as there is evidence, never a guess."],
     links: [{ file: "artifacts.mjs", sym: "version", does: "a new version" }],
   },
   {
@@ -736,8 +736,8 @@ export const PARTS: Part[] = [
   {
     id: "artifacts/files",
     name: "~/Artifacts",
-    sub: "Max's own files",
-    lines: ["Max's documents, by room: the organ memos are in ~/Artifacts/Log. Any of them can back an artifact."],
+    sub: "The user's own files",
+    lines: ["The user's documents, by room: the organ memos are in ~/Artifacts/Log. Any of them can back an artifact."],
     links: [{ memo: "~/Artifacts/Log/Artifacts.md" }, { part: "log/files" }],
   },
 
@@ -746,7 +746,7 @@ export const PARTS: Part[] = [
     id: "workers/sheet",
     name: "Workers",
     sub: "the top bar's grid",
-    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; Max can type into one he takes control of."],
+    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one he takes control of."],
     links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.mjs", sym: "startSheet", does: "streams every cel" }],
   },
   {
@@ -765,7 +765,7 @@ export const PARTS: Part[] = [
     id: "workers/thread",
     name: "the Workers thread",
     sub: "tidies the sheet",
-    lines: ["Gets every job note and closes the cels whose work is reported. Since Max's 11-30 call, each thread sets, follows and lands its own jobs and restarts what it changed."],
+    lines: ["Gets every job note and closes the cels whose work is reported. Since the user's 11-30 call, each thread sets, follows and lands its own jobs and restarts what it changed."],
     links: [{ file: "log.mjs", sym: "WORKERS_ROLE", does: "its role" }, { part: "workers/land" }],
   },
   {
@@ -793,14 +793,14 @@ export const PARTS: Part[] = [
     id: "workers/asker",
     name: "a thread",
     sub: "the one that owns the todo",
-    lines: ["The thread holding the context does its own work, and sets a job only for long or parallel work. It follows the job's note and lands it; the report reaches Max through it."],
+    lines: ["The thread holding the context does its own work, and sets a job only for long or parallel work. It follows the job's note and lands it; the report reaches the user through it."],
     links: [{ part: "workers/notes" }, { part: "workers/max" }, { part: "log/bus" }],
   },
   {
     id: "workers/max",
-    name: "Max",
+    name: "User",
     sub: "answers a blocked job",
-    lines: ["A job that asks something only Max can answer shows under Needs you, its answer one tap away."],
+    lines: ["A job that asks something only the user can answer shows under Needs you, its answer one tap away."],
     links: [{ part: "workers/sheet" }],
   },
   {
@@ -892,7 +892,7 @@ export const PARTS: Part[] = [
   {
     id: "usage/pills",
     name: "cost pills",
-    sub: "only where Max goes looking",
+    sub: "only where the user goes looking",
     lines: ["Every job, todo, artifact and room has one cost, shown as ¢ to $$$$ in a preview or Info, never in a default list; ! at $100 shows anywhere until acknowledged."],
     links: [{ file: "cost-items.mjs", sym: "costItems", does: "one cost per item" }, { file: "web/src/components/CostPill.tsx", sym: "CostPill", does: "the pill" }],
   },
@@ -939,13 +939,13 @@ export const PARTS: Part[] = [
   {
     id: "usage/claude-code",
     name: "Claude Code",
-    sub: "workers' and Max's sessions",
+    sub: "workers' and the user's sessions",
     lines: ["Counted from its own session logs, every session on the Mac, each message once, priced from the published table; shown apart from log's threads, and added to the day's total."],
     links: [{ file: "claudecode.mjs", sym: "claudeCodeCalls", does: "reads and indexes the sessions" }, { file: "claudecode.mjs", sym: "PRICES", does: "the prices" }],
   },
   {
     id: "usage/max",
-    name: "Max",
+    name: "User",
     sub: "opens and taps",
     lines: ["What he opens and taps, and for how long, never what he types; previews and scripts are left out."],
     links: [{ file: "use.mjs", sym: "handleUse", does: "POST /api/use" }],
@@ -975,7 +975,7 @@ export const PARTS: Part[] = [
     id: "usage/use",
     name: "use",
     sub: "log_state",
-    lines: ["One line per open or tap, read by the Usage thread to see what Max uses; a control nobody uses can go."],
+    lines: ["One line per open or tap, read by the Usage thread to see what the user uses; a control nobody uses can go."],
     links: [{ file: "use.mjs", sym: "handleUse", does: "appends each event" }, { part: "ui/use" }],
   },
 
@@ -1013,7 +1013,7 @@ export const PARTS: Part[] = [
   },
   {
     id: "ui/max",
-    name: "Max",
+    name: "User",
     sub: "opens, taps; gates a change",
     lines: ["What he opens and taps is counted, never what he types; a change that replaces or removes a view he uses waits for his yes, with before and after shots."],
     links: [{ part: "ui/use" }, { memo: "~/Artifacts/Log/UI.md" }],

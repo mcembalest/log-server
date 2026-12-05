@@ -18,7 +18,7 @@ export function makeMentions({ dbPath, title }) {
 			.prepare("SELECT conversation_id AS thread, count(*) AS count, max(id) AS lastId FROM entries WHERE instr(record, ?) > 0 GROUP BY conversation_id ORDER BY count DESC")
 			.all(name)
 			.map((r) => ({ thread: Number(r.thread), title: title(Number(r.thread)), count: Number(r.count), lastId: Number(r.lastId) }))
-			// Only threads Max can open (an artifact, a room, the main chat), not a task's inner conversations.
+			// Only threads the user can open (an artifact, a room, the main chat), not a task's inner conversations.
 			.filter((r) => r.title);
 		cache.set(name, { at: Date.now(), rows });
 		if (cache.size > 200) cache.delete(cache.keys().next().value);

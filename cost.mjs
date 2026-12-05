@@ -21,7 +21,7 @@ const quotaOf = (key) => QUOTA[String(key).split("/")[0]];
 // Paid usage (a Neon API key) has a cost, so it is not labelled as free quota.
 const marked = (models) => Object.fromEntries(Object.entries(models ?? {}).map(([k, u]) => [k, quotaOf(k) && (u?.cost?.total ?? 0) === 0 ? { ...u, quota: quotaOf(k) } : u]));
 
-// Prompt cache: "long" asks Anthropic for a 1h TTL (cache_control ttl "1h"). Max writes in bursts with 5-60 minute
+// Prompt cache: "long" asks Anthropic for a 1h TTL (cache_control ttl "1h"). The user writes in bursts with 5-60 minute
 // gaps; with the default 5 minutes every burst would start by rewriting the whole context.
 export const stream = { cacheRetention: "long" };
 

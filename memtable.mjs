@@ -112,7 +112,7 @@ export const writeTopic = (db, { topic: raw, text, cites, by, base, at = Date.no
 	if (!topic) throw new Error(`memory: ${JSON.stringify(raw)} is not a topic (like me/preferences)`);
 	if (!by) throw new Error("memory: by is required");
 	const ids = citesOf(db, cites);
-	if (!ids.length && !deleted && by !== "max" && by !== "import") throw new Error("memory: a write needs cites, the entry ids it rests on (Max's message, usually)");
+	if (!ids.length && !deleted && by !== "max" && by !== "import") throw new Error("memory: a write needs cites, the entry ids it rests on (the user's message, usually)");
 	if (!deleted) {
 		if (typeof text !== "string" && !(text instanceof Uint8Array)) throw new Error("memory: text is a string");
 		if (typeof text === "string" && text.length > MAX_TEXT) throw new Error(`memory: ${topic} is ${text.length} characters; the limit is ${MAX_TEXT}`);

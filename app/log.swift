@@ -1,7 +1,7 @@
 // log: a menu bar item that drops down the Rexcel log (http://localhost:4747).
 // Launching it again (Spotlight, `open -a log`, `rexcel log`) opens the panel.
 // A red dot on the icon means log replied while the panel was closed; opening the panel clears it. A red count beside the
-// icon is how many todos wait on Max's decision (gates, /api/needs); each new one is also a notification. Clicking the
+// icon is how many todos wait on the user's decision (gates, /api/needs); each new one is also a notification. Clicking the
 // count (or the notification) opens the newest such todo. Cel states aren't counted: log handles those.
 // "Open window" (the right-click menu, the panel's window button, ⌘N) shows the same log in a normal window; while it is
 // open log is a regular app (Dock, ⌘-Tab, a main menu), and when it closes log is back in the menu bar only.
@@ -198,7 +198,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         dot.frame = NSRect(x: mark.maxX - size + 1, y: button.isFlipped ? top : button.bounds.height - top - size, width: size, height: size)
     }
 
-    // ---- Waiting on Max: open todos with a gate, asked of the server every few seconds ----
+    // ---- Waiting on the user: open todos with a gate, asked of the server every few seconds ----
     var needs = 0
     var gates: [[String: Any]] = []
     var notified: Set<String>? = nil // gate ids already announced; nil until the first answer (no burst at launch)
@@ -534,7 +534,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
     func windowDidBecomeKey(_: Notification) { setUnread(false) }
 
-    // The Dock and ⌘-Tab icon: the contact card's avatar (the log mark in a circle, as at the top of the chat; Max
+    // The Dock and ⌘-Tab icon: the contact card's avatar (the log mark in a circle, as at the top of the chat; the user
     // 2026-11-14 17:57), on macOS's 1024 grid with an 824 circle, its soft shadow and faint ring.
     func setUpDockIcon() {
         guard let mark = Bundle.main.url(forResource: "icon-512", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }) else { return }
@@ -575,7 +575,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         toggle()
     }
 
-    // The count's click: the panel (or the window, when open), on the newest todo waiting on Max.
+    // The count's click: the panel (or the window, when open), on the newest todo waiting on the user.
     func showSheet() { showTodo(gates.last?["id"] as? String) }
 
     func showTodo(_ id: String?) {

@@ -1,4 +1,4 @@
-// How Max uses the view (briefs/BRIEF-usage-patterns.md), for the Usage system
+// How the user uses the view (briefs/BRIEF-usage-patterns.md), for the Usage system
 // beside cost and telemetry. POST /api/use { events: [...] } (web/src/lib/use.ts) appends one line per event to
 // log_state "use" (state.mjs), stamped with the sending device the way /api/send tells them apart. Nothing else reads or
 // sends it: usage/use.mjs summarizes it for the Usage thread, and it leaves the mini only inside the encrypted

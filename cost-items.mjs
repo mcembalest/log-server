@@ -54,7 +54,7 @@ export const ALERT_USD = 100;
 export const TODOS_THREAD = 16694;
 export const WORKERS_THREAD = 16685; // the Workers memo thread (artifact 16685, in the Log room)
 // The eight organ threads (Log, Workers, Todos, Artifacts, Ref, Usage, UI, Memory) and the Log room (16670, which owns
-// organization todos): they get the todo tool and write Max's one shared list, so an owner closes its own todos rather
+// organization todos): they get the todo tool and write the user's one shared list, so an owner closes its own todos rather
 // than relaying "please mark it done" to Todos. Every other room and artifact thread has neither.
 export const ORGAN_THREADS = new Set([17437, WORKERS_THREAD, TODOS_THREAD, 16703, 16712, 16103, 25243, 29753, 16670]);
 const SLACK = 5_000; // workers/jobs.mjs's joinUsage window slack

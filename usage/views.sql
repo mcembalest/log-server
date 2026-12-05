@@ -5,7 +5,7 @@
 -- `jobs` is a scratch table of the job records (~/.rexcel/jobs), which live outside log.sqlite.
 
 -- turns: every model call in the window with its thread, cost and cause (what woke the turn:
--- max = Max's message, talk = another thread, wake = the daily round, machine = job notes, timers, flow notes).
+-- max = the user's message, talk = another thread, wake = the daily round, machine = job notes, timers, flow notes).
 -- @name turns
 with ev as (
   select id, conversation_id c, json_extract(record,'$.kind') kind,
@@ -34,7 +34,7 @@ select thread, count(*) calls, round(sum(cost), 2) usd from (@turns) group by th
 select id job, datetime(at/1000 - 18000, 'unixepoch') at, thread, todo, brief, model, outcome, round(cost, 2) cost
 from jobs where at >= :from and at < :to order by at;
 
--- cc: every Claude Code call in the window (workers, checkers, Max's own sessions), priced, with its job when it ran in one.
+-- cc: every Claude Code call in the window (workers, checkers, the user's own sessions), priced, with its job when it ran in one.
 -- @name cc
 select id, datetime(at/1000 - 18000, 'unixepoch') at, model, job, cwd, round(cost, 4) cost from cc where at >= :from and at < :to order by at;
 
@@ -75,7 +75,7 @@ select cast(substr(at, 12, 2) as integer) hour, cast(substr(at, 15, 2) as intege
   round(sum(case when kind = 'turn' then cost end), 4) threads, round(sum(case when kind = 'cc' then cost end), 4) claude_code,
   round(sum(cost), 4) usd from (@cost-items) where kind != 'unrecorded' group by hour, minute order by hour, minute;
 
--- max-messages: Max's own messages in the window, each with its thread, time, device and first words (usage, not cost:
+-- max-messages: the user's own messages in the window, each with its thread, time, device and first words (usage, not cost:
 -- what he uses and when). Rows are entries, e = entry id.
 -- @name max-messages
 select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1000 - 18000, 'unixepoch') at,
@@ -83,7 +83,7 @@ select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1
 from l.entries where json_extract(record,'$.kind') = 'log.user' and id > 2700
   and json_extract(record,'$.data.at') >= :from and json_extract(record,'$.data.at') < :to order by id;
 
--- max-use: how Max used Log in the window: messages per thread, with the device he used most. Rows: max-messages.
+-- max-use: how the user used Log in the window: messages per thread, with the device he used most. Rows: max-messages.
 -- @name max-use  @rows max-messages
 select thread, count(*) messages, min(substr(at, 12, 5)) first, max(substr(at, 12, 5)) last,
   (select device from (@max-messages) m2 where m2.thread = m.thread group by device order by count(*) desc limit 1) device
@@ -149,11 +149,11 @@ select * from (@turns) where thread = :thread;
 -- @name thread-cost-window  @rows thread-turns
 select round(sum(cost), 2) usd, count(*) calls from (@thread-turns);
 
--- thread-messages: the messages that started a turn in one thread in the window: Max's, other threads' tells, events and
+-- thread-messages: the messages that started a turn in one thread in the window: the user's, other threads' tells, events and
 -- job notes (the explorer's "woke"). Rows are entries (e).
 -- @name thread-messages
 select id e, datetime(json_extract(record,'$.data.at')/1000 - 18000, 'unixepoch') at,
-  case json_extract(record,'$.kind') when 'log.user' then 'Max' when 'log.third' then coalesce(json_extract(record,'$.data.by'), 'tell') else 'event' end src,
+  case json_extract(record,'$.kind') when 'log.user' then 'User' when 'log.third' then coalesce(json_extract(record,'$.data.by'), 'tell') else 'event' end src,
   substr(json_extract(record,'$.data.text'), 1, 80) text
 from l.entries where conversation_id = :thread and json_extract(record,'$.kind') in ('log.user', 'log.third', 'log.event')
   and json_extract(record,'$.data.at') >= :from and json_extract(record,'$.data.at') < :to order by id;

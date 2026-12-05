@@ -24,7 +24,7 @@ export const incidentTool = ({ harness }) =>
 		name: "incident",
 		callers: ["tools"],
 		description:
-			"Record a compaction incident in this conversation: after a compaction you asked Max something already answered, redid " +
+			"Record a compaction incident in this conversation: after a compaction you asked the user something already answered, redid " +
 			"finished work, or broke a standing ask. `what`: what happened, in a sentence; `entries`: the ids of the entries involved " +
 			"(tools.history finds them). Commits one log.incident entry { what, entries, at }.",
 		parameters: {

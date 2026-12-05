@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { currentSubscription, pushSupport, sendTest, subscribe, unsubscribe } from "@/lib/push"
 
-// The contact card's Notifications switch: Web Push for each new gate, a decision waiting on Max (push.mjs).
+// The contact card's Notifications switch: Web Push for each new gate, a decision waiting on the user (push.mjs).
 // On an iPhone it works only from the Home Screen app, so in Safari it says how to get there instead.
 export function Notifications() {
   const support = pushSupport()

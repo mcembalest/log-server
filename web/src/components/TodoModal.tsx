@@ -1,14 +1,14 @@
 // The Todos system: the list (its top-bar icon, #todos), grouped by whose move it is (Your move, Log's move with
 // each item's live line, Someday folded; done folded into Done today and a Logbook; briefs/BRIEF-todo-design.md), and one todo's own modal (#todo/<id>): what
 // was done (log's outcome line) first, then the gate (the question; the buttons from the gate's record; then, under a quiet "written by a thread" rule, the thread's why and options, folded, with no live blocks: briefs/BRIEF-origin-split-3.md), its status and next step, its sub-todos (each a modal stacked on it), its
-// worker's cel live, Max's [todo <id>] messages, and "Work done": a row per job (cel, brief, when, its result line), then
+// worker's cel live, the user's [todo <id>] messages, and "Work done": a row per job (cel, brief, when, its result line), then
 // the commits whose Todo: trailer names it (unlanded ones folded). Steering never edits the list: a gate's answer
-// or the text box sends an ordinary chat message as Max, tagged "[todo <id>] …", and log updates the list with its todo
+// or the text box sends an ordinary chat message as the user, tagged "[todo <id>] …", and log updates the list with its todo
 // tool. (The Do this next / Pause / Drop / Split / Edit row is gone)
 // Safety (todos.mjs, events.mjs): a todo whose worker kept failing shows a quiet #ERR in its row and modal, with the why
 // and the attempts in the modal. Gates parked after
 // parkDays are listed under Parked, after the others, still answerable, and not counted.
-// A tap shows at once (briefs/BRIEF-todo-ack.md): the server writes Max's word onto the todo as `pending` the moment
+// A tap shows at once (briefs/BRIEF-todo-ack.md): the server writes the user's word onto the todo as `pending` the moment
 // it gets it, and the Todos thread's next write clears it. A pending gate no longer waits on him (not amber, not
 // counted); its row shows a spinner in place of its mark and "✓ X · time · being handled", the same line the
 // modal shows. Left 30 min, it turns into `unhandled` ("not handled") and the gate waits on him again.
@@ -58,13 +58,13 @@ export type Todo = {
   gateAt?: number // when the gate opened (server-held)
   parked?: boolean // a gate left longer than parkDays: listed apart, out of the counts
   error?: { why: string; at: number; attempts: { at: number; cel: string; result: "ok" | "fail"; why: string }[] } // #ERR
-  pending?: Tap // Max's word, sent and not yet acted on by the Todos thread
+  pending?: Tap // the user's word, sent and not yet acted on by the Todos thread
   unhandled?: Tap // a pending tap left 30 min with no change
   // briefs/BRIEF-todo-design.md; all optional, so an older server's list still reads
-  who?: "max" | "log" // whose move it is; an open gate is Max's anyway
+  who?: "max" | "log" // whose move it is; an open gate is the user's anyway
   due?: string // YYYY-MM-DD
   someday?: boolean // kept, folded under Quiet
-  priority?: boolean // Max's star (modal header): floats to Today / the top of Log's move; server clears it when done
+  priority?: boolean // the user's star (modal header): floats to Today / the top of Log's move; server clears it when done
   reviewed?: number // when the weekly review last covered it
   review?: string[] // on the weekly review gate: the ids it asks keep / someday / drop about
   created?: number
@@ -113,13 +113,13 @@ export function Err({ error }: { error?: Todo["error"] }) {
   )
 }
 
-// The status mark, or while Max's tap is being handled a spinner in its place.
+// The status mark, or while the user's tap is being handled a spinner in its place.
 export function TodoMark({ t }: { t: Todo }) {
   if (t.pending) return <LoaderCircle aria-label="being handled" className="size-4 shrink-0 animate-spin text-brand" />
   return <Mark status={t.status} />
 }
 
-// Max's last tap on a todo, in one line: "✓ Keep · 9:02 · being handled" (or "not handled" after 30 min). The gate in the
+// The user's last tap on a todo, in one line: "✓ Keep · 9:02 · being handled" (or "not handled" after 30 min). The gate in the
 // modal and the list row say it the same way.
 export function Tapped({ t, className, tap = t.pending ?? t.unhandled, handled = !!t.pending }: { t: Todo; className?: string; tap?: Tap; handled?: boolean }) {
   if (!tap) return null
@@ -350,7 +350,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
   }, [todo.id, key])
   const tag = `[todo ${todo.id}]`
   const costs = useTodoCosts()
-  // Max's answer to the gate as this view knows it before the server's broadcast: set the instant he taps (optimistic),
+  // The user's answer to the gate as this view knows it before the server's broadcast: set the instant he taps (optimistic),
   // dropped if the request fails. `changing`: "Change answer" was pressed, so the buttons are back. `busy`: a request is out.
   const [local, setLocal] = useState<Tap>()
   const [changing, setChanging] = useState(false)
@@ -610,12 +610,12 @@ function Review({ gate, todos, big, send }: { gate: Todo; todos: Todo[]; big?: s
   )
 }
 
-// Open gates: todos that wait on Max. The menu bar counts the same ones (/api/needs). Parked ones are apart.
+// Open gates: todos that wait on the user. The menu bar counts the same ones (/api/needs). Parked ones are apart.
 // Ones he has just answered (pending) don't wait on him: they sit with Log's move.
 export const gatesOf = (todos: Todo[]) => todos.filter((t) => t.gate && t.status !== "done" && !t.parked && !t.pending)
 
 // ---- The list's groups (briefs/BRIEF-todo-design.md) ----
-// Waiting on you: open gates and items whose move is Max's (who: "max"), due dates first, soonest first.
+// Waiting on you: open gates and items whose move is the user's (who: "max"), due dates first, soonest first.
 // log is on it: active items, each with its live line. Next: pending items with a next step, touched in the last
 // 3 days. Quiet: pending with no next step, or
 // untouched 3+ days; Someday folded inside it. Done today and the Logbook fold away. Parts sit under their parent.
@@ -658,7 +658,7 @@ export function Due({ due, now = Date.now() }: { due?: string; now?: number }) {
   )
 }
 
-// Max's move, in place of the status mark: a person in the gate's amber.
+// The user's move, in place of the status mark: a person in the gate's amber.
 function You() {
   return (
     <span title="Your move" className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-amber-500/70 text-amber-700 dark:text-amber-400">

@@ -1,10 +1,10 @@
 // The kit every How Log works picture is drawn with
 // (briefs/BRIEF-organ-diagrams-motion.md).
 //
-// Each organ is its own picture, in its own shape. Up is purpose: Max on top. Words sit on the page: names, and a word or
+// Each organ is its own picture, in its own shape. Up is purpose: the user on top. Words sit on the page: names, and a word or
 // two on a line only where a reader would otherwise guess. No boxes, fills, bands or row labels; containment is position
 // and whitespace. Thin lines are the paths things really take, and a dot rides a line only for a real trip, in the right
-// direction, one dot per trip, in story order on one cycle per picture (Trip). The one accent: the dots, and what Max sees.
+// direction, one dot per trip, in story order on one cycle per picture (Trip). The one accent: the dots, and what the user sees.
 // Reduced motion: the lines stay, the dots go. Depth is in the part modals (./parts.ts), one tap away.
 // Every word is at least 14 of 440 units, so it is 11px in the 350px frame at 390 and nothing scrolls sideways.
 // Nothing here is placed by hand: ELK lays every picture out (./graphs.ts, ./layout.mjs) and ./Diagram.tsx draws it with

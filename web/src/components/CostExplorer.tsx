@@ -1,6 +1,6 @@
 // The Cost explorer opens on today, by hour (components/CostToday). Lifetime, a toggle away, is the overall cost (lib/cost
 // overall: log's own calls plus Claude Code's) over its whole life, per week, day or hour, as single-colour bars, with the
-// moments that explain it (Max's life, big builds, tool switches) as thin vertical rules, like supply-chain shocks on a
+// moments that explain it (the user's life, big builds, tool switches) as thin vertical rules, like supply-chain shocks on a
 // price chart. Where it went (log and Claude Code apart, log's parts and models, cost per model call, the ledger) waits in
 // "What it was spent on" (CostToday SpentOn), collapsed. Opened from the contact card's Usage (lib/cost): a wide modal
 // (components/Modal) at #cost.
@@ -30,7 +30,7 @@ import { fetchQ } from "@/components/Records"
 
 // A span's cost from the named views (usage/views.sql: cost-today for one New York day, cost-span for several). The
 // figure shown stays the chart's own (costhistory.mjs); it opens the view's rows only where the two agree to the cent,
-// since days before 30 Nov still hold ledger-only compaction calls no row can show (Max decides what Lifetime means;
+// since days before 30 Nov still hold ledger-only compaction calls no row can show (the user decides what Lifetime means;
 // UI.md rule 14).
 const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
 function useSpan(from: number, to: number): { usd?: number; num: (children: ReactNode) => ReactNode } {

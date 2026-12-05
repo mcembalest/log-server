@@ -3,7 +3,7 @@
 // briefs/BRIEF-todo-design.md; touched (when it last changed) is server-held like created.
 // The model sends the list; the server keeps each item's times itself, carried over by id: `created`, `done`, and
 // `spans` ([startMs, endMs|null] for each stretch it was active), and a `detail` (markdown, carried; dropped with its gate when the gate goes, kept without a gate). A todo's work is declared: its `outcome` (one sentence,
-// carried by id like spans), commits with a `Todo: <id>` trailer in any repo, and Max's [todo <id>] messages. What
+// carried by id like spans), commits with a `Todo: <id>` trailer in any repo, and the user's [todo <id>] messages. What
 // happened during its spans (time, other messages and commits) is only a guess, shown apart and faint.
 //
 // Safety (Sestoft, Little, van der Aalst; LOG.md, the Log design; at 10 Nov it was analysis/substrate-reading.md §5 E, G, H). Also server-held and carried by id:
@@ -14,11 +14,11 @@
 // says so. sweepGates silently parks a gate older than parkDays (7); the Sunday weekly review is the one
 // keep/someday/drop asker.
 //
-// Max's tap, shown at once (briefs/BRIEF-todo-ack.md): `pending` ({ text, at }) is his [todo <id>] word, written by
+// The user's tap, shown at once (briefs/BRIEF-todo-ack.md): `pending` ({ text, at }) is his [todo <id>] word, written by
 // /api/send (withPending) the moment he taps, before the Todos thread acts. A todo write keeps it while the item's gate,
 // status, next and text are unchanged, and drops it once any of them changes. Left PENDING_MS (30 min) with no change,
 // it turns into `unhandled` (same shape, expirePending), so a stuck thread shows; that lasts until the item changes or he
-// taps again. A gate with pending no longer waits on Max: out of openGates, gateCount and /api/needs.
+// taps again. A gate with pending no longer waits on the user: out of openGates, gateCount and /api/needs.
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -40,7 +40,7 @@ export const Todos = defineDoc({
 
 const STATUS = ["pending", "active", "done"];
 const FIELDS = ["parent", "next", "worker", "gate", "waits"];
-// Whose move it is (briefs/BRIEF-todo-design.md): Max's or log's. An open gate counts as Max's whatever this says.
+// Whose move it is (briefs/BRIEF-todo-design.md): the user's or log's. An open gate counts as the user's whatever this says.
 const WHO = ["max", "log"];
 const DUE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -66,15 +66,15 @@ export const merge = (old, incoming, now = Date.now(), creator = undefined) => {
 		if (t.status !== "active" && open) spans.at(-1)[1] = now;
 		const item = { id, text: t.text, status: t.status };
 		for (const f of FIELDS) if (t[f] != null && t[f] !== "") item[f] = String(t[f]);
-		// An either-or gate: the answers Max picks between (one button each), in place of the single Approve.
+		// An either-or gate: the answers the user picks between (one button each), in place of the single Approve.
 		const choices = Array.isArray(t.choices) ? t.choices.map((c) => String(c).trim()).filter(Boolean) : [];
 		if (item.gate && choices.length) item.choices = choices;
 		if (WHO.includes(t.who)) item.who = t.who;
 		const due = String(t.due ?? "").trim().slice(0, 10);
 		if (DUE.test(due)) item.due = due;
 		// Someday: kept on the list, folded under Quiet, off the weekly review's "keep" pile.
-		// Priority (a star Max taps in the modal): kept while open; starred items are never parked, so priority wins over someday.
-		// Omitted, it is carried from prev (the model rewriting the list must not drop Max's star); false clears; an explicit someday without priority parks it.
+		// Priority (a star user taps in the modal): kept while open; starred items are never parked, so priority wins over someday.
+		// Omitted, it is carried from prev (the model rewriting the list must not drop the user's star); false clears; an explicit someday without priority parks it.
 		const star = t.priority === true || (t.priority === undefined && prev?.priority === true && t.someday !== true);
 		if (star && t.status !== "done") item.priority = true;
 		else if (t.someday === true && t.status !== "done") item.someday = true;
@@ -103,7 +103,7 @@ export const merge = (old, incoming, now = Date.now(), creator = undefined) => {
 		// When the weekly review last covered it: true stamps now, a time is kept as sent, absent carries it.
 		const reviewed = t.reviewed === true ? now : Number.isFinite(t.reviewed) && t.reviewed > 0 ? t.reviewed : prev?.reviewed;
 		if (reviewed) item.reviewed = reviewed;
-		// When it last changed (a revision of anything Max sees), for Quiet's "untouched 3+ days".
+		// When it last changed (a revision of anything the user sees), for Quiet's "untouched 3+ days".
 		item.touched = prev && same(prev, item) ? (prev.touched ?? lastSeen(prev)) : now;
 		// Safety fields: an open gate's start (and its parking) last while its text does; #ERR until done.
 		if (item.gate && item.status !== "done") {
@@ -113,7 +113,7 @@ export const merge = (old, incoming, now = Date.now(), creator = undefined) => {
 		}
 		if (prev?.error && item.status !== "done") item.error = prev.error;
 		// The cost gate (costGates): costAlertAt is server-held and never cleared, so the $100 gate opens once; a cap
-		// (dollars, from Max's "Cap at $N") is sent by the Todos thread and carried until it gates; 0 clears it. The
+		// (dollars, from the user's "Cap at $N") is sent by the Todos thread and carried until it gates; 0 clears it. The
 		// gate's own mark and choices are carried while its text is, so a write that echoes the gate keeps its buttons.
 		if (prev?.costAlertAt) item.costAlertAt = prev.costAlertAt;
 		const cap = t.cap === 0 ? undefined : Number(t.cap) > 0 ? Number(t.cap) : prev?.cap;
@@ -122,7 +122,7 @@ export const merge = (old, incoming, now = Date.now(), creator = undefined) => {
 			item.costGate = true;
 			if (!item.choices && prev.choices) item.choices = prev.choices;
 		}
-		// Max's tap: kept while the Todos thread hasn't touched the item, dropped once it has.
+		// The user's tap: kept while the Todos thread hasn't touched the item, dropped once it has.
 		if (prev && unchanged(prev, item))
 			for (const k of ["pending", "unhandled"]) if (prev[k]) item[k] = prev[k];
 		return item;
@@ -216,7 +216,7 @@ export const liveLines = (items, jobs, now = Date.now(), title = () => undefined
 	return out;
 };
 
-// ---- Max's tap (pending), #ERR, gate cap and time-outs ----
+// ---- the user's tap (pending), #ERR, gate cap and time-outs ----
 
 const unchanged = (a, b) => ["gate", "status", "next", "text"].every((k) => (a[k] ?? "") === (b[k] ?? ""));
 export const PENDING_MS = Number(process.env.REXCEL_PENDING_MS) || 30 * 60_000;
@@ -234,7 +234,7 @@ export const withPending = (items, id, text, now = Date.now(), extra = []) =>
 		const { unhandled: _, ...rest } = t;
 		return { ...rest, pending: { text, at: now } };
 	});
-// The list with id's priority star on or off (Max's tap in the modal). On unparks someday. A missing or done item: unchanged.
+// The list with id's priority star on or off (the user's tap in the modal). On unparks someday. A missing or done item: unchanged.
 // Returns { items, changed, prev, item, wasSomeday }.
 export const withPriority = (items, id, on, now = Date.now()) => {
 	const prev = items.find((t) => t.id === id);
@@ -258,7 +258,7 @@ export const expirePending = (items, now = Date.now(), ms = PENDING_MS) => {
 export const HOME = logHome();
 export const GATES = { cap: 8, parkDays: 7 };
 export const gateConfig = () => ({ ...GATES });
-// Open gates that wait on Max (the menu bar's), not parked ones, nor ones he has just answered (pending).
+// Open gates that wait on the user (the menu bar's), not parked ones, nor ones he has just answered (pending).
 export const openGates = (items) => items.filter((t) => t.gate && t.status !== "done" && !t.parked && !t.pending);
 // The count the cap is about: open gates, one each.
 export const gateCount = (items) => openGates(items).length;
@@ -282,7 +282,7 @@ export const sweepGates = (items, now = Date.now(), cfg = GATES) => {
 	});
 	return { items: changed ? next : items, changed };
 };
-// Gates Max closed per day over the last 7 days, from the todo tool's history (each call's list, in log.sqlite): an
+// Gates the user closed per day over the last 7 days, from the todo tool's history (each call's list, in log.sqlite): an
 // open gate whose id has no open gate in the next list was closed then.
 export const closedPerDay = (dbPath, now = Date.now()) => {
 	let db;
@@ -318,11 +318,11 @@ export const closedPerDay = (dbPath, now = Date.now()) => {
 	}
 };
 
-// Threads that keep Max's one list (the main chat's) rather than a list of their own: the Todos memo thread, which
+// Threads that keep the user's one list (the main chat's) rather than a list of their own: the Todos memo thread, which
 // runs the daily todo note, and the Workers thread. log.mjs fills it.
 export const sharedList = { root: undefined, threads: new Set(), ids: () => new Set() };
 export const listOwner = (id) => (sharedList.root !== undefined && sharedList.threads.has(id) ? sharedList.root : id);
-// Any other thread's todo tool keeps that thread's own small plan. A write from such a thread that carries Max's list
+// Any other thread's todo tool keeps that thread's own small plan. A write from such a thread that carries the user's list
 // (3 or more of its ids) went to a private copy no one sees (UI thread, 11-14 19:09: a "restored" gate landed in its own
 // list at revision 2); refuse it and point at the Todos thread instead.
 const privatePlan = (conversationId) => sharedList.root !== undefined && conversationId !== sharedList.root && !sharedList.threads.has(conversationId);
@@ -331,7 +331,7 @@ export const strayCopy = (conversationId, items) => {
 	const shared = sharedList.ids();
 	return (items ?? []).map((t) => String(t?.id ?? "")).filter((id) => shared.has(id));
 };
-// A gate or a move of Max's written to a private plan is never seen: neither the Todos view nor /api/needs reads
+// A gate or a move of the user's written to a private plan is never seen: neither the Todos view nor /api/needs reads
 // private plans (APlang thread, 11-13 05:40: gate e1-lock sat unseen for ~40 hours). Refuse it; the ids that carry one.
 export const strayGates = (conversationId, items) =>
 	!privatePlan(conversationId) ? [] : (items ?? []).filter((t) => String(t?.gate ?? "").trim() || t?.who === "max").map((t) => String(t?.id ?? t?.text ?? ""));
@@ -340,7 +340,7 @@ export const strayGates = (conversationId, items) =>
 // (all = true shows every item as the whole list). Dropped ids (changed but gone) are named in one line.
 const renderList = (items, changed, all) => {
 	const mark = { pending: "[ ]", active: "[>]", done: "[x]" };
-	const line = (t) => `${mark[t.status]} ${t.id}. ${t.text}${t.who === "max" ? " (Max's)" : ""}${t.due ? ` (due ${t.due})` : ""}${t.priority ? " (priority)" : ""}${t.someday ? " (someday)" : ""}${t.cap ? ` (cap $${t.cap})` : ""}${t.waits ? ` (waits on ${t.waits})` : ""}${t.retry ? ` (try ${t.retry.n}: ${t.retry.why})` : ""}${t.gate ? ` (gate: ${t.gate}${t.choices ? `: ${t.choices.join(" / ")}` : ""})` : ""}`;
+	const line = (t) => `${mark[t.status]} ${t.id}. ${t.text}${t.who === "max" ? " (the user's)" : ""}${t.due ? ` (due ${t.due})` : ""}${t.priority ? " (priority)" : ""}${t.someday ? " (someday)" : ""}${t.cap ? ` (cap $${t.cap})` : ""}${t.waits ? ` (waits on ${t.waits})` : ""}${t.retry ? ` (try ${t.retry.n}: ${t.retry.why})` : ""}${t.gate ? ` (gate: ${t.gate}${t.choices ? `: ${t.choices.join(" / ")}` : ""})` : ""}`;
 	if (all) return items.map(line).join("\n") || "Todo list cleared.";
 	const ids = new Set(changed);
 	const byId = new Map(items.map((t) => [t.id, t]));
@@ -362,19 +362,19 @@ export const todoTool = defineTool({
 		"With items (the whole list, in order, keeping ids) an open item you leave out is removed, but done items you leave out are kept; remove one with drop. " +
 		"A result lists the changed items and the open ones plus a count of the done ones (done: true shows them all). Mark items active while you work on them and done when finished. Optional per item: parent (id of the todo " +
 		"it is part of), next (the next step, short), worker (the worker's name when a worker cel does it), gate (what you " +
-		"wait on Max to approve), owner (the thread that answers for it: a thread id or \"main\"; a new item defaults to your own thread; others tell the owner, and flags naming the todo go to it), choices (with a gate that is a choice rather than a yes, the answers he picks between, " +
-		"e.g. [\"Keep\", \"Discard\"]; each becomes a button), detail (with every gate; also allowed without a gate, for a plan or steps Max should see on the todo: markdown Max can open for context: what is decided and why now, " +
+		"wait on the user to approve), owner (the thread that answers for it: a thread id or \"main\"; a new item defaults to your own thread; others tell the owner, and flags naming the todo go to it), choices (with a gate that is a choice rather than a yes, the answers he picks between, " +
+		"e.g. [\"Keep\", \"Discard\"]; each becomes a button), detail (with every gate; also allowed without a gate, for a plan or steps the user should see on the todo: markdown the user can open for context: what is decided and why now, " +
 		"each choice in plain words and where it leads, your pick and why, where to read more; kept until you send a new one), outcome (when it is done or has made real progress: one plain " +
 		"sentence saying what was done and where, e.g. \"Gates get one button per choice; live in 3c20702.\"; kept until you " +
-		"send a new one), who (whose move it is: \"max\" when the next step is Max's own hands, " +
-			"e.g. booking flights or making a token; \"log\" when log or a worker holds it; an open gate counts as Max's anyway), due (a date it must be done by, " +
-			"YYYY-MM-DD; shown as \"by Sun Nov 15 · 2 days\", red once passed), someday (true: kept but parked out of the way, folded under Quiet), priority (true: Max starred it; floats to the top; Max's tap only, keep it as it is), reviewed " +
+		"send a new one), who (whose move it is: \"max\" when the next step is the user's own hands, " +
+			"e.g. booking flights or making a token; \"log\" when log or a worker holds it; an open gate counts as the user's anyway), due (a date it must be done by, " +
+			"YYYY-MM-DD; shown as \"by Sun Nov 15 · 2 days\", red once passed), someday (true: kept but parked out of the way, folded under Quiet), priority (true: the user starred it; floats to the top; the user's tap only, keep it as it is), reviewed " +
 			"(true when the weekly review has just covered it: the server stamps the time, and the item stays off the next review for 7 days), review (on " +
-			"the weekly review gate only: the ids it asks about; Max answers keep / someday / drop for each and one message comes back, " +
-			"\"[todo <gate id>] <id>: keep; <id>: drop; ...\"), cap (dollars: when Max answers a cost gate \"Cap at $N\", send cap: N with the gate " +
+			"the weekly review gate only: the ids it asks about; the user answers keep / someday / drop for each and one message comes back, " +
+			"\"[todo <gate id>] <id>: keep; <id>: drop; ...\"), cap (dollars: when the user answers a cost gate \"Cap at $N\", send cap: N with the gate " +
 			"removed; the server gates again when the todo's cost reaches it; 0 clears it). The server itself opens a cost gate, \"Still worth it?\" " +
 			"with choices Keep going / Cap at $N / Stop, the first time a todo's cost (its jobs and its parts') reaches $100: on Keep going, remove the " +
-			"gate; on Cap, remove it and send cap; on Stop, stop its work and close it with an outcome saying so.Commits for a todo end with a trailer line \"Todo: <id>\". Max steers a todo with messages starting [todo <id>]. Send an empty list to clear it. " +
+			"gate; on Cap, remove it and send cap; on Stop, stop its work and close it with an outcome saying so.Commits for a todo end with a trailer line \"Todo: <id>\". The user steers a todo with messages starting [todo <id>]. Send an empty list to clear it. " +
 		"An item the server marked with error (#ERR: its worker failed again and again) should become a gate with choices like [\"Retry\", \"Rewrite the brief\", \"Drop\"]. " +
 		"Use it for work of three or more steps. " +
 		"Another thread may write this list too: each result ends with the list's revision; pass it back as base on your next " +
@@ -416,11 +416,11 @@ export const todoTool = defineTool({
 						who: { anyOf: WHO.map((w) => ({ type: "string", const: w })) },
 						due: { type: "string", description: "YYYY-MM-DD" },
 						someday: { type: "boolean" },
-						priority: { type: "boolean", description: "true: Max starred this as high priority (floats to Today / top of Log's move; cleared when done)" },
+						priority: { type: "boolean", description: "true: the user starred this as high priority (floats to Today / top of Log's move; cleared when done)" },
 						reviewed: { type: "boolean", description: "true: the weekly review covered it just now" },
 						review: { type: "array", items: { type: "string" }, description: "On the weekly review gate: the ids it asks keep / someday / drop about" },
 						owner: { type: "string", description: "The thread that answers for this todo: a thread id, or \"main\" for the main chat. Defaults to the thread that creates it. Tell the owner; don't gate or set jobs for a todo you don't own." },
-						cap: { type: "number", description: "Dollars: after Max's \"Cap at $N\" on a cost gate, N; 0 clears it" },
+						cap: { type: "number", description: "Dollars: after the user's \"Cap at $N\" on a cost gate, N; 0 clears it" },
 					},
 				},
 			},
@@ -447,11 +447,11 @@ export const todoTool = defineTool({
 		const stray = strayCopy(api.conversationId, touchedItems);
 		if (stray.length >= 3)
 			return {
-				output: [{ type: "text", text: `Refused: this thread's todo tool keeps only its own plan, not Max's list (${stray.slice(0, 5).join(", ")}${stray.length > 5 ? ", ..." : ""} are his). To change his list, tell the Todos thread: artifact tell {id: 16694, text}.` }],
+				output: [{ type: "text", text: `Refused: this thread's todo tool keeps only its own plan, not the user's list (${stray.slice(0, 5).join(", ")}${stray.length > 5 ? ", ..." : ""} are his). To change his list, tell the Todos thread: artifact tell {id: 16694, text}.` }],
 			};
 		if (strayGates(api.conversationId, touchedItems).length)
 			return {
-				output: [{ type: "text", text: "Refused: gates and Max's moves go on Max's list, which this thread can't write. Tell the Todos thread: artifact tell {id: 16694, text}, with the gate, choices and detail, and it adds it." }],
+				output: [{ type: "text", text: "Refused: gates and the user's moves go on the user's list, which this thread can't write. Tell the Todos thread: artifact tell {id: 16694, text}, with the gate, choices and detail, and it adds it." }],
 			};
 		let items = [];
 		let changed = [];
@@ -670,7 +670,7 @@ export const todoView = ({ todos, messages, threadMessages = () => [], dbPath, j
 		const tag = new RegExp(`^\\[todo ${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]`, "i");
 		const brief = (m) => ({ id: m.id, role: m.role, at: m.at, text: (m.text ?? "").slice(0, 280) });
 		const all = messages();
-		// Declared: Max's [todo <id>] messages (a gate's answer among them) and the commits with its Todo: trailer.
+		// Declared: the user's [todo <id>] messages (a gate's answer among them) and the commits with its Todo: trailer.
 		// Since 11 Nov they go to the Todos thread, so both sources are read: merged, the same text within 2 s once, oldest first.
 		const mine_ = (list) => list.filter((m) => m.role === "user" && tag.test(m.text ?? ""));
 		const said = [...mine_(all), ...mine_(await Promise.resolve(threadMessages()).catch(() => []))]

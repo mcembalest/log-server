@@ -1,4 +1,4 @@
-// How Max uses the view (briefs/BRIEF-usage-patterns.md): small events, batched to
+// How the user uses the view (briefs/BRIEF-usage-patterns.md): small events, batched to
 // POST /api/use (server: use.mjs), which appends them to log_state "use" in log.sqlite on the mini. The Usage thread reads them
 // (usage/use.mjs) to see what is opened, what is tapped and what is on screen but never touched.
 //
@@ -14,7 +14,7 @@
 // an artifact's iframe never reach this document.
 //
 // A page run by automation (navigator.webdriver, true in a headless Chrome) records
-// nothing: on 12 Nov such pages posted 3,021 events filed as Max (briefs/BRIEF-use-no-tests.md).
+// nothing: on 12 Nov such pages posted 3,021 events filed as the user (briefs/BRIEF-use-no-tests.md).
 //
 // Losing events is fine: they go every 5 s or when the view is hidden, by sendBeacon (fetch keepalive without it), and
 // nothing waits on them.

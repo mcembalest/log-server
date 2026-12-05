@@ -15,7 +15,7 @@ const Page = scan ? lazy(() => import('./components/ScanPanel.tsx')) : App
 if (!scan) {
   startPush()
   startNoZoom()
-  startUse() // how Max uses the view, for the Usage thread (lib/use.ts)
+  startUse() // how the user uses the view, for the Usage thread (lib/use.ts)
 }
 
 createRoot(document.getElementById('root')!).render(

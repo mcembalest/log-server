@@ -1,5 +1,5 @@
 // The Workers window: the cels of the rexcel sheet, and the jobs agents do in them for log. One sentence on whether
-// anything needs Max, then Needs you (each blocked cel's answer one tap away), then three views of the same cels (the
+// anything needs the user, then Needs you (each blocked cel's answer one tap away), then three views of the same cels (the
 // last one used is kept on this device): Map (the sheet's real shape), By state, By todo. A tap on a cel opens its
 // panel (job, todo, state, time, cost; formula, earlier runs and live screen folded under it): beside the view when
 // wide, replacing it (with Back) when narrow. Data: /api/sheet (sheet.mjs), polled while open; nothing here parses a
@@ -33,7 +33,7 @@ const bgOf = (i: CelInfo) => (i as CelInfo & { background?: string }).background
 const inBg = (i: CelInfo) => (bgOf(i) ? `${bgOf(i)} in background` : undefined)
 // The server's state; from the program status alone while log still runs a sheet.mjs older than this window.
 const stateOf = (i: CelInfo, s = i.status?.state): State => i.state ?? (s === "blocked" || s === "error" ? "needs" : s === "working" ? "working" : "idle")
-// Only a blocked cel needs Max. A stopped or errored job is Workers' to restart, so it is shown as idle, not as an alarm.
+// Only a blocked cel needs the user. A stopped or errored job is Workers' to restart, so it is shown as idle, not as an alarm.
 const stopped = (i: CelInfo) => stateOf(i) === "needs" && i.status?.state !== "blocked"
 const shownState = (i: CelInfo): State => (stopped(i) ? "idle" : stateOf(i))
 const hasWork = (i: CelInfo) => !!(i.formula || i.job)

@@ -323,7 +323,7 @@ export const titleOf = (i: CelInfo) =>
   (["macro", "log"].includes(i.label) ? i.label : undefined) ||
   ([i.status?.app ?? i.program, tilde(i.cwd)].filter(Boolean).join(" · ") || celName(i))
 
-// One plain mark per state; red only where Max is needed.
+// One plain mark per state; red only where the user is needed.
 export function Glyph({ i, className }: { i?: CelInfo; className?: string }) {
   const s = i?.state
   const c = cn("size-3.5 shrink-0", className)

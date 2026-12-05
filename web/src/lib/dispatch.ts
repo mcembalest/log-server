@@ -1,6 +1,6 @@
-// "Something's wrong" from any screen (briefs/BRIEF-dispatch.md): Max's words, plus where he was, go to the thread
+// "Something's wrong" from any screen (briefs/BRIEF-dispatch.md): the user's words, plus where he was, go to the thread
 // that owns the screen, which answers him and passes it to the Log room when it isn't theirs or spans systems
-// (Max, gate dispatch, 2026-11-14 11:51: "Screen's owner first"). Every report but the main chat's also goes to the
+// (the user, gate dispatch, 2026-11-14 11:51: "Screen's owner first"). Every report but the main chat's also goes to the
 // Log room as a one-line copy, so it can watch for repeats and drift; it does not route.
 //
 // The routing map lives here and only here: a lookup by the top modal's kind, never a judgment. The server (POST
@@ -61,7 +61,7 @@ export function whereOf(m: Modal | undefined): Where {
 export type Report = Where & { text: string; tab?: string; title?: string; url: string; at: number }
 export type Sent = { to: number; name: string; copy?: number }
 
-// What the report carries without Max typing it: the top window, its open item, the tab and title shown in it, the
+// What the report carries without the user typing it: the top window, its open item, the tab and title shown in it, the
 // address with the whole modal stack, and the time.
 export function reportOf(text: string, card?: Element | null): Report {
   const top = modals().at(-1)

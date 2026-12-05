@@ -30,7 +30,7 @@ export function useTodosLive(key = "") {
   return live
 }
 
-// Destructive red is for real failure only; amber is a move that is Max's or a worker stuck.
+// Destructive red is for real failure only; amber is a move that is the user's or a worker stuck.
 const TONE: Record<HoldupTone, string> = {
   brand: "text-foreground",
   amber: "text-amber-700 dark:text-amber-400",

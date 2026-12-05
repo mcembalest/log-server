@@ -41,7 +41,7 @@
 //    no bend on the main path; no wrap-around (a line turning back on itself), but a lifecycle's one-U back edge.
 // 9. Every edge has its evidence (briefs/BRIEF-organ-diagrams-elk-3.md)
 //    in graphs.ts each { from: … } line has a `// ev: …` comment right
-//    above it, a code ref (file:symbol) for a mechanism, or a count (Max's log.user messages per thread, use taps, tool
+//    above it, a code ref (file:symbol) for a mechanism, or a count (the user's log.user messages per thread, use taps, tool
 //    calls) for who talks to whom. Every file:symbol it names must exist and contain that symbol.
 // 10. Show, don't describe (briefs/BRIEF-organ-diagrams-show.md)
 //    no graph has a title, and no node has a sub line over 3 words unless the node is mono (a real path or
@@ -104,7 +104,7 @@ const NOT_DRAWN = {
 	"safegit.mjs": "git as the Mac's land uses it, never trusting state a contained job wrote: part of landing a worker job (jobs.mjs), in the Rex words",
 	"tweets.mjs": "frozen tweet snapshots for the chat's tweet cards, kept in <home>/tweets/ with their pictures in media/tweets/: in the words",
 	"origin.mjs": "the second (embed) origin and the same-origin rule for state-changing requests: part of the HTTP server, in the words",
-	"standing.mjs": "each thread's standing-asks ledger (log.sqlite's standing table): only what Max said or confirmed, shown as a prompt section, kept by a script-only tool: inside pi-durable's box, like history",
+	"standing.mjs": "each thread's standing-asks ledger (log.sqlite's standing table): only what the user said or confirmed, shown as a prompt section, kept by a script-only tool: inside pi-durable's box, like history",
 	"jobs-shared.mjs": "shared helpers (git, paths, container liveness) for jobs.mjs's split modules: inside jobs.mjs's box",
 	"jobs-store.mjs": "macros parsing, brief reads, job store CRUD, guards and /api/jobs: re-exported by jobs.mjs",
 	"jobs-usage.mjs": "Claude Code transcript token/cost join and result extraction: re-exported by jobs.mjs",
@@ -116,7 +116,7 @@ const NOT_DRAWN = {
 	"hooks.mjs": "Claude Code's own hooks on a job record (a turn's end, background tasks, a permission wait): part of events.mjs, in the Rex words",
 	"plugins.mjs": "thin plugin registration seam (LOG_PLUGINS filter, HTTP routes, SPA paths, stop): part of log.mjs",
 	"view.mjs": "every view's remembered state (GET/PUT /api/view), one key per view in log_state view: inside log.sqlite's box, like reading",
-	"personal.mjs": "Max's personal organs (tweets, sharing, reading, scan, night) registered via plugins.mjs: each organ is drawn or listed on its own",
+	"personal.mjs": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.mjs: each organ is drawn or listed on its own",
 };
 // launchd jobs no picture or part names on purpose.
 const JOBS_NOT_DRAWN = { "local.log.rexcel": "runs once at login: opens Rex, the workbook and the menu bar app" };

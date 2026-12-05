@@ -2,7 +2,7 @@
 // The outer region is what the Log knows; the inner one, drawn inside it, is what is in mind (inside the context
 // window: it steers every reply). Each part is one row: what it is, how it crosses the boundary (always, by
 // compaction, on demand) and its size. Driving is moving a part across, or changing it: Pin / Unpin a memory topic
-// (POST /api/memory/pin), Edit it (MemoryTopic's Edit, POST /api/memory/topic: a new version by Max), Correct the
+// (POST /api/memory/pin), Edit it (MemoryTopic's Edit, POST /api/memory/topic: a new version by the user), Correct the
 // context (a message to log). Recent changes, the newest memory rows, sit quietly at the bottom. Server: memory.mjs;
 // topics are rows of log.sqlite's memory table (memtable.mjs), not files.
 // Also here: the contact card's one-line Memory row (MemoryLine).
@@ -242,7 +242,7 @@ export function SummaryView({ md, send }: { md: MarkdownSetup; send: (text: stri
   return (
     <div className="flex flex-col gap-4 p-4">
       <p className="text-xs text-muted-foreground">
-        What stands in for the conversation before its last compaction{summary?.at ? `, written ${sinceNow(summary.at)}` : ""}: open todos and Max's own messages, verbatim; earlier history is verbatim and searchable. It is rebuilt at every
+        What stands in for the conversation before its last compaction{summary?.at ? `, written ${sinceNow(summary.at)}` : ""}: open todos and the user's own messages, verbatim; earlier history is verbatim and searchable. It is rebuilt at every
         compaction, so a correction belongs in a memory topic: log fixes the right one, and pins it if it must hold.
       </p>
       <div className="flex flex-col gap-2 rounded-xl border p-3" data-correct>
@@ -277,10 +277,10 @@ export function HistoryView({ part }: { part: Part }) {
     <div className="flex flex-col gap-3 p-4 text-note">
       <p>
         Every entry of the conversation, verbatim, in <span className="font-mono text-xs">~/.log/log.sqlite</span>: {part.count?.toLocaleString()} entries,{" "}
-        {part.maxCount?.toLocaleString()} of them messages from Max. Only the recent conversation and the compaction text are in mind; log reads the rest
+        {part.maxCount?.toLocaleString()} of them messages from the user. Only the recent conversation and the compaction text are in mind; log reads the rest
         here when it needs it.
       </p>
-      <p className="text-muted-foreground">Read it read-only. Table entries, JSON in record; Max's messages are kind log.user, compactions pi.compaction.</p>
+      <p className="text-muted-foreground">Read it read-only. Table entries, JSON in record; the user's messages are kind log.user, compactions pi.compaction.</p>
       <pre className={code}>{`sqlite3 -readonly ~/.log/log.sqlite \\
   "SELECT datetime(json_extract(record,'$.data.at')/1000,'unixepoch','localtime'),
           json_extract(record,'$.data.text')

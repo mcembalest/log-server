@@ -85,7 +85,7 @@ export const sameOrigin = (req) => {
 	return site === undefined || site === "same-origin";
 };
 
-// ---- The local token: non-browser clients (a script of Max's) send it as x-log-token ----
+// ---- The local token: non-browser clients (a script of the user's) send it as x-log-token ----
 export const TOKEN_HEADER = "x-log-token";
 // The account's real home (not $HOME), as places.mjs takes it.
 const accountHome = () => {

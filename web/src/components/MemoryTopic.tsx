@@ -1,5 +1,5 @@
 // One memory topic (a row of log.sqlite's `memory` table, memtable.mjs; BRIEF-memory-rows.md), opened from the Memory
-// window: its live text, who wrote it and when, and Edit. Max's save is a new version written by "max" (POST
+// window: its live text, who wrote it and when, and Edit. The user's save is a new version written by "max" (POST
 // /api/memory/topic, memory.mjs), refused (409) if the topic moved on since he opened it; base is the version he read.
 import { useCallback, useEffect, useState } from "react"
 import Markdown from "react-markdown"
@@ -16,7 +16,7 @@ export type Topic = { topic: string; text: string; version: number; at: number; 
 // "memory:me/x" → "me/x"; undefined for anything else.
 export const topicOf = (path?: string) => (path?.startsWith("memory:") ? path.slice("memory:".length) : undefined)
 
-const who = (by: string) => (by === "max" ? "Max" : by === "import" ? "the import" : /^\d+$/.test(by) ? `thread ${by}` : by)
+const who = (by: string) => (by === "max" ? "User" : by === "import" ? "the import" : /^\d+$/.test(by) ? `thread ${by}` : by)
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 export function useTopic(topic: string) {

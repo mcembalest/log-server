@@ -16,7 +16,7 @@ import { get, set } from "./state.mjs";
 const NAMES = { "claude-opus-5-5": "Claude Opus 5.5", "gemini-4-neon": "Gemini 4 Neon" };
 // The harness a thread's model runs through (log.mjs: pi-durable's anthropic provider; agy.mjs for Neon).
 const HARNESS = { anthropic: "pi", agy: "agy" };
-// What pays for Neon, by agy.mjs plan: "pro" is Max's AI Pro sign-in (cost.mjs QUOTA.agy), "key" his Gemini key.
+// What pays for Neon, by agy.mjs plan: "pro" is the user's AI Pro sign-in (cost.mjs QUOTA.agy), "key" his Gemini key.
 const NEON_PAYER = { pro: "AI Pro", key: "API key" };
 
 // Claude Code's models for a worker (workers/engine.lua passes the id as --model), and the one it falls back to.

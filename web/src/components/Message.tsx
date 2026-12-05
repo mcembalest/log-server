@@ -51,7 +51,7 @@ export const Replies = createContext<{ reply: (m: Message) => void; info: (id: n
   jump: () => {},
 })
 
-// The small quote above a reply, joined to its bubble by a thin line, iMessage style: on the right for Max's
+// The small quote above a reply, joined to its bubble by a thin line, iMessage style: on the right for the user's
 // messages, on the left for log's. Tapping it shows the original.
 function Quote({ reply, mine = true }: { reply: ReplyTo; mine?: boolean }) {
   const mobile = useMobile()
@@ -357,7 +357,7 @@ function SentFile({ src }: { src: string }) {
   )
 }
 
-// What Max sent with a message, above its bubble: images, one at its own shape or several as a grid of squares, then
+// What the user sent with a message, above its bubble: images, one at its own shape or several as a grid of squares, then
 // other files as chips. Tapping either opens it in the file viewer.
 function Pictures({ srcs: all, mine, queued }: { srcs: string[]; mine?: boolean; queued?: boolean }) {
   const srcs = all.filter(isImageUrl)

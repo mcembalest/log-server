@@ -1,5 +1,5 @@
 // The Todos header sentence (briefs/BRIEF-todo-briefing.md), worked out from the list: no model writes it. At most three
-// parts, in this order: what is late, what waits on Max (the oldest named), what a worker is running. Pure and
+// parts, in this order: what is late, what waits on the user (the oldest named), what a worker is running. Pure and
 // dependency-free (types only), so node can run it straight.
 import type { Todo } from "@/components/TodoModal"
 
@@ -9,7 +9,7 @@ export type Part = { kind: "late" | "mine" | "due" | "running"; pieces: Piece[] 
 
 const DAY = 86_400_000
 const open = (t: Todo) => t.status !== "done"
-// Someday items are Quiet, not Max's, unless they carry an open gate.
+// Someday items are Quiet, not the user's, unless they carry an open gate.
 export const isMine = (t: Todo) => open(t) && !t.pending && ((!!t.gate && !t.parked) || (t.who === "max" && !t.gate && !t.someday))
 const day = (ms: number) => {
   const d = new Date(ms)
@@ -90,7 +90,7 @@ type LiveHint = { live?: boolean; at?: number }
 // The list's groups. Exported for TodoModal, header and menu bar, and directly testable under Node.
 export function groupTodos(todos: Todo[], now = Date.now(), _live: Record<string, LiveHint> = {}) {
   const ids = new Map(todos.map((t) => [t.id, t]))
-  // A part folds under its parent while the parent is open; Max's parts are also listed under Your move.
+  // A part folds under its parent while the parent is open; the user's parts are also listed under Your move.
   const top = (t: Todo) => !(t.parent && ids.get(t.parent) && open(ids.get(t.parent)!))
   const mine = todos.filter(isMine)
   const due = (t: Todo) => (t.due ? at(t.due) : Infinity)

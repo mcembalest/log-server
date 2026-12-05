@@ -31,7 +31,7 @@
 # can be swapped for a symlink between the check and the run.
 # HOME is the Mac's home path, holding only those mounts: ~/.log, ~/Library/Keychains, ~/Code/... aren't there.
 # The credential: CLAUDE_CODE_OAUTH_TOKEN, read inline from the Keychain item log-worker-claude (a `claude setup-token`
-# token Max made; see workers/container/README.md), passed by name (-e NAME, inherited, so never in an argv), never
+# token the user made; see workers/container/README.md), passed by name (-e NAME, inherited, so never in an argv), never
 # written to disk or printed. The only secret in the container's environment.
 # Network: its own (log-<id>), and inside it a firewall and an egress proxy (container/entry.sh, container/egress.mjs):
 # the agent reaches only the hosts in LOG_ALLOW (the Anthropic API, and the job's own contained.allow, from rexcel set
@@ -117,7 +117,7 @@ fi
 tok=x
 [ "$argv0" = claude-contained ] && tok=$(/usr/bin/security find-generic-password -s "$KEY" -w 2> /dev/null)
 if [ -z "$tok" ]; then
-  echo "contained: no credential: the Keychain has no item $KEY. Max's step: run \`claude setup-token\`, then" >&2
+  echo "contained: no credential: the Keychain has no item $KEY. The user's step: run \`claude setup-token\`, then" >&2
   echo "  security add-generic-password -U -s $KEY -a \"\$USER\" -w   (paste the token at its prompt)" >&2
   exit 1
 fi

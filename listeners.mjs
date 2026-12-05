@@ -323,7 +323,7 @@ const rexNote = (l, ev) => {
 	}
 	const a = ev.app;
 	return (
-		`${head}build ${a.newest} available (installed ${a.installed}, ${a.behind} build${a.behind === 1 ? "" : "s"} behind); not installed, Rex Beta updates itself through Sparkle when Max chooses.\n` +
+		`${head}build ${a.newest} available (installed ${a.installed}, ${a.behind} build${a.behind === 1 ? "" : "s"} behind); not installed, Rex Beta updates itself through Sparkle when the user chooses.\n` +
 		`${a.items.map((i) => `- ${i.build} (${i.version}) ${i.date.slice(0, 16).replace("T", " ")} UTC, CLI ${i.cli?.[0] ?? "?"}`).join("\n")}\n` +
 		`Release notes are in Superlogical's Community MCP (Discord sign-in), not fetched here. ${tail}`
 	);
@@ -413,7 +413,7 @@ export const dailySource = ({ db, now = Date.now }) => {
 	const events = new Map();
 	const maxEid = (thread) => db.prepare("SELECT coalesce(max(id), 0) AS m FROM entries WHERE conversation_id = ?").get(thread).m;
 	// Entries after eid that the thread didn't write itself: what others put in its conversation (log.third notes and
-	// tells, log.user Max's words, log.event notes), not the daily rounds themselves.
+	// tells, log.user the user's words, log.event notes), not the daily rounds themselves.
 	const fresh = (thread, eid) =>
 		db
 			.prepare(
@@ -461,7 +461,7 @@ export const dailySource = ({ db, now = Date.now }) => {
 		noun: "round",
 		defaultEvery: "1m",
 		failTell: 3,
-		describe: (params) => `a daily wake at ${params.at} local: one note a day asking this thread to do its highest-leverage thing for itself, Max and the system`,
+		describe: (params) => `a daily wake at ${params.at} local: one note a day asking this thread to do its highest-leverage thing for itself, the user and the system`,
 		checkParams: (params) => {
 			const extra = Object.keys(params).filter((k) => k !== "at" && k !== "label");
 			if (extra.length) throw new Error(`daily params take only at and label (not ${extra.join(", ")})`);
@@ -485,7 +485,7 @@ export const dailySource = ({ db, now = Date.now }) => {
 			const n = Object.values(kinds).reduce((a, b) => a + b, 0) + todos;
 			const id = `daily-${l.id}-${dayOf(t)}`;
 			const parts = [
-				kinds["log.user"] && `${kinds["log.user"]} from Max`,
+				kinds["log.user"] && `${kinds["log.user"]} from the user`,
 				kinds["log.third"] && `${kinds["log.third"]} note${kinds["log.third"] === 1 ? "" : "s"}/tell${kinds["log.third"] === 1 ? "" : "s"}`,
 				kinds["log.event"] && `${kinds["log.event"]} event${kinds["log.event"] === 1 ? "" : "s"}`,
 				todos && `${todos} owned todo${todos === 1 ? "" : "s"} touched`,
@@ -501,10 +501,10 @@ export const dailySource = ({ db, now = Date.now }) => {
 			const open = ev.open?.length ? ` Your open todos, stalest first: ${ev.open.map((o) => `${o.id} (${o.days}d)`).join(", ")}.` : "";
 			return (
 				`${DAILY_PREFIX} ${l.params.label ?? l.name}: ${ev.n ? `${ev.n} new since ${since}: ${ev.counts}` : `nothing new since ${since}`}.${open} ` +
-				'Max\'s standing goal (12-04): "every thread to be empowered to do the highest leverage thing that provides value to itself me and the overall system". ' +
+				'The user\'s standing goal (12-04): "every thread to be empowered to do the highest leverage thing that provides value to itself me and the overall system". ' +
 				"Nothing new is not a reason to rest: measure where you stand against your goals (your standing asks, the todos you own, your memo), " +
-				"pick the one highest-leverage thing for you, Max and the whole system, and do it now; talk directly with whoever holds what you need. " +
-				"Settle routine work, flag only Max's calls; end with · only if you looked and truly found nothing worth doing. " +
+				"pick the one highest-leverage thing for you, the user and the whole system, and do it now; talk directly with whoever holds what you need. " +
+				"Settle routine work, flag only the user's calls; end with · only if you looked and truly found nothing worth doing. " +
 				"You may set your own wake-ups (listener add, source daily) as your goals need."
 			);
 		},
@@ -627,9 +627,9 @@ export const LISTENER_TOOL = {
 	callers: ["tools"],
 	description:
 		"Listeners: watch an outside stream, or wake yourself, and get a note in this thread for each event. A software listener only " +
-		"on Max's words for it; daily wakes as your own goals need (Usage watches the cost). op list; op remove / pause / resume / test {id or name}: test shows what a source would report now and fires nothing. " +
+		"on the user's words for it; daily wakes as your own goals need (Usage watches the cost). op list; op remove / pause / resume / test {id or name}: test shows what a source would report now and fires nothing. " +
 		"op add {name, source: \"software\", params: {tool}, every default 1d, action: \"note\", cap: \"20/day\"}: runs ~/Ref/software/<tool>/update.sh in a temp copy, diffs, swaps it in (for tool rex also the Rex Beta app build against the Sparkle appcast and `rex version`, as separate notes); " +
-		"when files changed, an `[event · listener NAME]` note with the changed files, diffstat and the path of a dated report in /media (read it, then do nothing, add a todo or tell Max; " +
+		"when files changed, an `[event · listener NAME]` note with the changed files, diffstat and the path of a dated report in /media (read it, then do nothing, add a todo or tell the user; " +
 		"also check whether a new upstream feature replaces something of ours); no change, no note. " +
 		"op add {name, source: \"daily\", params: {at: \"HH:MM\" local, label?}}: a wake once a day at that time against your goals. " +
 		"Over its cap (default 20/day) a listener pauses and says so once. A thread sees only its own listeners, at most 10.",

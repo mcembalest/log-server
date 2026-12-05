@@ -541,7 +541,7 @@ function ReadersSee({ id, rec, onSaved }: { id: number; rec: ShareRec; onSaved: 
     </div>
   );
 }
-// Every note on the share, for Max whatever readers see (GET /api/share/<id>/notes, briefs/BRIEF-share-own-notes.md
+// Every note on the share, for the user whatever readers see (GET /api/share/<id>/notes, briefs/BRIEF-share-own-notes.md
 // addendum): who, the block it's on (a tap closes the modal and scrolls the document there), the text, when, and Resolve /
 // Reopen (POST /api/share/<id>/notes/<noteId>). A resolved note is hidden from other readers on the share.
 type ShareNote = { id: string; block: { index: number; text: string }; text: string; at: number; who: string; resolved: { at: number; by: string } | null };
@@ -955,7 +955,7 @@ function ShareButton({ artifact }: { artifact: ArtifactMeta }) {
 }
 
 // Download PDF: the newest version printed on demand by log (GET /api/artifacts/<id>/pdf, pdf.mjs), so no copy has to
-// be kept in sync; "My notes only" stops at the ## Agent notes heading (Max's part, for colleagues). The share sheet on phones, a
+// be kept in sync; "My notes only" stops at the ## Agent notes heading (the user's part, for colleagues). The share sheet on phones, a
 // download elsewhere; never navigates log away (lib/download). Opening the menu fetches both ahead for the share sheet.
 // The PDF's url and file name for the full version or "my notes only", and the prefetch the menu does on open.
 function pdfOf(artifact: ArtifactMeta) {
@@ -1005,7 +1005,7 @@ function MoreMenu({ artifact, source }: { artifact: ArtifactMeta; source?: strin
 function Panel({ artifact }: { artifact: ArtifactMeta }) {
   const mobile = useMobile();
   const [mode, setMode] = useState<"preview" | "code">("preview");
-  // The newest version, unless Max went back to an older one; a new version brings him to it.
+  // The newest version, unless the user went back to an older one; a new version brings him to it.
   const [picked, setPicked] = useState<number>();
   useEffect(() => setPicked(undefined), [artifact.version]);
   const n = Math.min(picked ?? artifact.version, artifact.version);
@@ -1062,7 +1062,7 @@ function Panel({ artifact }: { artifact: ArtifactMeta }) {
         : viewerMarkdown.components,
     [filePath],
   );
-  // Edit mode: Max's draft of the newest version's source, and the version it was made from (a save over a newer
+  // Edit mode: the user's draft of the newest version's source, and the version it was made from (a save over a newer
   // version is refused as a conflict, and the draft stays).
   const [draft, setDraft] = useState<{
     text: string;
@@ -1098,7 +1098,7 @@ function Panel({ artifact }: { artifact: ArtifactMeta }) {
       body: JSON.stringify({
         source: draft.text,
         base: draft.base,
-        message: "edited by Max",
+        message: "edited by the user",
       }),
       headers: { "content-type": "application/json" },
     }).catch(() => undefined);

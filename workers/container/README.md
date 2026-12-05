@@ -12,7 +12,7 @@ BRIEF-contained-default the same night (`--contained` is still accepted and chan
   image, allow }` and a `contained` event). The formula itself, the message its agent gets, is as given. Without `--worktree` such a job runs
   where `--cwd` says, as before; with it, in a worktree it lands itself. `--uncontained` with `--contained` or
   `--allow` is refused.
-- **Who needs it:** jobs that use rex, rexcel, the log server, launchd, the Keychain, Max's Google, Scan or the live web
+- **Who needs it:** jobs that use rex, rexcel, the log server, launchd, the Keychain, the user's Google, Scan or the live web
   build (none of them is in the container), or that edit outside one repo.
 - **A `--cwd` outside a git repo** (`~/Workers`, say) is **refused**, naming `--uncontained`. Mounting the folder
   instead was the other choice, but a contained job's safety is a worktree its setter reads and lands: a mounted folder
@@ -47,7 +47,7 @@ that writes a work tree (BRIEF-safegit-8, -9).
 Its network reaches only the Anthropic API (see Network).
 
 ## Data-repo jobs (BRIEF-safegit-9)
-A contained job whose `--cwd` is in ~/Artifacts. Those trees stay writable (log's threads write Max's notes
+A contained job whose `--cwd` is in ~/Artifacts. Those trees stay writable (log's threads write the user's notes
 there), so no Mac git may ever check out, merge or reset into them (a folder swapped for a symlink mid-checkout sends the
 files anywhere: the checker of job 20261124-140006-.0 on the old land, which fast-forwarded the real ~/Artifacts). So
 these jobs don't land:
@@ -69,7 +69,7 @@ these jobs don't land:
   commit of every regular file added, changed or deleted, with `Job:` and `Todo:` trailers, through stagedGit (each file
   copied O_NOFOLLOW into the Mac-only staging tree, and only if its bytes are the ones hashed). A symlink, a `.git` name
   or a fifo it left is never committed and is named in the record (`landed.left`). Nothing is checked out; the Mac writes
-  nothing in the data tree. A job that ended FAILED is not committed: its files stay as written for Max or log to read.
+  nothing in the data tree. A job that ended FAILED is not committed: its files stay as written for the user or log to read.
   `rexcel land JOB` redoes the commit if it failed (a folder changing under it refuses, naming it).
 - **Revert:** `rexcel revert JOB` reads the commit's paths from the repo (all under the `--cwd`), refuses if any file
   changed since (`--force` puts the old bytes back anyway), writes the old bytes back from inside the job's own
@@ -101,7 +101,7 @@ when `rexcel tidy` removes its worktree (7 days after it ended), as it stayed th
   `~/.claude.json`: onboarding done, the worktree trusted, the auto-mode offers dismissed, Code Mode's two caveats
   (`codeModeCaveatsAcceptedV1`, `codeModeAutoModeCaveatAcceptedV1`) accepted, so the agent starts in Code Mode
   (`workers/contained` passes `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`) with no consent dialog. It then drops to the Mac's
-  uid/gid (`setpriv`), so files in the worktree stay Max's.
+  uid/gid (`setpriv`), so files in the worktree stay the user's.
 - **Permission mode: auto.** The container is the boundary. Egress is now limited to the Anthropic API (see Network),
   but that one host still carries the agent's own traffic, so auto mode's classifier stays as a second layer. Bypass
   mode would be the next step to consider; it isn't taken here.
@@ -121,13 +121,13 @@ when `rexcel tidy` removes its worktree (7 days after it ended), as it stayed th
   and passes it by name (`-e NAME`, inherited, so it never appears in an argv). It is never written to the Mac's disk or
   printed, and it is the only secret in the container's environment. entry.sh also writes it to the container's own
   `~/.claude/.credentials.json` (VM disk, mode 600, gone with the container) so a nested `claude -p` logs in: Claude
-  Code drops the variable from its tools' environment, and the agent could already read it from its parent's. The token is a long-lived one that **Max** creates once:
+  Code drops the variable from its tools' environment, and the agent could already read it from its parent's. The token is a long-lived one that **The user** creates once:
   ```
   claude setup-token
   security add-generic-password -U -s log-worker-claude -a "$USER" -w     # paste the token at its prompt
   ```
-  Why not the Mac's own Claude Code login: that one is Max's live session, and its access token expires in hours and
-  is refreshed under it. It would also put Max's own session token in every container. A separate setup-token can be
+  Why not the Mac's own Claude Code login: that one is the user's live session, and its access token expires in hours and
+  is refreshed under it. It would also put the user's own session token in every container. A separate setup-token can be
   revoked on its own. `rexcel set` (a contained job) refuses without the item (it looks it up and never reads it) and prints
   these two lines.
 - **Network** (BRIEF-contain-network, 17 Nov 2026): a contained job reaches **only `api.anthropic.com:443`**, plus any
@@ -181,7 +181,7 @@ when `rexcel tidy` removes its worktree (7 days after it ended), as it stayed th
   - After a reboot: `workers/contained` (and `rexcel set`, for a contained job) run `container system start
     --disable-kernel-install` when `container system status` says it is down. That is on demand, at the moment a
     contained agent starts, so no periodic guard is needed.
-- **What stays native:** jobs that need rex, rexcel, launchd, the Keychain, Scan or Max's Google can't see them in the
+- **What stays native:** jobs that need rex, rexcel, launchd, the Keychain, Scan or the user's Google can't see them in the
   container. They are set `--uncontained` (above). So is anything that edits outside one repo's worktree.
 
 ## Tests

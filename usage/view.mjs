@@ -34,7 +34,7 @@ export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `$
 		for (const j of inherit(readJobs(dir))) {
 			ins.run(j.id, +j.set || null, +j.end || null, +j.from || null, j.todo ?? null, j.name ?? j.brief ?? null, j.model ?? null, String(j.outcome ?? "?").split(/[ :]/)[0], jobCost[j.id] ?? j.usage?.cost ?? 0);
 		}
-		// Claude Code calls (log_state "cc-call": workers, Max's own sessions, checkers), priced by claudecode.mjs's table into
+		// Claude Code calls (log_state "cc-call": workers, the user's own sessions, checkers), priced by claudecode.mjs's table into
 		// a scratch `cc` table: the per-call record of worker spend, by when each call happened. A worker call's job is its
 		// worktree's or container's name (…/log-YYYYMMDD-HHMMSS-ADDR → YYYYMMDD-HHMMSS-ADDR).
 		// from/to: ms, or a New York day (YYYY-MM-DD; to is exclusive, so a week is from=Mon&to=next Mon).

@@ -1,4 +1,4 @@
-// The Usage modal's Workers view: every job Rexcel ran for log (one job record each, jobs.mjs), over time, so Max can
+// The Usage modal's Workers view: every job Rexcel ran for log (one job record each, jobs.mjs), over time, so the user can
 // compare worker systems by spend, tokens and how often they succeed. One compact table: a line per model on top
 // (jobs, how many ended well, median wall time, tokens and cost per job), then each job, newest first, by day.
 //

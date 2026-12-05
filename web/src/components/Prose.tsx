@@ -35,10 +35,10 @@ export const Sender = createContext<LiveSender>((text, via) => postOnce("/api/se
 
 // ---- Live blocks ----
 // A fenced code block with language `live` is HTML that runs in a sandboxed iframe in its bubble. It talks to the
-// chat by postMessage: {type: "log:send", text} sends a message for Max, only within a second of his click or key in
+// chat by postMessage: {type: "log:send", text} sends a message for the user, only within a second of his click or key in
 // that block, marked via "card" (lib/liveSend.ts; briefs/BRIEF-origin-split-2.md), {type: "log:resize", height} sizes it
 // (it sizes itself otherwise; never taller than 60% of the view, the rest scrolls inside), {type: "log:expand", on} lays
-// it over the whole view (only on Max's click in it, like a send) or puts it back. Each block also gets an expand
+// it over the whole view (only on the user's click in it, like a send) or puts it back. Each block also gets an expand
 // button, and Esc closes the full view. A gate's or todo's detail runs none: there a ```live fence is code (TodoModal).
 
 const LIVE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*live\b/m
@@ -113,7 +113,7 @@ function LiveBlock({ html }: { html: string }) {
   const srcDoc = useMemo(() => withBridge(html), [html])
   const mobile = useMobile()
   const send = useContext(Sender)
-  // The parent's own record of Max's last click or key into this frame (lib/liveSend.ts): what lets a send through.
+  // The parent's own record of the user's last click or key into this frame (lib/liveSend.ts): what lets a send through.
   const touchedAt = useRef<number | undefined>(undefined)
 
   useEffect(() => {
@@ -134,7 +134,7 @@ function LiveBlock({ html }: { html: string }) {
         if (maySend({ act: m.act, ...activation(), touchedAt: touchedAt.current, now: Date.now() })) {
           touchedAt.current = undefined // one click, one send
           send(m.text, "card")
-        } else console.warn("log: a live block's send with no click of Max's in it was not sent")
+        } else console.warn("log: a live block's send with no click of the user's in it was not sent")
       } else if (m?.type === "log:resize" && Number.isFinite(m.height)) {
         if (!m.auto) {
           sizedByBlock.current = true
@@ -144,11 +144,11 @@ function LiveBlock({ html }: { html: string }) {
           setHeight(Math.max(MIN_HEIGHT, Math.ceil(m.height)))
         }
       } else if (m?.type === "log:expand") {
-        // Over the whole view only on Max's own click or key in this block (lib/liveSend.ts mayExpand): a block that
+        // Over the whole view only on the user's own click or key in this block (lib/liveSend.ts mayExpand): a block that
         // expanded itself could lie over a gate and its Approve (briefs/BRIEF-origin-split-3.md). Back is always fine.
         if (m.on === false) setExpanded(false)
         else if (mayExpand({ act: m.act, ...activation(), touchedAt: touchedAt.current, now: Date.now() })) setExpanded(true)
-        else console.warn("log: a live block's expand with no click of Max's in it was not done")
+        else console.warn("log: a live block's expand with no click of the user's in it was not done")
       } else if (m?.type === "log:escape") setExpanded(false)
     }
     // Esc pressed in the chat rather than in the block.
@@ -391,7 +391,7 @@ const components: Components = {
   },
 }
 
-// Max's own messages: same markdown, but a ```live block he types shows as code rather than running.
+// The user's own messages: same markdown, but a ```live block he types shows as code rather than running.
 const mineComponents: Components = { p: tweetParagraph, table: components.table, a: components.a, img: components.img, code: components.code }
 
 const assistantPlugins = [remarkGfm]
@@ -401,7 +401,7 @@ const viewerRehype: PluggableList = [rehypeRaw, [rehypeSanitize, htmlSchema], re
 
 // Rendered markdown is shadcn Typeset (typeset.css) with our presets (index.css: typeset-chat for bubbles, typeset-docs for
 // viewers), which also keep the ~90-character measure. What Typeset doesn't cover, the bubble's tones: translucent code
-// and table tints that read on either bubble, and white links and rules on Max's blue one.
+// and table tints that read on either bubble, and white links and rules on the user's blue one.
 const tone = {
   assistant:
     "[&_a]:text-brand-text [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_pre]:bg-black/10 dark:[&_pre]:bg-white/10 [&_td]:border-black/15 [&_th]:border-black/15 [&_th]:bg-black/5 dark:[&_td]:border-white/15 dark:[&_th]:border-white/15 dark:[&_th]:bg-white/5",

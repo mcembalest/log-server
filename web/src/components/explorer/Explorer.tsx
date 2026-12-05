@@ -1,7 +1,7 @@
 // The Log explorer
 // (picture approved at the 12-01 gate,
 // /media/explorer/explorer-sketch.png). One week of Log from GET /api/explorer (lib/explorer), drawn as one line:
-// the log server, through which every message, tell, event and write passes. Minds (Max and the threads) hang on its
+// the log server, through which every message, tell, event and write passes. Minds (the user and the threads) hang on its
 // left, top to bottom by purpose; things (the clock, listeners, cels, the stores) on its right. ELK lays it out
 // (layered, three partitions, the server a node whose ports are the stubs, in order); nothing is placed by hand.
 // A stub's weight is its share of the week's moves; a thread nothing reached this week is grey. Each real move is a dot

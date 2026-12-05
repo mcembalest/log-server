@@ -42,11 +42,11 @@ export function toTurns(messages: Message[]): Turn[] {
 
 // ---- Latent messages (BRIEF-latent.md, preview flag `latent`) ----
 // Job and event notes and third-person drop-ins are latent: the model still gets them unchanged, and log's instructions
-// (log.mjs, section "latent") have it end a turn that has nothing for Max with a final text of exactly QUIET. Each run of
+// (log.mjs, section "latent") have it end a turn that has nothing for the user with a final text of exactly QUIET. Each run of
 // consecutive latent messages and their quiet replies folds into one thin row ("6 notes · 19:52–20:03") that opens
-// inline to the turns as they render without the flag. Max's own messages, a compaction line, any reply that isn't
+// inline to the turns as they render without the flag. The user's own messages, a compaction line, any reply that isn't
 // quiet, and a latent message whose reply isn't (or hasn't come yet) show as before.
-// On by default since Max's "Turn it on" (11-14 22:31); /?preview=latent:0 turns it off on one client.
+// On by default since the user's "Turn it on" (11-14 22:31); /?preview=latent:0 turns it off on one client.
 // eslint-disable-next-line no-restricted-properties -- a preview switch (lib/preview.ts), per device
 export const latentOn = (() => { try { return localStorage.getItem("latent") !== "0" } catch { return true } })()
 export const QUIET = "·"
@@ -75,7 +75,7 @@ export function foldLatent(turns: Turn[]): (Turn | Fold)[] {
     if (notes.length) {
       const at = notes.map((n) => n.message.at).filter((a): a is number => a !== undefined)
       out.push({ key: `latent:${notes[0].message.id}`, turns: run, notes: notes.length, from: at[0], to: at.at(-1) })
-    } else out.push(...run) // a quiet reply to Max's own message is not hidden
+    } else out.push(...run) // a quiet reply to the user's own message is not hidden
     run = []
   }
   turns.forEach((t, i) => {
@@ -188,13 +188,13 @@ const TURNS = 60
 
 // A message sent while log is busy, waiting to be placed. A follow-up waits for the answer; Steer makes it
 // join the running work after the current tool round instead.
-// A note from the cel event watcher (events.mjs), not from Max: a small grey centered line per event or job report
+// A note from the cel event watcher (events.mjs), not from the user: a small grey centered line per event or job report
 // ("[job · 23:41:05 · cel(1.0) · BRIEF-x · todo x] done: DONE: …"), its screen excerpt and records hidden until tapped.
 // Open or folded is kept by the message's id (lib/fold).
 export const EventLine = memo(function EventLine({ id, text, queued }: { id: string; text: string; queued?: boolean }) {
   const [open, setOpen] = useFold(id)
   const mobile = useMobile()
-  const body = text.replace(/\n\(Rexcel event watcher, not Max\.\)\s*$/, "").replace(/\n\(Rexcel jobs, not Max\.[^\n]*\)\s*$/, "")
+  const body = text.replace(/\n\(Rexcel event watcher, not the user\.\)\s*$/, "").replace(/\n\(Rexcel jobs, not the user\.[^\n]*\)\s*$/, "")
   const heads = body.split("\n").filter((l) => l.startsWith("[event") || l.startsWith("[job"))
   const more = heads.length < body.split("\n").length
   return (
@@ -315,13 +315,13 @@ function useActivity(turns?: Turn[]) {
 export function useTranscript({ messages, live, queue, more = false, earlier }: { messages: Message[]; live: { busy: boolean; text: string }; queue: Queued[]; more?: boolean; earlier?: (all?: boolean) => Promise<void> }) {
   const main = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  // What log adds never moves the view, even at the bottom: a "New message" pill offers the way down instead. Only Max
+  // What log adds never moves the view, even at the bottom: a "New message" pill offers the way down instead. Only the user
   // moves it: the first load starts at the bottom, sending scrolls there, a reply's quote and the pill go to their
   // message. Sets scrollTop rather than scrollIntoView, which on iOS also scrolls the page and cuts off a touch scroll
   // in progress (such as in the contact card).
   //
   // Something above the view changing height (an image or live block loading, the view shrinking for the keyboard)
-  // would push what Max is reading, and WebKit has no scroll anchoring (overflow-anchor), so do it here: remember an
+  // would push what the user is reading, and WebKit has no scroll anchoring (overflow-anchor), so do it here: remember an
   // element at the view's top edge (its bottom edge while at the bottom) and where it sat, and after any change put
   // it back there. Chrome's own anchoring is off so the two don't both correct.
   const anchor = useRef<{ els: globalThis.Element[]; offsets: number[]; bottom: boolean }>(undefined)
@@ -358,7 +358,7 @@ export function useTranscript({ messages, live, queue, more = false, earlier }: 
     const delta = edgeOf(a.els[i], el.getBoundingClientRect(), a.bottom) - a.offsets[i]
     if (Math.abs(delta) >= 1) el.scrollTop += delta
   }
-  // The pill: the newest of log's messages (or its answer streaming in) starts below the view and Max hasn't seen it.
+  // The pill: the newest of log's messages (or its answer streaming in) starts below the view and the user hasn't seen it.
   // Seen once its start has been in view. An answer seen while streaming stays seen when it lands as a message.
   const seen = useRef<string>(undefined)
   const [pill, setPill] = useState(false)
@@ -410,7 +410,7 @@ export function useTranscript({ messages, live, queue, more = false, earlier }: 
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // Max's own message: the newest of his, or a new one queued. The first messages to arrive are the first load.
+  // The user's own message: the newest of his, or a new one queued. The first messages to arrive are the first load.
   const mine = messages.filter((m) => m.role === "user").at(-1)?.id
   const queued = queue.map((q) => q.id).join(" ")
   const last = useRef<{ mine?: number; queued: string }>(undefined)

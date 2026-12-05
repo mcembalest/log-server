@@ -159,7 +159,7 @@
 //                                           stagedGit); none for the hashes   tree                      only hashed in Node (treeHashes) and
 //                                                                                                       copied by readIn; a revert's writes
 //                                                                                                       are the job's container's, not the Mac's
-//   replan/migrate.sh                       Max's repos (one-off, by hand)    their own                 hardened git()
+//   replan/migrate.sh                       the user's repos (one-off, by hand)    their own                 hardened git()
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
@@ -357,7 +357,7 @@ const refusal = (top, all) =>
 		? undefined
 		: `refused: ${top} has ${all.slice(0, 6).map(([p, w]) => `${w} (${p})`).join("; ")}${all.length > 6 ? `; and ${all.length - 6} more` : ""}. ` +
 		"A nested repo or submodule there has a config the container can write, which git would read (filters, textconv, fsmonitor run on the Mac); " +
-		"no Mac git runs over the tree until it is gone (BRIEF-safegit-4). Max removes it or moves it out.";
+		"no Mac git runs over the tree until it is gone (BRIEF-safegit-4). The user removes it or moves it out.";
 // A code repo's checkout (gates.mjs landCheck, deployCheck; jobs.mjs landJob before main's fast-forward): no container
 // writes it except the folders of it under writableRoots() (none since BRIEF-safegit-8; was ~/Code/log/briefs), so those are walked (every .git there is
 // nested). The rest of the checkout is the Mac's: not walked (Claude Code's own worktrees, node_modules' git deps would
@@ -652,7 +652,7 @@ const linksWhy = (run, top) => {
 };
 const stageRefusal = (top, all) =>
 	`refused: ${top} has ${all.slice(0, 6).map(([p, w]) => `${w} (${p})`).join("; ")}${all.length > 6 ? `; and ${all.length - 6} more` : ""}. ` +
-	"A submodule or attributes entry would have git read what the container wrote (BRIEF-safegit-5); Max removes it from the index (git rm --cached) and commits.";
+	"A submodule or attributes entry would have git read what the container wrote (BRIEF-safegit-5); the user removes it from the index (git rm --cached) and commits.";
 // Writing calls (a copy, or a commit) take the stage's lock: in this process a queue (stagedGitAsync), across processes
 // (the server, backup) a mkdir lock, stale after 10 minutes. History-only calls (log, show, rev-parse,
 // merge-base, bundle, diff --cached…) read only the Mac's .git and take none.
@@ -1272,7 +1272,7 @@ export const stagedForm = (repo, f) => {
 // The checker of safegit-8 (contained Opus, job 20261124-140006-.0) found the last one: a job whose --cwd was in
 // ~/Artifacts got a worktree of ~/Artifacts, and its land fast-forwarded the real ~/Artifacts (fromClean's merge
 // --ff-only), a tree the log shell writes; a subfolder swapped for a symlink during that checkout sent the landed files
-// anywhere. Log 17437's choice: ~/Artifacts stay read-write (threads write Max's notes there), so jobs over
+// anywhere. Log 17437's choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
 // them don't land at all. A data-repo job (its --cwd in ~/Artifacts: workers/jobs.mjs makeDataJob) gets no
 // worktree and no git dir; its container mounts its --cwd read-write and the rest of that repo's top folders read-only,
 // never the repo's .git (workers/contained); it writes the files in place, so the mount decides, as for the log shell.
@@ -1661,7 +1661,7 @@ export const poison = (repo) => {
 };
 export const poisonWhy = (what, repo, entries) =>
 	`${what}: refused: ${repo}'s .git has ${entries.slice(0, 6).join("; ")}${entries.length > 6 ? `; and ${entries.length - 6} more` : ""}. ` +
-	`A replace ref, grafts file or alternates entry redirects what git reads, and a contained job can write the .git: Max removes it (after looking at who made it) before anything is landed or deployed.`;
+	`A replace ref, grafts file or alternates entry redirects what git reads, and a contained job can write the .git: the user removes it (after looking at who made it) before anything is landed or deployed.`;
 
 // The structural fix: a fresh repo at dir (made if absent: a temp folder) holding only shas, fetched from src by the pack protocol,
 // each at refs/pinned/<sha>. { ok, dir, err }. A sha src doesn't have, or whose objects don't hash right, fails it.
@@ -1831,7 +1831,7 @@ const safeReadlink = (p) => {
 };
 export const jobPoisonWhy = (what, gitDir, entries) =>
 	`${what}: refused: the job's git dir ${gitDir} has ${entries.slice(0, 6).join("; ")}${entries.length > 6 ? `; and ${entries.length - 6} more` : ""}. ` +
-	`Its objects are read only from its own objects/ folder; an alternates entry or a symlink there points the read at a folder the container chose. Max looks at it; the job is kept.`;
+	`Its objects are read only from its own objects/ folder; an alternates entry or a symlink there points the read at a folder the container chose. The user looks at it; the job is kept.`;
 // Shas from a job's git dir into dir (a repo the Mac made: fresh()), by the pack protocol from a shim: { ok, err }.
 export const fetchFromJob = (dir, gitDir, shas, opts = {}) => {
 	const bad = jobPoison(gitDir);

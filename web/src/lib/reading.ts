@@ -1,4 +1,4 @@
-// Where Max was in each thing under ~/Ref: GET/PUT /api/reading (reading.mjs, log_state in log.sqlite), so the phone
+// Where the user was in each thing under ~/Ref: GET/PUT /api/reading (reading.mjs, log_state in log.sqlite), so the phone
 // and the Mac share it. localStorage keeps a copy, and stands in when the server doesn't answer.
 export type Pos = Record<string, number>
 export type Place = { pos: Pos; label?: string; t: number; done?: boolean }

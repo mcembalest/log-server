@@ -197,7 +197,7 @@ async function route(method: string, u: URL, body: Json | undefined): Promise<Re
   }
   if ((m = /^\/api\/artifacts\/(\d+)\/recent$/.exec(p))) {
     const list = threads[Number(m[1])] ?? []
-    return json(list.slice(-Number(q.get("n") ?? 2)).map((x) => ({ who: x.role === "user" ? "Max" : x.role === "third" ? (x.by ?? "log") : "log", text: x.text, at: x.at })))
+    return json(list.slice(-Number(q.get("n") ?? 2)).map((x) => ({ who: x.role === "user" ? "User" : x.role === "third" ? (x.by ?? "log") : "log", text: x.text, at: x.at })))
   }
   if ((m = /^\/api\/artifacts\/(\d+)\/frame$/.exec(p))) {
     const id = Number(m[1])
