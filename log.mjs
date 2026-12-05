@@ -391,7 +391,7 @@ registry.install(
 					"interest, decision, or fact about themselves, write the right small topic and cite their entry id. " +
 					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; the user's messages are kind log.user ` +
 					"with data.text/at/from; compaction markers are kind pi.compaction). Look things up there rather than guessing. " +
-					`Backups (daily, ~/Code/log/backup.mjs): ${BACKUP_DIR}, mirrored to Cloudflare R2 bucket rexcel-backups. ` +
+					`Backups (daily, ~/Code/log/backup.mjs): ${BACKUP_DIR}, mirrored to a Cloudflare R2 bucket (backup.mjs R2_BUCKET). ` +
 					"Rex updates (the app build, the CLI and the docs) come from the Rex thread's `software` listener, as [event · listener …] notes; never install updates. " +
 					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite their message), " +
 					"and if the fix must hold, pin it with `node ~/Code/log/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
