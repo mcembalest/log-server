@@ -245,7 +245,7 @@ export function CostToday() {
           <UsageTable day={day} isToday={isToday} view={dayView?.row} dayName={nyDay(day)} />
           <div className="flex flex-col gap-0.5" data-day-total>
             <div className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-              {total === undefined ? "…" : total === null ? cents(overall(data)) : <Num q="cost-today" day={nyDay(day)}>{cents(total)}</Num>}
+              {total === undefined ? <Skeleton className="h-9 w-32 rounded-md bg-muted/60 sm:h-10" /> : total === null ? cents(overall(data)) : <Num q="cost-today" day={nyDay(day)}>{cents(total)}</Num>}
             </div>
             <div className="text-xs text-muted-foreground tabular-nums">
               {prior != null ? `vs ${cents(prior)} ${isToday ? "yesterday" : "the day before"}` : before ? `vs ${cents(overall(before))} ${isToday ? "yesterday" : "the day before"}` : " "}

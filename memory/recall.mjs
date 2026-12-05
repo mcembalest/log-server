@@ -84,7 +84,8 @@ export function openRecall({ dbPath, home }) {
 	const update = async () => {
 		if (!(await server())) throw new Error("embedding server down");
 		const top = log.prepare("SELECT max(id) m FROM memory").get().m ?? 0;
-		if (top !== lastMemory) {
+		const pins = pinPaths(home).join("|");
+		if (`${top}|${pins}` !== lastMemory) {
 			const pinned = new Set(pinPaths(home).map((p) => p.replace(/\.md$/, "")));
 			const want = new Map();
 			for (const t of log.prepare(`SELECT m.id, m.topic, m.text FROM memory m WHERE m.id = (SELECT max(n.id) FROM memory n WHERE n.topic = m.topic) AND m.deleted = 0`).all()) {
@@ -96,7 +97,7 @@ export function openRecall({ dbPath, home }) {
 			}
 			for (const [k, x] of mem) if (x.kind === "memory" && !want.has(k)) { del.run(k); mem.delete(k); }
 			await add([...want].filter(([k]) => !mem.has(k)).map(([key, x]) => ({ key, ...x })), "search_document: ");
-			lastMemory = top;
+			lastMemory = `${top}|${pins}`;
 		}
 		const rows = log
 			.prepare(`SELECT id, conversation_id c, json_extract(record,'$.data.text') t, json_extract(record,'$.data.at') at FROM entries

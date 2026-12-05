@@ -2,20 +2,18 @@
 // http://localhost:4747. It also keeps the engine running. It uses pi's own login and
 // default model, and can read and drive cels with bash.
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, watch, writeFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { existsSync, mkdirSync, realpathSync, watch } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
-import { brotliCompressSync, constants as zlib, gzipSync } from "node:zlib";
-import { homedir } from "node:os";
-import { celCwd, LABELS, loadedLabel, logHome, placed } from "./server/places.mjs";
-import { causeOf, docsCheck, endRun, health, holding, markRun, notice, quarantinedId, quarantineDocs, quarantineNews, startRun, takeWriterLock, watchWriters } from "./server/heal.mjs";
+import { celCwd, LABELS, loadedLabel, logHome } from "./server/places.mjs";
+import { docsCheck, endRun, health, holding, markRun, notice, quarantinedId, quarantineDocs, quarantineNews, startRun, takeWriterLock, watchWriters } from "./server/heal.mjs";
 import { DatabaseSync } from "node:sqlite";
-import { basename, extname, join, normalize } from "node:path";
+import { extname, join, normalize } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import { CodemodeSandbox } from "@earendil-works/pi-codemode";
-import { createRegistry, defineExtension, defineTool, Harness, LiveDoc, section, wrapSection, wrapTool } from "@earendil-works/pi-durable";
+import { createRegistry, defineExtension, defineTool, Harness, LiveDoc, section } from "@earendil-works/pi-durable";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
@@ -33,13 +31,13 @@ import { readTopic, stringOf } from "./memory/memtable.mjs";
 import { repeated } from "./server/nonce.mjs";
 import { historyTool } from "./memory/history.mjs";
 import { cuttable, interrupt } from "./server/steer.mjs";
-import { alertNote, BACKUP_DIR } from "./server/backup.mjs";
+import { alertNote } from "./server/backup.mjs";
 import { startEvents } from "./workers/events.mjs";
 import { handleJobs, handleWhy, openStore } from "./workers/jobs.mjs";
 import { handleFiles } from "./ref/files.mjs";
 import { freshPrompt, handleMemory, pinnedSection, pinSections } from "./memory/memory.mjs";
 import { makeMentions } from "./ref/mentions.mjs";
-import { filesFor, handleUpload, imagesFor, withFiles, withImages } from "./artifacts/media.mjs";
+import { filesFor, handleUpload, imagesFor } from "./artifacts/media.mjs";
 import { startSheet } from "./workers/sheet.mjs";
 import { watchRex } from "./server/rexhealth.mjs";
 import { openTelemetry } from "./usage/telemetry.mjs";
@@ -48,8 +46,8 @@ import { handleView } from "./server/view.mjs";
 import { costHistory } from "./usage/costhistory.mjs";
 import { claudeCodeCalls } from "./usage/claudecode.mjs";
 import { costGates, ORGAN_THREADS, WORKERS_THREAD } from "./usage/cost-items.mjs";
-import { instanceScript, localDay, MAIN, ORGANS } from "./server/organs.mjs";
-import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, merge, openGates, ownerId, PENDING_MS, sharedList, sweepGates, todoLine, Todos, todoTool, todoView, withError, withPending, withPriority } from "./todos/todos.mjs";
+import { MAIN, ORGANS } from "./server/organs.mjs";
+import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, openGates, ownerId, PENDING_MS, sharedList, sweepGates, todoLine, Todos, todoTool, todoView, withError, withPending, withPriority } from "./todos/todos.mjs";
 import { startPush } from "./server/push.mjs";
 import { secrets } from "./server/secrets.mjs";
 import { createPluginRegistry } from "./server/plugins.mjs";
@@ -58,25 +56,34 @@ import { LISTENER_TOOL, listenerOp, openListenerStore, dailySource, softwareSour
 import { rawView } from "./artifacts/raw.mjs";
 import { contextView } from "./harness/context.mjs";
 import { CLI as TAILSCALE, startTailnet } from "./server/tailnet.mjs";
-import { artifactExtension, artifactStep, startArtifacts, THIRD, thirdInput } from "./artifacts/artifacts.mjs";
-import { get as getState } from "./server/state.mjs";
+import { startArtifacts } from "./artifacts/artifacts.mjs";
+import { THIRD, thirdInput } from "./artifacts/docs.mjs";
+import { artifactExtension } from "./artifacts/tool.mjs";
 import { shareLine } from "./server/sharing.mjs";
-import { configureOrigins, embedOrigin, embedPort, embedServe, ensureToken, frontDoor, readOriginsFile, rendersAsPage, tailnetOrigin, toEmbed, tokenFile, webOrigins } from "./server/origin.mjs";
+import { configureOrigins, embedOrigin, ensureToken, frontDoor, readOriginsFile, rendersAsPage, tailnetOrigin, toEmbed, tokenFile, webOrigins } from "./server/origin.mjs";
 import { drivers, setWorkerModel, WORKER_MODELS } from "./harness/drivers.mjs";
-import { agyAdapter, NEON, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./harness/agy.mjs";
+import { agyAdapter, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./harness/agy.mjs";
 import { quotaReport, recordQuota } from "./usage/quota.mjs";
 import { migrate as migrateSideFiles } from "./scripts/one-record.mjs";
 import { createHarnessRegistry, piAiAdapter } from "./harness/harness.mjs";
+import { authPath, credentials, envModel, modelName, MODELS } from "./harness/models.mjs";
+import { CODEMODE_BUDGET, codemodeNames, replaySafe } from "./harness/codemode.mjs";
+import { harnessText, latentText, memoryText, preambleText, rexcelText, TODOS_ROLE, WORKERS_ROLE } from "./harness/prompt.mjs";
+import { EVENT, excerpt, sender, USER, userInput } from "./server/inputs.mjs";
+import { COMPACTION, recent, text, toMessage, TURNS } from "./server/messages.mjs";
+import { startFlow } from "./usage/daily-flow.mjs";
+import { body, buildId, compress, COMPRESSIBLE, json, readBuilt, send, TYPES } from "./server/http.mjs";
+import { startEmbed } from "./server/embed.mjs";
 
-const PORT = Number(process.env.REXCEL_PORT) || 4747;
+export const PORT = Number(process.env.REXCEL_PORT) || 4747;
 // The Rex session that holds the sheet (REXCEL_SESSION, default rexcel).
 const SHEET = process.env.REXCEL_SESSION || "rexcel";
 // The engine as its own launchd job: when it is loaded, log neither starts nor
 // kills an engine, so a log restart keeps waiting formulas. Without it, log runs the engine itself as before.
 // Its label is local.log.log.engine after the home-layout move, local.log.rexcel.engine before it (places.mjs).
-const ENGINE_LABEL = loadedLabel("engine");
-const ENGINE_JOB = !!ENGINE_LABEL;
-const SERVER_LABEL = loadedLabel("server") ?? LABELS.server.at(-1);
+export const ENGINE_LABEL = loadedLabel("engine");
+export const ENGINE_JOB = !!ENGINE_LABEL;
+export const SERVER_LABEL = loadedLabel("server") ?? LABELS.server.at(-1);
 // One log server, ever: whoever holds port 4747 is log. Take it before anything else starts (the engine, events,
 // backups, the conversation), and exit 3 if it is taken, so a second copy (`rexcel serve` beside the launchd agent,
 // or the reverse) does nothing at all. The HTTP handler is attached below.
@@ -91,10 +98,10 @@ await new Promise((resolve) => {
 });
 // Under launchd (rexcel daemon) log outlives Rex server restarts; under `rexcel serve` it runs in a Rex block and
 // ends with it.
-const LAUNCHD = !!process.env.REXCEL_LAUNCHD;
-const dir = import.meta.dirname;
-const home = logHome();
-const dbPath = `${home}/log.sqlite`;
+export const LAUNCHD = !!process.env.REXCEL_LAUNCHD;
+export const dir = import.meta.dirname;
+export const home = logHome();
+export const dbPath = `${home}/log.sqlite`;
 const memDb = memoryDb(home);
 // One writer on log.sqlite, ever (heal.mjs): pi-durable mints IDs from memory, so a second process on the same file
 // collides with this one's IDs and fails its Session ("ID N already belongs to entry"). Any second process on a home
@@ -202,43 +209,6 @@ process.on("uncaughtException", (e) => {
 	endRun(home, "crash", e?.stack ?? e);
 	process.exit(1);
 });
-const piDir = `${homedir()}/.pi/agent`;
-const authPath = `${piDir}/auth.json`;
-// The models the view's toggle offers, by the alias it shows ("Opus or Neon"). Neon is Gemini 4 Neon
-// through the Antigravity CLI (agy.mjs): its effort level and its plan (his AI Pro sign-in or his paid Gemini key, the
-// contact card's "Neon runs on") are in log_state "neon" (state.mjs), read at each turn, so not part of the stored model.
-const MODELS = {
-	Opus: { provider: "anthropic", modelId: "claude-opus-5-5" },
-	Neon: NEON,
-};
-const modelName = (m) =>
-	Object.keys(MODELS).find((k) => MODELS[k].provider === m?.provider && MODELS[k].modelId === m?.modelId) ?? m?.modelId ?? "";
-// REXCEL_MODEL, when set, overrides the conversation's stored model at startup; otherwise the stored one (the
-// toggle's last choice) stays, and Opus is only the first run's default.
-// It names a MODELS key (Opus, Neon), "<provider>/<modelId>", or a bare model id of Opus's provider.
-const parseModel = (s) => {
-	if (!s) return undefined;
-	if (Object.hasOwn(MODELS, s)) return MODELS[s];
-	const i = s.indexOf("/");
-	return i > 0 ? { provider: s.slice(0, i), modelId: s.slice(i + 1) } : { provider: MODELS.Opus.provider, modelId: s };
-};
-const envModel = parseModel(process.env.REXCEL_MODEL);
-
-// Share pi's auth.json, so refreshed tokens reach pi too.
-const loadAuth = () => JSON.parse(readFileSync(authPath, "utf8"));
-const credentials = {
-	read: async (id) => loadAuth()[id],
-	list: async () => Object.entries(loadAuth()).map(([providerId, c]) => ({ providerId, type: c.type })),
-	modify: async (id, fn) => {
-		const auth = loadAuth();
-		const next = await fn(auth[id]);
-		if (next === undefined) delete auth[id];
-		else auth[id] = next;
-		writeFileSync(authPath, JSON.stringify(auth, null, 2), { mode: 0o600 });
-		return next;
-	},
-	delete: async (id) => credentials.modify(id, async () => undefined),
-};
 
 // The todo list (todos.mjs): the Todos doc, the todo tool, and each todo's detail for its modal.
 
@@ -249,7 +219,7 @@ const provider = anthropicProvider();
 // thread's run. Everything that differs between them (who loops, caching, billing, the harness section, MCP routing,
 // mid-turn compaction, the trace timeline) is asked of the registry. isRunning is Neon's watchdog check (set once the
 // Harness is open).
-const harnesses = createHarnessRegistry();
+export const harnesses = createHarnessRegistry();
 harnesses.register(piAiAdapter({ provider, models: [{ alias: "Opus", provider: "anthropic", modelId: "claude-opus-5-5" }] }));
 let neonRunning = async () => true;
 harnesses.register(
@@ -270,36 +240,9 @@ recordQuota(models); // Anthropic rate-limit headers onto each request span (quo
 const cut = cuttable(models); // lets a steer cut the answer streaming now (steer.mjs)
 const registry = createRegistry();
 registry.install(CodingTools);
-// Code mode: the model may write one JavaScript script that calls these same tools (await tools.bash({ command }), ...)
-// in a QuickJS sandbox, so a fan-out over many cels or files returns a few lines instead of every output. Scripts
-// survive a restart: each result a script got is journaled and replayed, and its unfinished calls follow their own
-// replay policy. read and write may rerun after a crash (reading again, or writing the same content again, is
-// harmless); bash and edit may not (a command could act twice, an edit apply twice), so an interrupted one is reported
-// to the script, or the model, as interrupted. todo is replay-safe already.
-registry.install(defineExtension({ name: "replay", wraps: ["read", "write"].map((name) => wrapTool({ name }, (tool) => ({ ...tool, replay: "safe" }))) }));
-// The codemode section lists full declarations only within a small budget (the cheapest tools: read, write, bash, edit),
-// then every other callable tool by name; scripts get any declaration with describeTool() (the
-// default 3k budget would repeat declarations the model already has as tools).
-const CODEMODE_BUDGET = 700;
+registry.install(replaySafe);
 registry.install(createCodemodeExtension({ sandbox: new CodemodeSandbox({ memoryLimitBytes: 256 << 20 }), inlineBudget: CODEMODE_BUDGET }));
-registry.install(
-	defineExtension({
-		name: "codemode-names",
-		wraps: [
-			wrapSection("codemode", (s) => ({
-				...s,
-				render: async (input, context) => {
-					const text = await s.render(input, context);
-					if (text === undefined) return text;
-					const rest = input.agent.callable
-						.filter((t) => !t.name.startsWith("pi.codemode.") && t.deferred !== true && !text.includes(`### \`${t.name}\``))
-						.map((t) => t.name);
-					return rest.length ? `${text}\n\nAlso callable, declarations not listed (get one with \`await describeTool(name)\`): ${rest.join(", ")}.` : text;
-				},
-			})),
-		],
-	}),
-);
+registry.install(codemodeNames);
 registry.install(
 	defineExtension({
 		name: "rexcel",
@@ -317,101 +260,13 @@ registry.install(
 			}),
 		],
 		sections: [
-			section(
-				"preamble",
-				() =>
-					"You are the user's Log: their personal log, and the agent they talk to. " +
-					"Be brief.",
-				{ tag: false },
-			),
-			section(
-				"rexcel",
-				() => placed(
-					"Rexcel, where your work runs: a spreadsheet of terminals in Rex (session `rexcel`), a macro bar over a grid " +
-					"of cels. The seam is formulas in, job records out. Give a cel a job with a formula: " +
-					"`rexcel set ADDR '> what to do, with the context it needs' --cwd DIR` messages the agent in cel ADDR " +
-					"(starting claude there if it is a shell); it runs contained (an Apple container, in a worktree of the repo DIR is " +
-					"in, landed by whoever set it with `rexcel land JOB`) unless you add --uncontained, which jobs that use rex, rexcel, " +
-					"the log server, launchd, the Keychain, the user's Google, Scan or the live web build need; a DIR outside a git repo " +
-					"is refused unless --uncontained. `rexcel set ADDR 'command'` runs a shell command; `rexcel rm ADDR` " +
-					"ends a job early and closes a cel a formula grew, once idle. A formula that reads a cel with -b ADDR reruns when " +
-					"that cel settles. " +
-					"Rexcel keeps one record per job in ~/.rexcel/jobs/ (`rexcel jobs` lists the latest): cel, brief (optional), todo, timing, " +
-					"outcome, result line, tokens and cost. A job is heard only for a report (DONE:, FAILED:, " +
-					"VERIFIED:) or a decision (blocked, stopped, exited, lease expired, #ERR), as a `[job · …]` note naming its " +
-					`record; read the record for the rest. Job notes go to ${ORGANS.workers ? `the Workers thread (artifact ${ORGANS.workers})` : "the main chat"}, which keeps the sheet ` +
-					"tidy, and to the thread that set the job, which follows it and lands it. " +
-					"Tell a todo's owner; don't gate or set jobs for a todo you don't own. " +
-					"Threads do their own work: the thread holding the context edits, tests (`node --check`, " +
-					"`bun run build`, its own tests) and commits its own changes in ~/Code/log as small revertible commits, then restarts " +
-					"what it changed; if another thread is restarting the same thing, wait a minute and check rather than going through " +
-					"a middleman. No written briefs, no separate checkers, no relays. A worker job only for long or parallel work, " +
-					"given the asking thread's own context in the formula (a brief file is optional). Use " +
-					"formulas, not rex send or rex split, so the formula bar always says why a cel exists. To reuse a cel for a new job " +
-					"just set it (--replace while its job still works): the engine restarts its own " +
-					"agent in the new folder; never rex send /exit. rexcel set refuses a cel running a program no formula started " +
-					"(the user's own session); --take only when the user says so. Addresses: x digits left " +
-					"of the dot, y digits right of it, origin lower-left; a side-by-side split adds an x digit (left 0, right 1), a " +
-					"stacked split a y digit (bottom 0, top 1), each further from the dot; a formula for an address one digit from " +
-					"an existing cel grows the sheet there. Read a cel with `rex capture -b ADDR --trim`."),
-				{ tag: false },
-			),
-			section(
-				"harness",
-				({ agent }) => placed(
-					`Your harness: ~/Code/log/log.mjs, a small Node server built on Pi Durable ` +
-					`(docs: ~/Code/log/node_modules/@earendil-works/pi-durable/README.md). ` +
-					`${harnesses.describe(agent.model).trimEnd()} ` +
-					`This conversation is one durable root conversation in SQLite at ${dbPath}; it outlives any view, ` +
-					`and you can read your own history there (sqlite3 -readonly, table entries, JSON in record). ` +
-					`People see it as a chat at http://localhost:${PORT}: your text and one line naming each tool ` +
-					`call, never tool output, so report what you find. ` +
-					`Secrets are in the Keychain by name (list: GET /api/secrets); use one only inline, e.g. TOKEN=$(security find-generic-password -s NAME -w) cmd, and never print it: tool output is saved. ` +
-					(LAUNCHD
-						? `The server runs under launchd (${SERVER_LABEL}, logs in ~/.rexcel/logs), outside Rex, so it survives a Rex server restart; your rex commands target session rexcel via REX_SESSION, except rex do, which needs -s rexcel. Never run rex server stop/start/restart. `
-						: `The server runs in a detached block of the rexcel session labeled log. `) +
-					(ENGINE_JOB
-						? `The engine (~/Code/log/workers/engine.lua) runs as its own launchd job, ${ENGINE_LABEL} (logs ~/.rexcel/logs/engine.err); after editing engine.lua, restart it with \`launchctl kickstart -k gui/$(id -u)/${ENGINE_LABEL}\`. `
-						: `It also runs the engine (~/Code/log/workers/engine.lua). `) +
-					`You may change your own UI and server. The UI is a Vite + React + shadcn app in ~/Code/log/web/src ` +
-					`(App.tsx); rebuild it with \`bun run build\` in ~/Code/log/web, and every open view reloads itself. ` +
-					`The menu bar app that shows it is ~/Code/log/app/log.swift (rebuild with app/build). After editing ` +
-					`log.mjs, restart it yourself, from a detached fork so your own turn survives (\`python3 -c 'import os,subprocess;os.fork() or (os.setsid(),subprocess.run(["sh","-c","sleep 2; launchctl kickstart -k gui/$(id -u)/${SERVER_LABEL}"]))'\`), and check it is up after. It restarts with ${LAUNCHD ? `\`launchctl kickstart -k gui/$(id -u)/${SERVER_LABEL}\`` : "Ctrl-C in the log block (rexcel serve starts it again)"}: the server comes back within a second ` +
-					`and this durable conversation resumes where it was. Check \`node --check\` first; a broken log.mjs ` +
-					`keeps you down until someone fixes it from a terminal. ` +
-					`Rex docs: ~/Ref/software/rex/llms-full.txt. Other reference material: ~/Ref/README.md. ` +
-					`Started in ${process.cwd()}. ` +
-					`Codemode is the suggested interface for tools, MCP servers and other models: compose the steps in one script and keep intermediate results out of context until a judgment needs you; a single call can still go direct. ` +
-					`Codemode replays the journaled tool results of a script whose text exactly matches an earlier one in this thread (seen 2026-11-15: a rerun read a stale file and reverted todos), so start every script with a unique comment (e.g. the time). Pass base on every todo write.`),
-			),
-			section(
-				"memory",
-				() => placed(
-					"Long-term memory is the `memory` table in log.sqlite (tools.memory: list, read, search, write with cites). " +
-					"List the topics (tools.memory {list}) before relying on older conversation. When the user states a durable preference, goal, deadline, " +
-					"interest, decision, or fact about themselves, write the right small topic and cite their entry id. " +
-					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; the user's messages are kind log.user ` +
-					"with data.text/at/from; compaction markers are kind pi.compaction). Look things up there rather than guessing. " +
-					`Backups (daily, ~/Code/log/server/backup.mjs): ${BACKUP_DIR}, mirrored to a Cloudflare R2 bucket (server/backup.mjs R2_BUCKET). ` +
-					"Rex updates (the app build, the CLI and the docs) come from the Rex thread's `software` listener, as [event · listener …] notes; never install updates. " +
-					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite their message), " +
-					"and if the fix must hold, pin it with `node ~/Code/log/memory/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
-					"If, after a compaction, you notice you asked the user something already answered, redid finished work, or broke a standing ask, record it with tools.incident({ what, entries }) citing the entry ids involved."),
-			),
+			section("preamble", preambleText, { tag: false }),
+			section("rexcel", rexcelText, { tag: false }),
+			section("harness", ({ agent }) => harnessText({ agent, harnesses, dbPath, PORT, LAUNCHD, SERVER_LABEL, ENGINE_JOB, ENGINE_LABEL })),
+			section("memory", () => memoryText(dbPath)),
 			// Latent messages: in every thread (the registry is shared), notes and drop-ins fold out
 			// of the user's view, and so does a reply ending in exactly `·` (the view's quiet signal, web/src/App.tsx foldLatent).
-			section(
-				"latent",
-				() =>
-					"Latent messages: a job or event note (`[job · …]`, `[event · …]` and other watcher, timer and update notes) and a " +
-					"third-person message from another thread are latent: the user's view folds them out of sight. When your turn answers " +
-					"only latent messages and has nothing for the user (no gate or decision, no discovery, no failure you can't settle, no " +
-					"answer they are waiting for), do what it needs without narrating and end the turn with a final text of exactly `·`: " +
-					"the view folds that quiet turn, tool steps and all, with the messages that caused it. Otherwise write as usual, " +
-					"and the turn shows. A message that asks for the user (a flag, a question or decision for them) always shows, and so " +
-					"does anything you decide in their place. Never answer the user's own message with `·`.",
-				{ tag: false },
-			),
+			section("latent", latentText, { tag: false }),
 			// Pinned memory topics (memory.mjs), in full as of the conversation's last compaction, and what changed in them
 			// since as a short diff (pinSections), so a change to a pinned topic no longer re-sends ~12k
 			// tokens to every warm thread. Read before every model request.
@@ -453,7 +308,7 @@ const settings = { compaction, stream };
 // What a span means (who looped, what was billed) is asked of the harness registry; log.sqlite fills in native tool
 // calls for traces recorded before harnesses wrote log.harness.tool spans.
 var tel = await openTelemetry(`${home}/telemetry.sqlite`, { capabilitiesOf: (p) => harnesses.capabilitiesOf(p), billingOf: (x) => harnesses.billingOf(x), logDbPath: dbPath });
-const harness = await Harness.open(storage, { models, registry, settings, env: envFor, telemetry: tel.telemetry }, ctx);
+export const harness = await Harness.open(storage, { models, registry, settings, env: envFor, telemetry: tel.telemetry }, ctx);
 harnessRef = harness;
 neonRunning = async (thread) => (await harness.snapshot(LiveDoc, Number(thread), ctx))?.run !== undefined;
 // The Session's failure, the moment it happens (pi-durable: `failed` rejects then), and a 5 s look at it besides.
@@ -490,55 +345,6 @@ const setModel = async (name) => {
 
 // ---- Inputs ----
 
-// Each input is stamped with its local send time and sending device for the model ("[Fri 2030-01-04 11:36 EDT · iPhone]
-// text"), so the system prompt stays static and cacheable. The entry keeps the clean text, time and device for the view.
-// A reply to an earlier message says so after the stamp: (replying to log: "first line of it"). Attached images
-// (media.mjs) follow the text as image content; any other attached file is named after it by path, for
-// log to read with its tools. The entry keeps all their /media URLs, in `images` (the name predates documents).
-const USER = "log.user";
-// Notes from the cel event watcher (events.mjs), shown as system lines, never as the user's.
-const EVENT = "log.event";
-const stamp = (at) => {
-	const p = Object.fromEntries(
-		new Intl.DateTimeFormat("en-US", {
-			weekday: "short", year: "numeric", month: "2-digit", day: "2-digit",
-			hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short",
-		})
-			.formatToParts(new Date(at))
-			.map((x) => [x.type, x.value]),
-	);
-	return `${p.weekday} ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${p.timeZoneName}`;
-};
-// via "card": a live block's log.send, after the user's click in it (App.tsx LiveBlock): the words are the block's, which a
-// thread wrote, so the model reads them marked "(via a card) " and the entry keeps data.via, for the standing ledger and
-// the compaction's verbatim block to tell apart from his typing.
-const VIA_CARD = "(via a card) ";
-const userInput = (input, from, at = Date.now(), replyTo, images = [], docs = [], via) => ({
-	type: "input",
-	content: withImages(
-		withFiles(
-			`[${stamp(at)}${from ? ` · ${from}` : ""}] ${replyTo ? `(replying to ${replyTo.author}: ${JSON.stringify(replyTo.excerpt)}) ` : ""}${via === "card" ? VIA_CARD : ""}${input}`,
-			docs,
-		),
-		images,
-	),
-	entry: {
-		kind: USER,
-		data: { text: input, at, ...(from && { from }), ...(via === "card" && { via }), ...(replyTo && { replyTo }), ...((images.length || docs.length) && { images: [...images, ...docs].map((i) => i.src) }) },
-	},
-});
-
-// What a reply quotes: the first line of the message that says something (a live block is just "[live block]"),
-// cut to about 120 characters.
-const excerpt = (s) => {
-	const line =
-		s
-			.replace(/^ {0,3}(`{3,}|~{3,})[ \t]*live\b[\s\S]*?^ {0,3}\1[ \t]*$/gm, "[live block]")
-			.split("\n")
-			.map((l) => l.replace(/^\s*(#+|>|[-*+]|\d+[.)]|`{3,}\S*|~{3,}\S*)\s*/, "").trim())
-			.find(Boolean) ?? "";
-	return line.length > 120 ? `${line.slice(0, 119).trimEnd()}…` : line;
-};
 // The message a reply points at, by its id in the view: who said it, and what. list: the conversation it is in (an
 // artifact's thread passes its own).
 const replyTarget = (id, list = messages) => {
@@ -546,95 +352,7 @@ const replyTarget = (id, list = messages) => {
 	return m && { id, author: m.role === "user" ? "me" : m.role === "event" ? "event" : "log", excerpt: excerpt(m.text) || (m.images?.length ? (m.images.every((s) => /\.(jpe?g|png|gif|webp)$/i.test(s)) ? "[image]" : "[file]") : "") };
 };
 
-// The sending device. The menu bar panel talks to 127.0.0.1 directly; the phone comes through Tailscale serve, which
-// adds Tailscale-User-Login and X-Forwarded-For (the client's tailnet IP). A tailnet IP resolves to its device name,
-// cached; an iOS device reports no hostname, so its generated name (iphone183) reads as iPhone.
-const devices = new Map();
-const deviceName = (ip) => {
-	if (!devices.has(ip))
-		devices.set(
-			ip,
-			new Promise((resolve) =>
-				execFile(TAILSCALE, ["whois", "--json", ip], { timeout: 3000 }, (_err, out) => {
-					try {
-						const node = JSON.parse(out).Node;
-						const host = node.Hostinfo?.Hostname;
-						const name = host && host !== "localhost" ? host : node.ComputedName;
-						resolve(name.replace(/^iphone\d*$/i, "iPhone").replace(/^ipad\d*$/i, "iPad") || ip);
-					} catch {
-						devices.delete(ip); // not cached: try again next time
-						resolve(ip);
-					}
-				}),
-			),
-		);
-	return devices.get(ip);
-};
-let headersLogged = false;
-const sender = async (req) => {
-	const ip = req.headers["x-forwarded-for"]?.split(",")[0].trim();
-	if (!ip && !req.headers["tailscale-user-login"]) return "Mac (menu bar)";
-	if (!headersLogged) {
-		headersLogged = true;
-		console.log("log: forwarded request headers", JSON.stringify(req.headers));
-	}
-	return ip ? deviceName(ip) : "tailnet";
-};
-
 // ---- What the web view sees ----
-
-const text = (message) =>
-	typeof message?.content === "string"
-		? message.content
-		: (message?.content ?? []).flatMap((c) => (c.type === "text" ? [c.text] : [])).join("");
-
-// A stopped run ends in an aborted answer (keeping what had streamed) or, when stopped mid-tool, in aborted tool results;
-// either marks its turn stopped.
-const ABORTED_TOOL = /^<harness>\n\[error\] Tool \S+ was aborted/;
-// A message's id is its entry's id: stable, and increasing through the whole history.
-// A compaction sits where it happened, as a grey line that opens to its text (todos, the user's messages, the history line).
-const COMPACTION = "pi.compaction";
-// pi-durable wraps the text in its own prefix and <summary> tags; the line shows only the text.
-const SUMMARY = /^[\s\S]*?<summary>\n?|\n?<\/summary>[\s\S]*$/g;
-// A model call that failed (out of credits, overloaded, ...): the provider's own sentence, for the view's "Couldn't reply".
-const failure = (raw) => {
-	const s = String(raw ?? "");
-	try {
-		const j = JSON.parse(s.slice(s.indexOf("{")));
-		return j.error?.message ?? j.message ?? s;
-	} catch {
-		return s.split("\n")[0].slice(0, 200) || "the model call failed";
-	}
-};
-const toMessage = (entry) => {
-	const message = entry.model?.[0];
-	const i = entry.id;
-	if (entry.kind === COMPACTION)
-		return { id: i, role: "event", text: `[event · context compacted: earlier history is verbatim and searchable]\n${text(message).replace(SUMMARY, "")}` };
-	if (entry.kind === EVENT) return { id: i, role: "event", text: entry.data.text, at: entry.data.at };
-	if (entry.kind === THIRD) return { id: i, role: "third", text: entry.data.text, at: entry.data.at, by: entry.data.by };
-	if (entry.kind === USER)
-		return { id: i, role: "user", text: entry.data.text, at: entry.data.at, from: entry.data.from, ...(entry.data.via && { via: entry.data.via }), replyTo: entry.data.replyTo, images: entry.data.images };
-	if (message?.role === "user") return { id: i, role: "user", text: text(message) };
-	if (message?.role === "toolResult" && ABORTED_TOOL.test(text(message))) return { id: i, role: "assistant", text: "", tools: [], stopped: true };
-	if (message?.role !== "assistant") return undefined;
-	const tools = (message.content ?? [])
-		.filter((c) => c.type === "toolCall")
-		.map((c) => {
-			const args = c.arguments ?? {};
-			if (c.name === "todo" && Array.isArray(args.items)) {
-				const done = args.items.filter((t) => t.status === "done").length;
-				const active = args.items.find((t) => t.status === "active");
-				const summary = args.items.length ? `${done}/${args.items.length}${active ? ` · ${active.text}` : ""}` : "cleared";
-				return { id: c.id, name: c.name, summary };
-			}
-			if (c.name === "artifact") return artifactStep(c);
-			const what = String(args.command ?? args.CommandLine ?? args.path ?? args.Path ?? args.query ?? args.code ?? JSON.stringify(args));
-			return { id: c.id, name: c.name, summary: what.split("\n").find((l) => l.trim()) ?? "" };
-		});
-	// at: when the step began, so the contact card can say how long the current tool has been running.
-	return { id: i, role: "assistant", text: text(message), tools, at: message.timestamp, ...(message.usage?.cost?.total > 0 && { cost: message.usage.cost.total }), ...(message.stopReason === "aborted" && { stopped: true }), ...(message.stopReason === "error" && { error: failure(message.errorMessage) }) };
-};
 
 // One tool call in full, fetched when someone opens it in the view: its arguments and, once it has run, its result.
 // Images come back as data URLs.
@@ -689,16 +407,6 @@ const codemodeCalls = (calls, taskId) => {
 		const t = times.get(`c${c.id}`);
 		return { ...c, ...(t?.start != null && { start: t.start }), ...(t?.end != null && { end: t.end }) };
 	});
-};
-
-// The view shows its last TURNS turns at first (web/src/App.tsx), so a new view is sent only those, and asks for
-// older ones with GET /api/messages?before=<id> when Show earlier is tapped. A turn starts at a user message, or at
-// the first assistant message after one, as the view's toTurns counts them.
-const TURNS = 60;
-const recent = (list, turns = TURNS) => {
-	const starts = list.flatMap((m, i) => (i === 0 || m.role !== "assistant" || list[i - 1].role !== "assistant" ? [i] : []));
-	const from = starts.length > turns ? starts[starts.length - turns] : 0;
-	return { messages: list.slice(from), more: from > 0 };
 };
 
 const clients = new Set();
@@ -879,7 +587,7 @@ let mentions; // GET /api/mentions (mentions.mjs), made on first use
 
 // Artifacts' list, threads, frames and bundle (artifacts.mjs); a thread's input is stamped like log's, its reply
 // resolved within the thread's own messages, and its queue shaped like log's.
-const artifacts = await startArtifacts({
+export const artifacts = await startArtifacts({
 	harness, root, ctx, dir, home, toMessage, queueOf,
 	onStop: (id) => harnesses.stop(id),
 	input: async (req, { text: raw, images: srcs, replyTo, via }, thread = [], id) => {
@@ -941,31 +649,7 @@ keepFresh({ dbPath, storePath: `${home}/semantic.sqlite` });
 const recaller = openRecall({ dbPath, home });
 const recalled = async (draft, thread) => (draft ? { ...draft, content: withRecall(draft.content, await recaller.recall(draft.entry.data.text, thread)) } : draft);
 
-// The daily flow reading (usage/flow.mjs): from 06:00, once a day, a child stores the last 30 days
-// (log_state "flow"), redraws ~/.log/media/log-flow-30d.png and prints the triggers that tripped; each is posted to the Usage
-// thread as a third-person note. Nothing tripped, nothing posted. Plain code: it wakes the thread only on a trip.
-const USAGE_THREAD = ORGANS.usage ?? MAIN;
-let flowRunning = false;
-const runFlow = () => {
-	const day = localDay();
-	if (flowRunning || new Date().getHours() < 6 || getState("flow", day, undefined, home)) return;
-	flowRunning = true;
-	execFile(process.execPath, [join(dir, "usage/flow.mjs"), "--daily"], { timeout: 300_000, env: { ...process.env, LOG_HOME: home } }, async (e, out, err) => {
-		flowRunning = false;
-		if (e) return console.log("log: flow reading failed", err.trim() || e.message);
-		try {
-			const { notes } = JSON.parse(out.trim().split("\n").at(-1));
-			if (!notes.length) return;
-			const conv = await harness.conversation(USAGE_THREAD, ctx);
-			if (!conv) throw new Error(`no thread ${USAGE_THREAD}`);
-			for (const text of notes) await conv.submit({ ...thirdInput(text, "Usage (flow)"), whenBusy: "followUp" }, ctx);
-		} catch (x) {
-			console.log("log: flow notes failed", x.message);
-		}
-	});
-};
-runFlow();
-setInterval(runFlow, 600_000).unref();
+startFlow({ dir, home, harness, ctx });
 
 // ---- Cel events ----
 
@@ -984,12 +668,6 @@ const setError = (id, error) =>
 		if ((doc.items ?? []).some((t) => t.id === id)) doc.items = withError(doc.items, id, error);
 	}, ctx);
 const jobStore = openStore(home);
-// The Workers memo thread (the Workers thread, in the Log room) orchestrates the sheet: job notes and restarts are its.
-const WORKERS_ROLE =
-	"(You are the Workers thread: [job] notes come to you. Keep the sheet showing only work in flight (`rexcel rm` cels " +
-	"whose work is reported); a job's own thread follows and lands it, and threads restart what they change themselves. " +
-	`Outcome lines for todos go to the Todos thread (artifact tell {id: ${ORGANS.todos ?? MAIN}}). Tell the main chat (artifact tell {id: ${MAIN}}) ` +
-	"only what is worth the user's attention. Otherwise end quietly with `·`.)";
 const events = startEvents({
 	home,
 	session: SHEET,
@@ -1077,12 +755,6 @@ const TODOS_THREAD = ORGANS.todos ?? MAIN;
 sharedList.root = root.id;
 for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads and the Log room write the same shared list
 sharedList.ids = () => new Set(todos.map((t) => t.id));
-const TODOS_ROLE =
-	"(You are the Todos thread: this came to you, not the main chat. Your todo tool edits the user's one list. Handle it here: " +
-	"for the user's answer to a gate, do what they chose if you can (the gate's detail says what), or else tell the main chat exactly what they chose. " +
-	"Tell the main chat only what is worth it, case by case, with artifact tell {id: 1, text}; the main chat decides what to do " +
-	`with it, including whether to tell the user. Workers' [job] notes go to the Workers thread (${ORGANS.workers ?? MAIN}). ` +
-	"A message marked (via a card) is a live block's text after their click, not their typing.)";
 // The user's word on todo `id` (draft: its input), to the Todos thread with the todo as it stands. mark: it shows on the todo
 // at once (pending, todos.mjs), so every open view sees the tap landed; the Todos thread's next todo write clears it
 // A card's words don't mark it: a live block can't take a gate off his list. note: what the
@@ -1167,43 +839,26 @@ const costGate = async () => {
 	setInterval(tick, 60_000).unref();
 }
 
-
 // ---- Server ----
 
 let closedCache = {};
 
-const TYPES = {
-	".html": "text/html",
-	".js": "text/javascript",
-	".mjs": "text/javascript",
-	".css": "text/css",
-	".svg": "image/svg+xml",
-	".woff2": "font/woff2",
-	".wasm": "application/wasm",
-	".png": "image/png",
-	".webmanifest": "application/manifest+json",
-};
 // REXCEL_DIST: another build to serve in place of web/dist.
-const dist = process.env.REXCEL_DIST ?? join(dir, "web", "dist");
+export const dist = process.env.REXCEL_DIST ?? join(dir, "web", "dist");
 // Files log shows in the chat, as ![](/media/name.jpg) or [notes](/media/notes.md): kept outside dist, which every
 // build wipes. files.mjs serves them, and lets the view open any file under ~/.rexcel, ~/Ref.
-const media = join(home, "media");
+export const media = join(home, "media");
 mkdirSync(media, { recursive: true });
 
 // A rebuilt UI reloads every open view. A view that slept through the broadcast (a phone in a pocket) learns on
 // reconnect: every reset carries the build (index.html's script name), and a view running another one reloads.
-const buildId = () => {
-	try {
-		return readFileSync(join(dist, "index.html"), "utf8").match(/assets\/(index-[^"]+\.js)/)?.[1];
-	} catch {}
-};
-let build = buildId();
+let build = buildId(dist);
 let reloadTimer;
 watch(dist, { recursive: true }, () => {
 	clearTimeout(reloadTimer);
 	reloadTimer = setTimeout(() => {
 		files = new Map();
-		build = buildId();
+		build = buildId(dist);
 		broadcast({ type: "reload" });
 		warm();
 	}, 500);
@@ -1212,30 +867,6 @@ watch(dist, { recursive: true }, () => {
 // Responses go out brotli- or gzip-compressed when the client takes it (the bundle is ~470 KB as is, ~120 KB as
 // brotli). Built files are read and compressed once, at the highest level, and kept until the next build.
 let files = new Map();
-const COMPRESSIBLE = /^(text\/|application\/(json|manifest\+json)|image\/svg\+xml)/;
-const encoding = (req) => {
-	const accept = req.headers["accept-encoding"] ?? "";
-	return /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : undefined;
-};
-const compress = (data, enc, best) =>
-	enc === "br"
-		? brotliCompressSync(data, { params: { [zlib.BROTLI_PARAM_QUALITY]: best ? 11 : 5, [zlib.BROTLI_PARAM_SIZE_HINT]: data.length } })
-		: gzipSync(data, { level: best ? 9 : 6 });
-// `cache` (a built file's entry) keeps the compressed bytes for next time.
-const send = (req, res, headers, data, cache) => {
-	const compressible = COMPRESSIBLE.test(headers["content-type"]);
-	const enc = compressible && data.length > 1024 ? encoding(req) : undefined;
-	if (compressible) headers = { ...headers, vary: "accept-encoding" };
-	if (enc) {
-		data = cache ? (cache[enc] ??= compress(data, enc, true)) : compress(data, enc, false);
-		headers["content-encoding"] = enc;
-	}
-	res.writeHead(200, { ...headers, "content-length": data.length }).end(data);
-};
-const json = (req, res, value) => send(req, res, { "content-type": "application/json" }, Buffer.from(JSON.stringify(value)));
-// A built file's bytes; index.html carries this instance's organ threads and time zone (organs.mjs) as window.__log.
-const readBuilt = async (file) =>
-	basename(file) === "index.html" ? Buffer.from(String(await readFile(file)).replace("</head>", `${instanceScript()}</head>`)) : readFile(file);
 // Compress the build ahead of the first view (brotli at its best takes about a second on the bundle).
 const warm = async () => {
 	const fresh = files;
@@ -1251,13 +882,6 @@ const warm = async () => {
 	} catch {} // a build in progress; the next reload warms again
 };
 setTimeout(warm, 1000);
-
-const body = (req) =>
-	new Promise((resolve) => {
-		let s = "";
-		req.on("data", (d) => (s += d));
-		req.on("end", () => resolve(s));
-	});
 
 const serve = async (req, res) => {
 	const url = new URL(req.url, "http://localhost");
@@ -1574,24 +1198,7 @@ server.on("request", (req, res) =>
 	}),
 );
 console.log(`log: http://localhost:${PORT}`);
-// The embed origin (origin.mjs): GET/HEAD of /api/artifacts/embed, /api/artifacts/<id>/frame and active /media files,
-// with the sandbox CSP as a header. Bound like the main port. Taken or failing, log goes on without it (embeds then
-// fail to load; nothing falls back to the main port).
-{
-	const embedHandle = async (req, res, url) =>
-		url.pathname.startsWith("/media/") || url.pathname === "/api/file" ? handleFiles(req, res, url, { media, send }) : artifacts.handle(req, res, url, { json, body, send });
-	const embedServer = createServer();
-	const onEmbed = embedServe(embedHandle);
-	embedServer.on("request", (req, res) =>
-		onEmbed(req, res).catch((e) => {
-			console.log(`log: embed ${req.method} ${req.url} failed: ${e?.stack ?? e}`);
-			if (res.headersSent) res.destroy();
-			else res.writeHead(500, { "content-type": "text/plain" }).end("failed");
-		}),
-	);
-	embedServer.once("error", (e) => console.log(`log: the embed port ${embedPort()} failed (${e.code ?? e.message}); embeds won't load`));
-	embedServer.listen(embedPort(), "127.0.0.1", () => console.log(`log: embed origin http://localhost:${embedPort()}`));
-}
+startEmbed({ media, artifacts });
 
 // One row in the main chat (written, not sent: it doesn't wake log) and one push.
 function tellUser(line, tag = "restarted") {

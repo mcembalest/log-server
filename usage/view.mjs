@@ -40,11 +40,11 @@ export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `$
 		// from/to: ms, or a local day (YYYY-MM-DD; to is exclusive, so a week is from=Mon&to=next Mon).
 		const at = (x) => (/^\d{4}-\d\d-\d\d$/.test(x ?? "") ? dayStartMs(x) : Number(x) || undefined);
 		const from = at(params.from) ?? dayStartMs(day), to = at(params.to) ?? (params.from ? Date.now() : from + 86_400_000);
-		db.exec("CREATE TABLE cc (id TEXT, at INTEGER, model TEXT, cwd TEXT, session TEXT, job TEXT, cost REAL)");
-		const cc = db.prepare("INSERT INTO cc VALUES (?,?,?,?,?,?,?)");
+		db.exec("CREATE TABLE cc (id TEXT, at INTEGER, model TEXT, cwd TEXT, session TEXT, job TEXT, cost REAL, wait INTEGER)");
+		const cc = db.prepare("INSERT INTO cc VALUES (?,?,?,?,?,?,?,?)");
 		for (const { key, value } of db.prepare("SELECT key, value FROM l.log_state WHERE store = 'cc-call' AND json_extract(value, '$.at') >= ? AND json_extract(value, '$.at') < ?").all(/^(days|lifetime)/.test(name) || /@(days|lifetime)/.test(views[name]?.sql ?? "") ? 0 : from - 30 * 86_400_000, to + 86_400_000)) {
 			const c = JSON.parse(value);
-			cc.run(key, c.at, c.model ?? null, c.cwd ?? null, c.session ?? null, c.cwd?.match(/(\d{8}-\d{6}-[.\d]+)/)?.[1] ?? null, price(c.model, c.tokens ?? {}) ?? 0);
+			cc.run(key, c.at, c.model ?? null, c.cwd ?? null, c.session ?? null, c.cwd?.match(/(\d{8}-\d{6}-[.\d]+)/)?.[1] ?? null, price(c.model, c.tokens ?? {}) ?? 0, c.wait ?? null);
 		}
 		// ledger: costhistory's lifetime per thread (GET /api/cost/daily .threads, every call telemetry and pi-durable's ledger
 		// know of) and its warm-up pings per thread (.warm.threads), into scratch `ledger` (thread, usd, warm): what lifetime

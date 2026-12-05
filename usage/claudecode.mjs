@@ -12,7 +12,7 @@
 // - Claude Code deletes session logs after cleanupPeriodDays (30 by default). claudeCodeCalls therefore keeps its own
 //   index in log.sqlite (state.mjs; only for the real ROOT, or when `index`, a log home, is passed): log_state "cc-call",
 //   one record per call by id (what claudeCodeCalls returns, owned strings), and "cc-file", one per session file by
-//   path (read offset, size, mtime, cwd, the briefs its prompts named), and "cc-tool", each tool call's two halves
+//   path (read offset, size, mtime, cwd, the briefs its prompts named; a call's `wait` is its model time in ms), and "cc-tool", each tool call's two halves
 //   ("u:<id>" { at, name, what, session, cwd, sub } when asked, "r:<id>" { at, error } when answered; usage/views.sql
 //   pairs them into tool waits; backfilled). A restart reads only the bytes past each offset,
 //   calls whose file is gone stay, a file that shrank is read again from 0, and `node claudecode.mjs --rebuild` rebuilds
@@ -102,9 +102,13 @@ const take = (s, line) => {
 	s.cwd ??= j.cwd;
 	const m = j.message;
 	if (j.type === "user" && typeof m?.content === "string" && at) s.prompts.push({ at, text: own(m.content.slice(0, 600)) });
+	// Model time: a call waits from the last user line before it (the user's prompt or a tool result) to its own last line.
+	if (j.type === "user" && at) s.lastUser = at;
 	if (m?.usage && m.id && m.model && m.model !== "<synthetic>" && at) {
 		const prev = s.calls.get(m.id);
-		if (!prev || (prev.u.output_tokens ?? 0) < (m.usage.output_tokens ?? 0)) s.calls.set(m.id, { at, model: m.model, u: m.usage, cwd: j.cwd ?? s.cwd });
+		const start = prev ? prev.start : s.lastUser, end = Math.max(prev?.end ?? 0, at);
+		if (!prev || (prev.u.output_tokens ?? 0) < (m.usage.output_tokens ?? 0)) s.calls.set(m.id, { at, start, end, model: m.model, u: m.usage, cwd: j.cwd ?? s.cwd });
+		else prev.end = end;
 	}
 	// Tool calls, timed: the tool_use's time (its assistant line) and its tool_result's (the user line that answers it).
 	// Kept as two halves, "u:<id>" and "r:<id>", since a scan from an offset may hold only one of them.
@@ -253,7 +257,7 @@ const briefAt = (briefs, at) => {
 	return name;
 };
 
-const fileRec = (f) => ({ p: f.p, size: f.size, mtime: f.mtime, offset: f.offset, session: f.session, sub: f.sub, cwd: f.cwd, briefs: f.briefs });
+const fileRec = (f) => ({ p: f.p, size: f.size, mtime: f.mtime, offset: f.offset, session: f.session, sub: f.sub, cwd: f.cwd, briefs: f.briefs, lastUser: f.lastUser });
 
 const loadIndex = (home) => {
 	const ix = { home, calls: new Map(), files: new Map() };
@@ -295,11 +299,12 @@ const refresh = (ix, root) => {
 			let rec = ix.files.get(path);
 			if (rec && rec.size === st.size && rec.mtime === st.mtimeMs) continue;
 			if (!rec || st.size < rec.offset) rec = { p: intern(path), size: 0, mtime: 0, offset: 0, session, sub, cwd: undefined, briefs: [] };
-			const s = { path, blocks: new Set(), prompts: [], calls: new Map(), tools: [], cwd: rec.cwd, first: Infinity, last: 0 };
+			const s = { path, blocks: new Set(), prompts: [], calls: new Map(), tools: [], cwd: rec.cwd, lastUser: rec.lastUser, first: Infinity, last: 0 };
 			scan(path, rec, st.size, (line) => take(s, line));
 			rec.size = st.size;
 			rec.mtime = st.mtimeMs;
 			rec.cwd = intern(s.cwd);
+			rec.lastUser = s.lastUser;
 			if (!sub)
 				for (const p of s.prompts) {
 					const m = p.text.match(BRIEF);
@@ -320,6 +325,9 @@ const refresh = (ix, root) => {
 					brief: intern(briefAt(parent?.briefs ?? [], c.at)),
 					sub,
 					fast: !!x.speed && x.speed !== "standard",
+					// Model time in ms: from the user line it answers (start) to its last line (end); undefined when the scan began
+					// after that line or the wait spans a pause of over 30 min (the user away, a resumed session).
+					...(c.start && c.end - c.start >= 0 && c.end - c.start < 1_800_000 && { wait: c.end - c.start }),
 					tokens: {
 						input: x.input_tokens ?? 0,
 						output: x.output_tokens ?? 0,

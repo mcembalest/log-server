@@ -30,8 +30,15 @@ export default function NodeSheet({ id, onClose }: { id: string; onClose: () => 
   // figure opens the rows it adds up (UI.md rule 14).
   const [week, setWeek] = useState<{ messages?: number; usd?: number; hours?: number; toolHours?: number }>({})
   const args = data && /^\d+$/.test(id) ? { thread: id, from: String(data.since) } : undefined
+  // the cels: Claude Code's model time over the same window
+  const cels = data && id === "cels" ? { from: String(data.since) } : undefined
   useEffect(() => {
     setWeek({})
+    if (cels)
+      fetchQ("cc-model-hours", undefined, false, cels).then((q) => {
+        const v = q.value
+        if (Array.isArray(v)) setWeek({ hours: Number(v[0]?.hours ?? 0) })
+      }, () => {})
     if (!args) return
     const one = (name: string, key: "messages" | "usd" | "hours" | "toolHours", col: string = key) =>
       fetchQ(name, undefined, false, args).then((q) => {
@@ -42,7 +49,7 @@ export default function NodeSheet({ id, onClose }: { id: string; onClose: () => 
     one("thread-cost-window", "usd")
     one("model-hours", "hours")
     one("tool-hours", "toolHours", "hours")
-  }, [args?.thread, args?.from]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [args?.thread, args?.from, cels?.from]) // eslint-disable-line react-hooks/exhaustive-deps
   const node = data?.nodes.find((n) => String(n.id) === id)
   const name = (x: string) => data?.nodes.find((n) => n.id === x)?.name ?? x
   const rows = data ? talk(data, id) : []
@@ -61,6 +68,11 @@ export default function NodeSheet({ id, onClose }: { id: string; onClose: () => 
     ),
     week.hours !== undefined && args && (
       <Num key="h" q="model-hours" args={args}>
+        {week.hours.toFixed(1)} h on the model
+      </Num>
+    ),
+    week.hours !== undefined && cels && (
+      <Num key="ch" q="cc-model-hours" args={cels}>
         {week.hours.toFixed(1)} h on the model
       </Num>
     ),

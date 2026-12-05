@@ -96,7 +96,7 @@ const log: Graph = {
     { id: "workers", name: "Workers", topic: "workers", p: 3 },
   ],
   edges: [
-    // ev: log.mjs:userInput; most of the user's messages go to the main chat (a count of log.user entries per thread)
+    // ev: server/inputs.mjs:userInput; most of the user's messages go to the main chat (a count of log.user entries per thread)
     { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (usage/cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "ref", plain: true },
@@ -106,7 +106,7 @@ const log: Graph = {
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
     // ev: todos/todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
-    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts/artifacts.mjs:flagUp)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts/rooms.mjs:flagUp)
     { from: "main", to: "artifacts", plain: true },
   ],
 }
@@ -276,17 +276,17 @@ const artifacts: Graph = {
   edges: [
     // ev: the user's log.user messages in artifact threads
     { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
-    // ev: artifacts/artifacts.mjs:version
+    // ev: artifacts/rooms.mjs:version
     { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
-    // ev: artifacts/artifacts.mjs:ArtifactIndex
+    // ev: artifacts/docs.mjs:ArtifactIndex
     { from: "artifact", to: "versions", label: "keeps", part: "artifacts/doc", trip: 3 },
-    // ev: artifacts/artifacts.mjs:writeThrough, artifacts/artifacts.mjs:fileInfo
+    // ev: artifacts/filebacked.mjs:writeThrough, artifacts/filebacked.mjs:fileInfo
     { from: "versions", to: "file", label: "a file", dotted: true, both: true, part: "artifacts/file-backed", trip: 4 },
-    // ev: artifacts/artifacts.mjs:flagUp
+    // ev: artifacts/rooms.mjs:flagUp
     { from: "artifact", to: "room", label: "flags", part: "artifacts/tell", trip: 5 },
-    // ev: artifacts/artifacts.mjs:roomOf (every room's home climbs to the main chat)
+    // ev: artifacts/rooms.mjs:roomOf (every room's home climbs to the main chat)
     { from: "room", to: "main", label: "home", part: "artifacts/view", trip: 6 },
-    // ev: artifacts/artifacts.mjs:roomOf
+    // ev: artifacts/rooms.mjs:roomOf
     { from: "room2", to: "main", part: "artifacts/view" },
   ],
 }

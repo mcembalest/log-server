@@ -232,7 +232,8 @@ select harness, tool, count(*) calls, round(sum(secs) / 3600, 2) hours, round(av
 from (@tool-waits) group by harness, tool order by hours desc;
 
 -- wait-time: where log's threads' time went in the window, by thread: waiting on the model (pi.ai.request spans) and on
--- tools (tool-waits), in hours. Claude Code workers' tool time is under thread null (harness cc). Rows: tool-waits.
+-- tools (tool-waits), in hours. Claude Code (workers and the user's sessions) is thread null: its model time from cc-call waits.
+-- Rows: tool-waits.
 -- @name wait-time  @rows tool-waits
 with m as (select json_extract(sb.attributes, '$."conversation.id"') thread, sum(r.ended_us - r.started_us) / 3.6e9 h, count(*) n
   from t.telemetry_spans r join t.telemetry_spans sb on sb.trace_id = r.trace_id and sb.name = 'pi.durable.submit'
@@ -241,7 +242,8 @@ w as (select thread, sum(secs) / 3600 h, count(*) n from (@tool-waits) group by 
 select * from (select coalesce(m.thread, w.thread) thread, round(coalesce(m.h, 0), 2) model_hours, coalesce(m.n, 0) requests,
   round(coalesce(w.h, 0), 2) tool_hours, coalesce(w.n, 0) tool_calls
 from m left join w on w.thread is m.thread
-union all select null, 0, 0, round(h, 2), n from w where thread is null)
+union all select null, (select round(sum(wait) / 3.6e6, 2) from cc where wait is not null and at >= :from and at < :to),
+  (select count(*) from cc where wait is not null and at >= :from and at < :to), round(h, 2), n from w where thread is null)
 where :thread is null or thread = :thread
 order by model_hours + tool_hours desc;
 
@@ -254,6 +256,17 @@ select * from (select json_extract(sb.attributes, '$."conversation.id"') thread,
   from t.telemetry_spans r join t.telemetry_spans sb on sb.trace_id = r.trace_id and sb.name = 'pi.durable.submit'
   where r.name = 'pi.ai.request' and r.started_us >= :from * 1000 and r.started_us < :to * 1000)
 where :thread is null or thread = :thread order by secs desc;
+
+-- cc-model-waits: every Claude Code model call in the window with its wait (from the user line or tool result it answers
+-- to its last line; calls waiting over 30 min, or whose start the index missed, are left out), longest first: job (when
+-- a worker made it), session, at, secs, model, cost.
+-- @name cc-model-waits
+select job, session, datetime(at/1000 - 18000, 'unixepoch') at, round(wait / 1000.0, 1) secs, model, round(cost, 4) cost
+from cc where wait is not null and at >= :from and at < :to order by secs desc;
+
+-- cc-model-hours: hours Claude Code (workers and the user's own sessions) waited on the model in the window. Rows: cc-model-waits.
+-- @name cc-model-hours  @rows cc-model-waits
+select round(sum(secs) / 3600, 2) hours, count(*) calls from (@cc-model-waits);
 
 -- model-hours: hours waiting on the model in the window ("N h on the model"). Rows: model-waits.
 -- @name model-hours  @rows model-waits

@@ -14,6 +14,22 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const textOf = (b: Element) => norm(b.tagName === "IMG" ? ((b as HTMLImageElement).alt || b.getAttribute("src") || "image") : (b.textContent ?? ""));
 // Where a block's notes go: under it; a table row's under its table, an image's under its paragraph; a list item's inside it.
 const anchorOf = (b: Element) => (b.tagName === "TR" ? (b.closest("table") ?? b) : b.tagName === "IMG" && b.parentElement?.tagName === "P" ? b.parentElement : b);
+// A block rewritten since the note was left: the block whose words overlap the note's block most (at least half of the
+// note's block's words), so a note follows an edited paragraph instead of falling to the end. Same rule as the share page.
+const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []);
+function nearest(t: string, texts: string[]) {
+  const w = words(t);
+  let best = -1, score = 0;
+  texts.forEach((x, i) => {
+    const v = words(x);
+    if (!v.size || !w.size) return;
+    let both = 0;
+    for (const k of w) if (v.has(k)) both++;
+    const s = v.size < 3 ? 0 : both / w.size;
+    if (s > score) (score = s), (best = i);
+  });
+  return score >= 0.5 ? best : -1;
+}
 const when = (at: number) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function useDocNotes(id: number, on: boolean) {
@@ -97,6 +113,7 @@ export function DocNotes({ doc, notes, set, remove, source }: { doc: HTMLElement
       let hit = -1;
       for (let i = 0; i < bs.length; i++) if (texts[i] === t && (hit < 0 || i === n.block.index)) hit = i;
       if (hit < 0 && t) hit = texts.findIndex((x) => x.slice(0, 60) === t.slice(0, 60));
+      if (hit < 0 && t) hit = nearest(t, texts);
       if (hit < 0) {
         gone.push(n);
         continue;

@@ -83,6 +83,7 @@ DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 H=${LOG_HOME:-${REXCEL_HOME:-$HOME/.rexcel}} # LOG_HOME, else the older REXCEL_HOME, else ~/.rexcel (places.mjs logHome)
 M=$H/macros
 NODE=$HOME/.local/share/pi-node/current/bin/node
+BUN=$HOME/.bun/bin/bun
 AGENT=local.log.rexcel.log # the launchd job that runs log (rexcel daemon), when loaded; local.log.log.server after the home-layout move
 agent_loaded() {
   local l
@@ -830,9 +831,18 @@ case ${1:-open} in
     caffeinate -is -w $$ & # keep the Mac awake while log serves (display may still sleep), so the phone can reach it
     # log.mjs exits 3 when another log server holds port 4747: wait for it instead of spinning.
     while :; do "$NODE" --no-warnings=ExperimentalWarning "$DIR/log.mjs"; [ $? = 3 ] && sleep 10 || sleep 1; done ;;
-  daemon) # launchd's log (KeepAlive restarts it); exec keeps the pid, so caffeinate lives exactly as long as log
+  daemon) # launchd's log (KeepAlive restarts it). Runs on Bun; $H/runtime "node" runs it on Node, and a Bun log that
+    # exits within a minute of starting writes "node" there, so the restart launchd makes is on Node.
     export PATH="$(dirname "$NODE"):$PATH" REXCEL_LAUNCHD=1
     caffeinate -is -w $$ &
+    if [ "$(cat "$H/runtime" 2>/dev/null)" != node ] && [ -x "$BUN" ]; then
+      t0=$(date +%s)
+      "$BUN" "$DIR/log.mjs" & pid=$!
+      trap 'kill $pid 2>/dev/null; wait $pid; exit 0' TERM INT
+      wait $pid; code=$?
+      [ $(( $(date +%s) - t0 )) -lt 60 ] && echo node > "$H/runtime" && echo "rexcel: log on bun exited ($code) within a minute; next start is on node" >&2
+      exit $code
+    fi
     exec "$NODE" --no-warnings=ExperimentalWarning "$DIR/log.mjs" ;;
   engine) shift; engine "$@" ;;
   worker) shift; worker "$@" ;;
