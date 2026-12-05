@@ -11,7 +11,7 @@ tag=log-worker file=Containerfile
 # ~/Code/log/workers/container, read-only to every container), checked by realpath now. A build.sh run from a job's
 # worktree (container-writable) is refused.
 NODE=${NODE:-$(command -v node || echo "$HOME/.local/share/pi-node/current/bin/node")}
-"$NODE" "$D/../mountlist.mjs" check build ro "$D" || { echo "build.sh: $D is not the fixed build context (~/Code/log/workers/container)" >&2; exit 1; }
+"$NODE" "$D/../mountlist.ts" check build ro "$D" || { echo "build.sh: $D is not the fixed build context (~/Code/log/workers/container)" >&2; exit 1; }
 s=0; "$C" build -t "$tag" -f "$D/$file" "$@" "$D" || s=$?
 "$C" builder stop > /dev/null 2>&1; "$C" builder delete > /dev/null 2>&1 || true # delete alone leaves it running
 exit $s

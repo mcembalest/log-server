@@ -127,7 +127,7 @@ export default function Records({ name, day, args, onClose }: { name: string; da
                   <pre className="mt-1 overflow-x-auto rounded-md bg-muted/60 p-2 font-mono text-[11px] leading-snug whitespace-pre">{q.rowsSql}</pre>
                 </>
               )}
-              <div className="mt-2 text-muted-foreground">usage/views.sql · node usage/view.mjs {"<name>"} --rows</div>
+              <div className="mt-2 text-muted-foreground">usage/views.sql · bun usage/view.ts {"<name>"} --rows</div>
             </details>
           </>
         )}

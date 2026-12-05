@@ -6,7 +6,7 @@
 // (components/Modal) at #cost.
 //
 // Data: GET /api/cost/daily[?by=hour] (costhistory.mjs): every model call in log.sqlite, reconciled with the usage snapshots
-// for compactions, every Claude Code call (claudeCode, per bucket), plus the moments records (usage/moments.mjs) and
+// for compactions, every Claude Code call (claudeCode, per bucket), plus the moments records (usage/moments.ts) and
 // auto-flagged shock days. Weeks are summed here from the day buckets, Monday to Sunday in local time.
 //
 // The charts are hand-built SVG (no chart library is a dependency), drawn at the container's real pixel width so text
@@ -931,7 +931,7 @@ function Moments({
   onChoose: (i: number) => void
   onSplit: (m: Moment & { at: number }) => void
 }) {
-  if (!moments.length) return <section className="text-sm text-muted-foreground">No moments yet: the Usage thread keeps them (usage/moments.mjs).</section>
+  if (!moments.length) return <section className="text-sm text-muted-foreground">No moments yet: the Usage thread keeps them (usage/moments.ts).</section>
   return (
     <section className="flex flex-col gap-1">
       <div className="px-1 text-meta tracking-wide text-muted-foreground uppercase">Moments</div>

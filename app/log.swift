@@ -660,7 +660,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         if run("/bin/launchctl", ["print", domain]) == 0 {
             run("/bin/launchctl", ["kickstart", "-k", domain])
         } else {
-            run("/usr/bin/pkill", ["-f", "rexcel/log.mjs"])
+            run("/usr/bin/pkill", ["-f", "Code/log/log.ts"])
         }
         busy = false
         // The failed-load backoff reloads too, but start fresh so the panel comes back as soon as the server does.

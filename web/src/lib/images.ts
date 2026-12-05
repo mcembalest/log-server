@@ -69,7 +69,7 @@ export const formatSize = (n: number) =>
   n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 **2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB`
 
 // The server's cap on a file (media.mjs); an image is shrunk well below its own.
-export const MAX_FILE = 100 * 1024 * 1024
+export const MAX_FILE = 512 * 1024 * 1024
 
 // Uploads one attachment; answers its /media URL. A file reports progress (0–1) as it goes up; it is sent as it is.
 export async function upload(file: File, onProgress?: (p: number) => void): Promise<string> {

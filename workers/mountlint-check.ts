@@ -167,7 +167,7 @@ const dataJobRw = async (home, logHome, bin, { id, cwd }) => {
 const buildCtx = (home, bin) => {
 	const code = join(home, "Code", "log");
 	mkdirSync(join(code, "workers", "container"), { recursive: true });
-	for (const f of ["workers/container/build.sh", "workers/mountlist.ts", "places.mjs"]) writeFileSync(join(code, f), readFileSync(join(R, f)));
+	for (const f of ["workers/container/build.sh", "workers/mountlist.ts", "server/places.ts"]) writeFileSync(join(code, f), readFileSync(join(R, f)));
 	writeFileSync(join(code, "workers", "container", "Containerfile"), "FROM scratch\n");
 	const runs = join(bin, "runs-build");
 	mkdirSync(runs, { recursive: true });
@@ -205,9 +205,9 @@ const CODE = () => {
 	const add = (d, re) => {
 		for (const f of readdirSync(join(R, d))) if (re.test(f) && lstatSync(join(R, d, f)).isFile()) out.push(join(d, f));
 	};
-	add(".", /\.(mjs|js|sh)$|^rexcel$/);
-	add("workers", /\.(mjs|sh|lua)$|^contained$|^gws-guard$/);
-	add("explorer", /\.mjs$/);
+	add(".", /\.(ts|sh)$|^rexcel$/);
+	for (const d of ["server", "harness", "memory", "artifacts", "ref", "todos", "usage", "explorer", "scripts", "share"]) add(d, /\.(ts|sh)$/);
+	add("workers", /\.(ts|sh|lua)$|^contained$|^gws-guard$/);
 	return [...new Set(out)].filter((f) => f !== "workers/mountlint-check.ts"); // this lint names the verbs it looks for
 };
 const VERBS = "checkout|merge|reset|read-tree|checkout-index|rebase|switch|restore|stash|cherry-pick|revert|am|pull|clone";
@@ -226,6 +226,7 @@ const SITES = [
 	["workers/safegit.ts", /run\(\["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"\], \{ copy: "none"/, "stage"],
 	["workers/web-build.sh", /sgit -C "\$R" worktree add --detach "\$W\/t" "\$SHA"/, "new"],
 	["workers/safegit.ts", /const writes = \(opts\.copy \?\? "none"\) !== "none" \|\| \["commit", "add", "reset"/, "not-git"],
+	["usage/quota.ts", /for \(const name of \["status", "reset"\]\)/, "not-git"],
 ];
 const comment = (l) => /^\s*(\/\/|#|--|\*)/.test(l);
 export const callSites = (files) => {
@@ -269,7 +270,7 @@ const treesOf = (p) => {
 const under = (p, root) => p === root || p.startsWith(root.endsWith("/") ? root : `${root}/`);
 const lint = async (rw, sites) => {
 	const { landTargetWhy, stageGuard, stageRoot } = await import(join(R, "workers/safegit.ts"));
-	const { worktreeRoot } = await import(join(R, "places.mjs"));
+	const { worktreeRoot } = await import(join(R, "server/places.ts"));
 	const { tmpdir } = await import("node:os");
 	const bad = [];
 	for (const s of sites) {
@@ -364,7 +365,7 @@ if (mode === "fixture") {
 	console.log(`checked ${all.length} rw mounts (contained job ${job.rw.length}, checker ${chk.rw.length}, data-repo job ${dj.rw.length}, night routine job ${vet.rw.length}) against ${sites.length} Mac git call sites that write a work tree; walked the parents of ${nsrc} mount sources (and the build context) against them, every one in the fixed list`);
 	rmSync(bin, { recursive: true, force: true });
 } else if (mode === "live") {
-	const { logHome, worktreeRoot } = await import(join(R, "places.mjs"));
+	const { logHome, worktreeRoot } = await import(join(R, "server/places.ts"));
 	const { dataRoots } = await import(join(R, "workers/safegit.ts"));
 	const lh = logHome();
 	const rw = [];

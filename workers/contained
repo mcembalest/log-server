@@ -71,7 +71,7 @@ if [ -n "$data" ]; then
   # the --cwd is only -w. The mount decides what it writes, as for the log shell.
   [ -n "$id" ] || fail "$job: no id"
   mkdir -p "$H/contained/$id/empty"
-  dm=$("$NODE" "$(dirname "$0")/jobs.mjs" data-mounts "$job") || fail "$job: its data-repo mounts were refused"
+  dm=$("$NODE" "$(dirname "$0")/jobs.ts" data-mounts "$job") || fail "$job: its data-repo mounts were refused"
   wt=$data gd=
   m=() chk=()
   while IFS=$'\t' read -r mode src dst; do
@@ -104,7 +104,7 @@ chk=(rw "$wt" rw "$gd")
 # at the worktree's node_modules path. Not the repo's .git's neighbour (the worktree's .git file is the container's to
 # write) and not through a symlink the worktree holds. Checked in the list below with the rest; the worktree's own
 # node_modules is checked just before the run.
-nm=$("$NODE" "$(dirname "$0")/mountlist.mjs" node-modules) && [ -n "$nm" ] || fail "$job: mountlist.mjs node-modules failed"
+nm=$("$NODE" "$(dirname "$0")/mountlist.ts" node-modules) && [ -n "$nm" ] || fail "$job: mountlist.ts node-modules failed"
 [ -d "$nm" ] || fail "$job: no $nm (log's node_modules, mounted read-only in every contained worktree job): run npm ci in ~/Code/log"
 m+=(--mount "type=bind,source=$nm,target=$wt/node_modules,readonly")
 chk+=(ro "$nm")
@@ -156,12 +156,12 @@ fi
 if [ -n "$brief" ] && [ -z "$vd" ]; then
   case $brief in
     "$wt"/*) ;; # in the worktree: mounted already
-    *) "$NODE" "$(dirname "$0")/jobs.mjs" brief-copy "$brief" "$H/contained/$id/brief" && m+=(--mount "type=bind,source=$H/contained/$id/brief,target=$(dirname "$brief"),readonly") && chk+=(ro "$H/contained/$id/brief") ;;
+    *) "$NODE" "$(dirname "$0")/jobs.ts" brief-copy "$brief" "$H/contained/$id/brief" && m+=(--mount "type=bind,source=$H/contained/$id/brief,target=$(dirname "$brief"),readonly") && chk+=(ro "$H/contained/$id/brief") ;;
   esac
 fi
 
 # Every source from the fixed list (workers/mountlist.ts: realpath equal to its entry), or no run.
-env -u CLAUDE_CODE_OAUTH_TOKEN "$NODE" "$(dirname "$0")/mountlist.mjs" check job --job "$job" "${chk[@]}" || fail "$job: a mount source is not in the fixed list; nothing started"
+env -u CLAUDE_CODE_OAUTH_TOKEN "$NODE" "$(dirname "$0")/mountlist.ts" check job --job "$job" "${chk[@]}" || fail "$job: a mount source is not in the fixed list; nothing started"
 
 "$C" rm -f "$name" > /dev/null 2>&1 # one left from an earlier start of this job
 # The worktree must not hold a node_modules of its own (file, folder or symlink): refused, never

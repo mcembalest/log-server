@@ -44,10 +44,10 @@ const aboutStats = () => {
       return
     }
     server.push(f)
-    for (const m of src.matchAll(/from "(\.\.?\/[\w/-]+\.mjs)"|join\(dir, "([\w/-]+\.mjs)"\)/g))
+    for (const m of src.matchAll(/from "(\.\.?\/[\w/-]+\.m?[jt]s)"|join\(dir, "([\w/-]+\.m?[jt]s)"\)/g))
       follow(m[1] ? path.posix.join(path.posix.dirname(f), m[1]) : m[2])
   }
-  follow("log.mjs")
+  follow("log.ts")
   const sheet = ["workers/engine.lua", "workers/bar.lua", "rexcel"]
   return {
     server: server.map((file) => ({ file, lines: lines(file) })),

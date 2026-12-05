@@ -28,7 +28,7 @@ export const readNoFollow = async (p, max = MAX_BYTES) => {
 // A new file in the media folder: O_EXCL (a symlink or file already at the name refuses it).
 export const writeNew = (p, data) => writeFile(p, data, { flag: "wx" });
 const MAX_BYTES = 20 * 1024 * 1024;
-const FILE_BYTES = 100 * 1024 * 1024;
+const FILE_BYTES = 512 * 1024 * 1024;
 const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp", "image/heic": ".heic", "image/heif": ".heif" };
 const MIME = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
 // What the model takes as is; anything else (HEIC, when the browser couldn't decode it) is converted to JPEG here.
