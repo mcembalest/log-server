@@ -53,8 +53,8 @@ import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSyn
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { withJobTrailer } from "./container/trailer.mjs";
-import { dirtyAgainst, fresh, git as sgit, jobRef, refSha, sealed } from "./safegit.mjs";
-import { containerOf, dataChanged, git, runningContainers, short, tilde } from "./jobs-shared.mjs";
+import { dirtyAgainst, fresh, git as sgit, jobRef, refSha, sealed } from "./safegit.ts";
+import { containerOf, dataChanged, git, runningContainers, short, tilde } from "./jobs-shared.ts";
 import { byKey, set as setRecord } from "../server/state.ts";
 export { withJobTrailer };
 

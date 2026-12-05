@@ -1,5 +1,5 @@
 ---- MODULE BuilderCheckerLease ----
-\* Models two state-machine properties in ~/Code/log/workers/jobs-store.mjs + jobs.mjs + events.mjs:
+\* Models two state-machine properties in ~/Code/log/workers/jobs-store.ts + jobs.mjs + events.mjs:
 \*   (A) Concurrent `rexcel set --todo T` (jobs.mjs:77-154):
 \*       todoGuard() reads store.all() at line 77, then makeWorktree() runs (seconds!),
 \*       then store.write(job) runs at line 154 — with NO lock!

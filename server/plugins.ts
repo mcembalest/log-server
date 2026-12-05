@@ -1,4 +1,4 @@
-// Plugin seam for log.mjs: personal organs (plugins/personal.mjs) register here; core stays plugin-free.
+// Plugin seam for log.mjs: personal organs (plugins/personal.ts) register here; core stays plugin-free.
 // Plugin contract:
 // {
 //   name: string,

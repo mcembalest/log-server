@@ -1,4 +1,4 @@
-// What a tweet card needs from a snapshot (tweets.mjs), shared by the web card and share/build.mjs (node strips the types,
+// What a tweet card needs from a snapshot (tweets.mjs), shared by the web card and share/build.ts (node strips the types,
 // so this stays erasable TypeScript with no imports).
 
 export type Facet = { type: string; indices: [number, number]; original?: string; display?: string; replacement?: string }

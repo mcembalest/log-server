@@ -1,3 +1,4 @@
+// @ts-nocheck: share/build.ts inlines this file into shared pages as plain JS, so it carries no types yet
 // The interactive history timeline. Any markdown table inside <div class="timeline"> becomes
 // a fisheye timeline; nothing about the events is known here, everything comes from the table's rows:
 // - the date is the first column whose cells parse as a year (1854, ~1677 approximate, 1936–1937 a range); a row whose date
@@ -16,7 +17,7 @@
 //   starts a branch in the free lane nearest the parent's, joined to the parent by a curve; any others get a fainter
 //   curve. An empty From starts a line of its own. No From column: the whole table is one line, drawn as before.
 //   Selecting a row brings out its lineage (everything it came from and everything that came from it).
-// Plain browser JS with no imports, so the viewer (Prose.tsx imports mountTimeline) and the share (share/build.mjs inlines
+// Plain browser JS with no imports, so the viewer (Prose.tsx imports mountTimeline) and the share (share/build.ts inlines
 // this file, `export` stripped) run the same code. The table stays in the page: shown when printing or without script.
 
 const D = 4 // Sarkar–Brown distortion: magnification at the focus is D + 1

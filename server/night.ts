@@ -15,7 +15,7 @@ import { getDoc, setDoc } from "./state.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { logHome, placePath } from "./places.ts";
-import { git as sgit, readIn } from "../workers/safegit.mjs";
+import { git as sgit, readIn } from "../workers/safegit.ts";
 import { memoryDb, readTopic, stringOf } from "../memory/memtable.ts";
 
 // The routine. A job with `brief` is set as `> Read /vetdb/brief.md and do it.` (or `formula`) in a cel beside
@@ -31,8 +31,8 @@ import { memoryDb, readTopic, stringOf } from "../memory/memtable.ts";
 //   night-log.sqlite  `db: true` only: a consistent copy of log.sqlite (VACUUM INTO, read-only on the source)
 // then sets it with `--task <that folder>/brief.md`. workers/contained mounts that one folder (never the night's, never
 // vetdb) read-only at /vetdb when the record's brief is there and the folder's name is the record's name
-// (workers/mountlist.mjs lists it). No container can write <log home>/vetdb or any parent of it (the mount lint,
-// workers/mountlint-check.mjs), so the Mac's mkdir, writes and deletes there go only where it means them to. The files exist when the
+// (workers/mountlist.ts lists it). No container can write <log home>/vetdb or any parent of it (the mount lint,
+// workers/mountlint-check.ts), so the Mac's mkdir, writes and deletes there go only where it means them to. The files exist when the
 // container starts: no waiting. The server removes a folder once its job's record closes (reapCopies, every check), and
 // the next routine's start removes any left from an earlier night (sweepCopies); each by lstat, only the names the Mac
 // writes, never through a link, one try per folder so one bad entry can't stop the routine.

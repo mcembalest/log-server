@@ -5,7 +5,7 @@
 // What each item holds (its parts; a container's parts are the union of what it holds, so nothing is counted twice):
 // - job: its record's usage.cost ($REXCEL_HOME/jobs/<id>.json; a running job, what it has used so far, else 0). When one
 //   Claude Code session served several jobs whose windows overlap (each record counts the session's calls between its
-//   start and its end, 5 s either side, as workers/jobs.mjs's joinUsage does), a call is kept only by the job whose run
+//   start and its end, 5 s either side, as workers/jobs.ts's joinUsage does), a call is kept only by the job whose run
 //   it falls in (costhistory.mjs's jobRuns: the run that started last at or before it) and taken off the others'.
 // - todo: the jobs whose record has that todo, plus its parts (todos whose parent is it, all the way down).
 // A job with no brief and no todo (a resume or continue formula, which names no brief) takes the brief and the todo of
@@ -58,7 +58,7 @@ export const ALERT_USD = 100;
 export const TODOS_THREAD = ORGANS.todos ?? MAIN;
 export const WORKERS_THREAD = ORGANS.workers ?? MAIN;
 export { ORGAN_THREADS };
-const SLACK = 5_000; // workers/jobs.mjs's joinUsage window slack
+const SLACK = 5_000; // workers/jobs.ts's joinUsage window slack
 const round = (n) => Math.round(n * 1e4) / 1e4;
 const KINDS = ["job", "todo", "artifact", "room"];
 const WEEKLY = new Set(["artifact", "room"]); // marked by their last 7 days

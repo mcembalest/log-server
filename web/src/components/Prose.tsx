@@ -278,7 +278,7 @@ function MaybeTimeline({ node, ...props }: React.ComponentProps<"div"> & { node?
   const toc = classes.includes("toc")
   useEffect(() => {
     if (!toc || !ref.current) return
-    const t = mountToc(ref.current, { wide: (h) => (h.parentElement?.clientWidth ?? 0) >= 44 * parseFloat(getComputedStyle(document.documentElement).fontSize) })
+    const t = mountToc(ref.current, { wide: (h: HTMLElement) => (h.parentElement?.clientWidth ?? 0) >= 44 * parseFloat(getComputedStyle(document.documentElement).fontSize) })
     return () => t.destroy()
   })
   return <div ref={ref} {...props} />

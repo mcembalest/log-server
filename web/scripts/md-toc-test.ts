@@ -1,6 +1,6 @@
 // Checks the contents list (rehypeToc in lib/htmlSchema.ts) through all three chains: md2html (the
-// PDF's renderer), the viewer's (Prose.tsx viewerMarkdown) and share/build.mjs (via a stub server). The fixture
-// (scripts/fixtures/md-toc.md) has a toc div; without the div there is no nav. Run: node web/scripts/md-toc-test.mjs
+// PDF's renderer), the viewer's (Prose.tsx viewerMarkdown) and share/build.ts (via a stub server). The fixture
+// (scripts/fixtures/md-toc.md) has a toc div; without the div there is no nav. Run: node web/scripts/md-toc-test.ts
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -20,7 +20,7 @@ import React from "react"; import { renderToStaticMarkup } from "react-dom/serve
 import rehypeRaw from "rehype-raw"; import rehypeSanitize from "rehype-sanitize"; import remarkGfm from "remark-gfm";
 import { htmlRemarkRehype, htmlSchema, rehypeFragmentLinks, rehypeToc } from "./src/lib/htmlSchema.ts";
 process.stdout.write(renderToStaticMarkup(React.createElement(Markdown, { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaw, [rehypeSanitize, htmlSchema], rehypeFragmentLinks, rehypeToc], remarkRehypeOptions: htmlRemarkRehype }, ${JSON.stringify(md)})));`], { cwd: join(root, "web"), encoding: "utf8" });
-const md2html = (md) => execFileSync(process.execPath, [join(here, "md2html.mjs")], { input: md, cwd: join(root, "web"), encoding: "utf8" });
+const md2html = (md) => execFileSync(process.execPath, [join(here, "md2html.ts")], { input: md, cwd: join(root, "web"), encoding: "utf8" });
 
 const withToc = (name, html) => {
 	const navs = html.match(/<nav class="toc-side">[\s\S]*?<\/nav>/g) ?? [];
@@ -51,7 +51,7 @@ const build = async (md, id) => {
 	const server = createServer((req, res) => (req.url.startsWith("/api/artifacts/") ? (res.setHeader("content-type", "application/json"), res.end(JSON.stringify({ type: "markdown", version: 1, title: "fixture", source: md }))) : ((res.statusCode = 404), res.end()))).listen(0);
 	await new Promise((r) => server.once("listening", r));
 	try {
-		await new Promise((ok, fail) => execFile(process.execPath, [join(root, "share/build.mjs"), id], { env: { ...process.env, LOG_URL: `http://localhost:${server.address().port}` } }, (e, out, err) => (e ? fail(new Error(err || e.message)) : ok(out))));
+		await new Promise((ok, fail) => execFile(process.execPath, [join(root, "share/build.ts"), id], { env: { ...process.env, LOG_URL: `http://localhost:${server.address().port}` } }, (e, out, err) => (e ? fail(new Error(err || e.message)) : ok(out))));
 		return readFileSync(join(root, "share/out", id, "index.html"), "utf8");
 	} finally {
 		server.close();

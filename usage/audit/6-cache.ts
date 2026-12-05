@@ -1,8 +1,8 @@
 // Check 6: cache health over the last 7 days. Cache-read share per call; calls writing > 20k cache tokens and why;
 // their write cost; what pi-ai sends for cacheRetention "long"; whether system-prompt changes break the prefix.
-// node usage/audit/6-cache.mjs
+// node usage/audit/6-cache.ts
 import { readFileSync } from "node:fs";
-import { assistants, compactions, DAY, isQuota, localMidnight, open, PATHS, PUBLISHED, snapshots, usd, verdict } from "./lib.mjs";
+import { assistants, compactions, DAY, isQuota, localMidnight, open, PATHS, PUBLISHED, snapshots, usd, verdict } from "./lib.ts";
 
 const now = Date.now();
 const week = localMidnight(now) - 6 * DAY;

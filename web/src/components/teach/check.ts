@@ -2,8 +2,8 @@
 // silently from the code. What it can't check (is a sentence true, does a picture show what the code does) still needs
 // a reader: see review/explainers/UI.md.
 //
-//   node web/src/components/teach/check.mjs           exit 1 on any failure
-//   node web/src/components/teach/check.mjs --offline skip the live sources (log's API, the Rex session, log.sqlite)
+//   node web/src/components/teach/check.ts           exit 1 on any failure
+//   node web/src/components/teach/check.ts --offline skip the live sources (log's API, the Rex session, log.sqlite)
 //
 // What code is checked against: the repo's files as committed (HEAD), never the working tree, so another worker's
 // uncommitted edits can't move an anchor; a file outside the repo (under ~) as it is on disk.
@@ -34,9 +34,9 @@
 //    ({ file: spec, sym: action }) from a part a picture reaches, so a lifecycle can't drift from the spec or lose an
 //    action (the side ones, Tap, Expire …, live in the part modals, not on the picture).
 // 8. Laid out by ELK, never by hand (UI.md Diagrams 4): layout.json is exactly what
-//    layout.mjs computes from graphs.ts now (else it is stale), no layout is wider than the frame, every tab draws its
+//    layout.ts computes from graphs.ts now (else it is stale), no layout is wider than the frame, every tab draws its
 //    pictures only through <Diagram id>, and no tab file or graph carries a coordinate (an x/y/width/height, a path's
-//    d, a point or a bend). And no picture breaks layout.mjs's lint: no line,
+//    d, a point or a bend). And no picture breaks layout.ts's lint: no line,
 //    and so no dot riding it, through a label's box or a name; no two lines crossing; no line with more than 2 bends;
 //    no bend on the main path; no wrap-around (a line turning back on itself), but a lifecycle's one-U back edge.
 // 9. Every edge has its evidence (so no picture draws a flow that
@@ -67,14 +67,14 @@ const NOT_DRAWN = {
 	"cost.ts": "the compaction band and cache settings: inside pi-durable's box",
 	"organs.ts": "the instance's names (organs, owner threads, local day): configuration, not a mover",
 	"clothes.ts": "a thread's look (its garments): view state each thread writes for itself, not a mover",
-	"semantic.mjs": "the Meaning view's data: drawn inside the explorer, not in How Log works",
+	"semantic.ts": "the Meaning view's data: drawn inside the explorer, not in How Log works",
 	"compaction.ts": "the compaction hook: inside pi-durable's box",
 	"incident.ts": "the incident tool: one entry in log.sqlite per compaction incident",
 	"steer.ts": "cuts a streaming answer short: part of the harness's model calls",
 	"telemetry.ts": "drawn as telemetry.sqlite",
 	"costhistory.ts": "the Usage view's data, from telemetry.sqlite",
 	"cost-items.ts": "one cost per job, todo, artifact and room for the cost pills, and the $100 alert: read from the jobs and telemetry.sqlite",
-	"claudecode.ts": "reads Claude Code's own logs for a job's tokens: part of jobs.mjs",
+	"claudecode.ts": "reads Claude Code's own logs for a job's tokens: part of jobs.ts",
 	"media.ts": "uploads: drawn as media/",
 	"files.ts": "the file viewer: in the words",
 	"reading.ts": "drawn as log_state reading",
@@ -82,7 +82,7 @@ const NOT_DRAWN = {
 	"rexhealth.ts": "waits for the Rex server; no state of its own",
 	"use.ts": "drawn as log_state use",
 	"memory.ts": "drawn as the Memory view",
-	"api.mjs": "explorer/api.mjs, /api/explorer: read-only movements from log.sqlite, drawn by the explorer tab itself",
+	"api.ts": "explorer/api.ts, /api/explorer: read-only movements from log.sqlite, drawn by the explorer tab itself",
 	"memtable.ts": "drawn as the memory table in log.sqlite",
 	"todos.ts": "drawn as the Todos document",
 	"artifacts.ts": "drawn as the artifact and room threads",
@@ -98,8 +98,8 @@ const NOT_DRAWN = {
 	"mentions.ts": "which threads mention a Library file, for the nav shell: a read of log.sqlite",
 	"tailnet.ts": "the tailnet guard: runs tailscale up once when the backend is Stopped, one note per outage; tailscale is drawn as the phone's way in",
 	"pdf.ts": "an artifact's Download PDF: its newest version printed on demand by headless Chrome, cached per version in <home>/pdf/",
-	"md2html.mjs": "renders markdown to HTML for pdf.ts, the way the artifact view renders it",
-	"trailer.mjs": "the Job trailer's text, re-exported by jobs.mjs and run as the prepare-commit-msg hook inside the contained worker image",
+	"md2html.ts": "renders markdown to HTML for pdf.ts, the way the artifact view renders it",
+	"trailer.mjs": "the Job trailer's text, re-exported by jobs.ts and run as the prepare-commit-msg hook inside the contained worker image",
 	"heal.ts": "log's self-heal: one writer lock on log.sqlite.writer, the run ledger (log_state heal), the crash-loop brake and quarantining a doc that won't load; read by /api/health: part of the process, in the words",
 	"nonce.ts": "send-once for a retried /api/send or /api/dispatch (a nonce seen in the last 10 minutes is answered, not submitted again): in memory, in the words",
 	"raw.ts": "the raw durable view's read of one conversation's entries (GET /api/raw): a read of log.sqlite",
@@ -108,19 +108,19 @@ const NOT_DRAWN = {
 	"acp.ts": "the generic external harness over ACP (an agent CLI on stdio), with mcp-shim.ts bringing log's tools to it: inside pi-durable's box, in the words (log/harness)",
 	"agy.ts": "Neon: the thin Antigravity preset on acp.ts: inside pi-durable's box, in the words (log/model)",
 	"keys.ts": "the keys trial: promise, wait and constraint keys for a trial thread, rows in log.sqlite (keys): inside pi-durable's box, like standing",
-	"safegit.mjs": "git as the Mac's land uses it, never trusting state a contained job wrote: part of landing a worker job (jobs.mjs), in the Rex words",
+	"safegit.ts": "git as the Mac's land uses it, never trusting state a contained job wrote: part of landing a worker job (jobs.ts), in the Rex words",
 	"tweets.ts": "frozen tweet snapshots for the chat's tweet cards, kept in <home>/tweets/ with their pictures in media/tweets/: in the words",
 	"origin.ts": "the second (embed) origin and the same-origin rule for state-changing requests: part of the HTTP server, in the words",
 	"standing.ts": "each thread's standing-asks ledger (log.sqlite's standing table): only what the user said or confirmed, shown as a prompt section, kept by a script-only tool: inside pi-durable's box, like history",
-	"jobs-shared.mjs": "shared helpers (git, paths, container liveness) for jobs.mjs's split modules: inside jobs.mjs's box",
-	"jobs-store.mjs": "macros parsing, brief reads, job store CRUD, guards and /api/jobs: re-exported by jobs.mjs",
-	"jobs-usage.mjs": "Claude Code transcript token/cost join and result extraction: re-exported by jobs.mjs",
-	"jobs-worktree.mjs": "worktree and data-repo creation, trust and landing: re-exported by jobs.mjs",
-	"jobs-lifecycle.mjs": "container lifecycle, residue cleanup, job trailers and /api/why: re-exported by jobs.mjs",
+	"jobs-shared.ts": "shared helpers (git, paths, container liveness) for jobs.ts's split modules: inside jobs.ts's box",
+	"jobs-store.ts": "macros parsing, brief reads, job store CRUD, guards and /api/jobs: re-exported by jobs.ts",
+	"jobs-usage.ts": "Claude Code transcript token/cost join and result extraction: re-exported by jobs.ts",
+	"jobs-worktree.ts": "worktree and data-repo creation, trust and landing: re-exported by jobs.ts",
+	"jobs-lifecycle.ts": "container lifecycle, residue cleanup, job trailers and /api/why: re-exported by jobs.ts",
 	"state.ts": "the log_state table in log.sqlite (use, reading, push, shares …), the side files' one system of record: inside log.sqlite's box, in the words",
-	"one-record.mjs": "the one-shot import of ~/.log's side files into log_state at startup: part of the process, in the words",
+	"one-record.ts": "the one-shot import of ~/.log's side files into log_state at startup: part of the process, in the words",
 	"quota.ts": "quota state per provider, recorded as telemetry span attributes: part of the harness's model calls, in the Usage words",
-	"hooks.mjs": "Claude Code's own hooks on a job record (a turn's end, background tasks, a permission wait): part of events.mjs, in the Rex words",
+	"hooks.ts": "Claude Code's own hooks on a job record (a turn's end, background tasks, a permission wait): part of events.ts, in the Rex words",
 	"http.ts": "the HTTP helpers (content types, compression, send, json, a request's body, the build id): part of the HTTP server, in the words",
 	"embed.ts": "the embed origin's server: part of the HTTP server, with origin.ts",
 	"messages.ts": "entries as the view's messages (and the recent-turns window): what /api/events carries, a read of log.sqlite",
@@ -129,7 +129,7 @@ const NOT_DRAWN = {
 	"daily-flow.ts": "runs usage/flow.mjs once a day and posts what tripped to the Usage thread: part of the Usage words",
 	"plugins.ts": "thin plugin registration seam (LOG_PLUGINS filter, HTTP routes, SPA paths, stop): part of log.ts",
 	"view.ts": "every view's remembered state (GET/PUT /api/view), one key per view in log_state view: inside log.sqlite's box, like reading",
-	"personal.mjs": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.ts: each organ is drawn or listed on its own",
+	"personal.ts": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.ts: each organ is drawn or listed on its own",
 };
 // launchd jobs no picture or part names on purpose.
 const JOBS_NOT_DRAWN = { "local.log.rexcel": "runs once at login: opens Rex, the workbook and the menu bar app" };
@@ -364,7 +364,7 @@ const TAB_FILE = { explorer: "explorer.tsx", log: "log.tsx", ref: "ref.tsx", mem
 for (const t of tabs) {
 	const f = TAB_FILE[t];
 	if (!f || !existsSync(join(TEACH, f))) {
-		fail(`the ${t} tab: no file (TAB_FILE in check.mjs)`);
+		fail(`the ${t} tab: no file (TAB_FILE in check.ts)`);
 		continue;
 	}
 	const branch = /export default function \w+\(\) \{[\s\S]*?\n  return \(([\s\S]*?)\n  \)\n\}/.exec(read(join(TEACH, f)))?.[1];
@@ -486,21 +486,21 @@ console.log(`specs: ${Object.keys(tla).length} TLA+ specs, ${tlaNames} names dra
 
 let laidOut = 0;
 {
-	const { layoutAll, serialize, FRAME, lint } = await import(join(TEACH, "layout.mjs"));
+	const { layoutAll, serialize, FRAME, lint } = await import(join(TEACH, "layout.ts"));
 	const now = await layoutAll();
 	let stored = "";
 	try {
 		stored = committed(join(TEACH, "layout.json"));
 	} catch {
-		fail("teach/layout.json isn't committed: run node web/src/components/teach/layout.mjs");
+		fail("teach/layout.json isn't committed: run node web/src/components/teach/layout.ts");
 	}
-	if (stored && stored !== serialize(now)) fail("teach/layout.json is stale (graphs.ts or layout.mjs changed since): run node web/src/components/teach/layout.mjs and commit it");
+	if (stored && stored !== serialize(now)) fail("teach/layout.json is stale (graphs.ts or layout.ts changed since): run node web/src/components/teach/layout.ts and commit it");
 	for (const [id, l] of Object.entries(now)) {
 		laidOut++;
 		if (l.w > FRAME) fail(`teach graph ${id}: ELK lays it out ${l.w} wide, over the ${FRAME}-unit frame, so its type would be under 11px at 390`);
 	}
 	const { GRAPHS } = await import(join(TEACH, "graphs.ts"));
-	// What a picture must never do (layout.mjs lint): a line or its moving dot through a label or a name, two lines
+	// What a picture must never do (layout.ts lint): a line or its moving dot through a label or a name, two lines
 	// crossing, a line with more than 2 bends, a main-path line that bends, a wrap-around.
 	for (const g of GRAPHS) for (const p of lint(g, now[g.id])) fail(`teach graph ${g.id}: ${p}`);
 	const used = new Set();

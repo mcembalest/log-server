@@ -3,8 +3,8 @@
 // (log's compaction) eroded old constraints: the AAF thread compacted 17 times in two days and twice lost his diagram goals.
 //
 // The ledger is rows of log.sqlite's table `standing`, append-only like `keys`
-// (keys.mjs): one row per version of a ledger line. There are no ledger files: scripts/standing-rows.mjs imported every
-// line of the old views (~/.log's standing folder, *.migrated snapshots too) and scripts/standing-rows-check.mjs proved
+// (keys.mjs): one row per version of a ledger line. There are no ledger files: scripts/standing-rows.ts imported every
+// line of the old views (~/.log's standing folder, *.migrated snapshots too) and scripts/standing-rows-check.ts proved
 // them before the folder was removed.
 //
 //   standing(id, cid, key, at, how, topic, quote, replaces, state, by, ts, history)
@@ -228,7 +228,7 @@ const key = a.standing === false ? String(m.id) : nextKey(l, m.id);
 
 // ---- The section ----
 
-// The section's instructions (scripts/standing-rows-check.mjs renders the old files with them too).
+// The section's instructions (scripts/standing-rows-check.ts renders the old files with them too).
 export const HOW =
 	"The ledger is this thread's rows of the standing table in log.sqlite (`await tools.standing({ list: true })` reads it whole); " +
 	"no compaction touches it, and it holds only what the user said or confirmed. " +

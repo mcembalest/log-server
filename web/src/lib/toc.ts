@@ -1,3 +1,4 @@
+// @ts-nocheck: share/build.ts inlines this file into shared pages as plain JS, so it carries no types yet
 // A div.toc filled by rehypeToc (htmlSchema.ts): picks the sidebar or the "Contents" fold by the room there is, marks the
 // section being read (aria-current on its links), and closes the fold when a link is followed. Plain JS, shared with the
 // share build, which inlines it with `export` stripped (as timeline.js). wide(host): true when there is room beside the column.

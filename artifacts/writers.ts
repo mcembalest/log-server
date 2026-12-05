@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { ROOT as CLAUDE_PROJECTS, readSession, sessionsSince } from "../usage/claudecode.ts";
-import { openStore } from "../workers/jobs.mjs";
-import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit } from "../workers/safegit.mjs";
+import { openStore } from "../workers/jobs.ts";
+import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit } from "../workers/safegit.ts";
 
 // ---- Who wrote a file from outside ----
 // Only evidence counts, cheapest sound kind first; with none the writer is unknown. Two kinds:

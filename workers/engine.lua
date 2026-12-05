@@ -54,7 +54,7 @@ local path = rex.args.macros
 -- hook said so first. The user's own terminals keep their own setting (~/.claude/settings.json is never touched).
 -- promptSuggestionEnabled false hides the grey suggested next prompt in the input box (https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled); the box is
 -- read with its styles anyway (bottom()), since the user's own sessions show suggestions.
--- The same object carries Claude Code hooks (workers/hooks.mjs): each of HOOK_EVENTS
+-- The same object carries Claude Code hooks (workers/hooks.ts): each of HOOK_EVENTS
 -- appends its stdin payload plus _ts (ms) as one line to $REXCEL_HOME/hooks/<REX_BLOCK>.jsonl (REX_BLOCK: Rex's id of the
 -- cel, in every cel's environment), which events.mjs reads onto the job's record and decides on (background work,
 -- blocked: hooks.mjs turnOf), telling this engine of background work in its background records (bg_busy). Records: see Records, below.

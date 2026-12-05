@@ -11,7 +11,7 @@
 //   records     one row per key: get(store, key) / set(store, key, value) (standing: one per thread)
 //   a log       one row per line, key a 12-digit sequence: append(store, value) / lines(store) (use, usage, feedback, …)
 //
-// The files these stores lived in are imported once by scripts/one-record.mjs and renamed <name>.migrated.
+// The files these stores lived in are imported once by scripts/one-record.ts and renamed <name>.migrated.
 import { DatabaseSync } from "node:sqlite";
 import { logHome } from "./places.ts";
 

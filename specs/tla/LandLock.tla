@@ -1,5 +1,5 @@
 ---- MODULE LandLock ----
-\* Models file-based lock acquisition in ~/Code/log/workers/jobs-worktree.mjs:
+\* Models file-based lock acquisition in ~/Code/log/workers/jobs-worktree.ts:
 \*   - withDataLock (lines 467-484): mkdirSync(lock); on catch, if statSync < 600s return busy,
 \*     else catch{} falls through to rmSync(lock) + mkdirSync(lock)!
 \*   - withLock (lines 211-232): loop { mkdirSync(lock); on catch, if statSync > 600s rmSync(lock); sleep }

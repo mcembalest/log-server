@@ -14,7 +14,7 @@
 //   - every source is one of these entries, at a fixed place under a folder no container writes (the Mac's home, its
 //     log home, the worktree root, <log home>/contained/<id>, ~/.claude/projects, ~/Code/log), and is checked before
 //     `container run` (check below: realpath of the source equals the entry, refused otherwise);
-//   - workers/mountlint-check.mjs walks every source's parents up to / and fails if any is inside or equal to an rw mount of
+//   - workers/mountlint-check.ts walks every source's parents up to / and fails if any is inside or equal to an rw mount of
 //     any container kind (read from the code that builds the mounts), or if a source isn't here.
 // So the check is not what keeps a swap out: no container can write any folder on a source's way. The check refuses a
 // record or table that names anything else (a worktree outside the root, a --cwd turned into a repo path, a new line
@@ -105,7 +105,7 @@ export const check = (kind, ctx, mounts) => {
 			continue;
 		}
 		const hit = list.filter((x) => x.real === r);
-		if (!hit.length) bad.push(`${m.src}${r !== resolve(m.src) ? ` (-> ${r})` : ""}: not in the fixed list of ${kind} mount sources (workers/mountlist.mjs)`);
+		if (!hit.length) bad.push(`${m.src}${r !== resolve(m.src) ? ` (-> ${r})` : ""}: not in the fixed list of ${kind} mount sources (workers/mountlist.ts)`);
 		else if (m.mode === "rw" && !hit.some((x) => x.rw)) bad.push(`${m.src}: in the list read-only (${hit[0].what}), mounted read-write`);
 	}
 	return bad;

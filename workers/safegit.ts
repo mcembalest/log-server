@@ -1,13 +1,13 @@
 // Git as the Mac's land uses it (ported from round 8 of land-without-tap):
 // never trusting git state a contained job could have written. Every git call in the land path (`rexcel land` is
-// workers/jobs.mjs land: landJob) goes through git() here.
+// workers/jobs.ts land: landJob) goes through git() here.
 //
 // The structural end of the class: a contained job never mounts any part of a repo's .git, read-write
 // or read-only. It gets a git dir of its own (jobGitDir: <home>/contained/<id>/git), a bare repo the Mac makes at set
 // time, before any container exists, by fetching the repo's HEAD sha into an empty repo (fresh(): the pack protocol, so
 // no hardlink, alternate or shared object), with job/<id>, the repo's checked-out branch and any sibling job/ branch the
 // brief names, its commits fetched from the repo only, never from the sibling's git dir (a sibling
-// still working, or whose commits the repo hasn't got, refuses the set) (workers/jobs.mjs makeJobRepo); its worktree
+// still working, or whose commits the repo hasn't got, refuses the set) (workers/jobs.ts makeJobRepo); its worktree
 // is a `git worktree add` of that git dir, at the usual path.
 // The container mounts that git dir and the worktree read-write, and nothing of any repo (workers/contained). So
 // everything in the job's git dir and worktree is the container's word, and the Mac's git never runs in either, never
@@ -253,7 +253,7 @@ export const dataRoots = (home = homedir()) => [join(home, "Artifacts")];
 // Every folder a container can write (workers/contained: a job's worktree and git dir, a data-repo job's data repo; and
 // the folders log's former contained shell wrote, kept: a superset). A superset is safe: it only refuses more. No longer ~/Code/log/briefs (nor
 // ~/Work/log/briefs, the same folder): briefs live in ~/Workers/briefs, and no folder of a code repo's checkout is
-// container-writable (the mount lint, workers/mountlint-check.mjs, holds every container kind's mounts to that).
+// container-writable (the mount lint, workers/mountlint-check.ts, holds every container kind's mounts to that).
 export const writableRoots = (home = homedir()) =>
 	[
 		...dataRoots(home),
@@ -458,7 +458,7 @@ export const stageConfig = (root = stageRoot()) => {
 		if (!/[\n\r\0]/.test(v)) want.set(ident[i].slice(0, eq), v);
 	}
 	const sec = (s) => [...want].filter(([k]) => k.startsWith(`${s}.`)).map(([k, v]) => `\t${k.slice(s.length + 1)} = ${cfgQuote(v)}\n`).join("");
-	const body = `# Written by workers/safegit.mjs stageConfig (BRIEF-safegit-5): identity and excludesFile only.\n[user]\n${sec("user")}[core]\n${sec("core")}`;
+	const body = `# Written by workers/safegit.ts stageConfig (BRIEF-safegit-5): identity and excludesFile only.\n[user]\n${sec("user")}[core]\n${sec("core")}`;
 	const p = join(root, "gitconfig");
 	let have;
 	try {
@@ -875,7 +875,7 @@ const refIn = (gd, name) => {
 const syncConfig = (dstGd, sha256) => {
 	const darwin = process.platform === "darwin";
 	const body =
-		"# Written by workers/safegit.mjs syncConfig (BRIEF-safegit-7): a data repo's staged git dir. Nothing here comes from the data repo.\n" +
+		"# Written by workers/safegit.ts syncConfig (BRIEF-safegit-7): a data repo's staged git dir. Nothing here comes from the data repo.\n" +
 		`[core]\n\trepositoryformatversion = ${sha256 ? 1 : 0}\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n` +
 		(darwin ? "\tignorecase = true\n\tprecomposeunicode = true\n" : "") +
 		"[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n" +
@@ -1109,7 +1109,7 @@ const stageCtx = (repoIn, args, opts) => {
 	const env = safeEnv({ GIT_CONFIG_GLOBAL: stageConfig(root) });
 	// A data repo's git dir is the stage's own (syncIn/syncOut); ~/Code/log's (no container writes any
 	// of it) is its own .git.
-	// opts.data: run as a data repo anyway (scripts/memory-rows.mjs over the old memory repo, no longer a data root).
+	// opts.data: run as a data repo anyway (scripts/memory-rows.ts over the old memory repo, no longer a data root).
 	const data = opts.data === true || dataRoots(home).some((d) => real(resolve(d)) === repo);
 	const gd = data ? join(dir, "git") : gdr.gd;
 	const argv = (a) => [...HARD_FLAGS, "-c", "core.attributesFile=/dev/null", "-c", "advice.graftFileDeprecated=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false", `--git-dir=${gd}`, `--work-tree=${tree}`, ...a];
@@ -1272,7 +1272,7 @@ export const stagedForm = (repo, f) => {
 // ~/Artifacts got a worktree of ~/Artifacts, and its land fast-forwarded the real ~/Artifacts (fromClean's merge
 // --ff-only), a tree threads write; a subfolder swapped for a symlink during that checkout sent the landed files
 // anywhere. The choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
-// them don't land at all. A data-repo job (its --cwd in ~/Artifacts: workers/jobs.mjs makeDataJob) gets no
+// them don't land at all. A data-repo job (its --cwd in ~/Artifacts: workers/jobs.ts makeDataJob) gets no
 // worktree and no git dir; its container mounts its --cwd read-write and the rest of that repo's top folders read-only,
 // never the repo's .git (workers/contained); it writes the files in place, so the mount decides, as for the log shell.
 // When it ends DONE, the Mac makes one commit of what it changed under its --cwd, through stagedGit (dataCommit): which
@@ -1283,7 +1283,7 @@ export const stagedForm = (repo, f) => {
 // job's own container (the same mounts: its --cwd only), then commits the same way.
 // landTargetWhy: why the Mac's git may not check out, merge or reset into repo's work tree (a data repo, or any tree a
 // container writes, or a contained job's folders), or undefined. landJob and makeWorktree refuse such a repo first, and
-// the mount lint (workers/mountlint-check.mjs) calls this on every tree a container mounts read-write.
+// the mount lint (workers/mountlint-check.ts) calls this on every tree a container mounts read-write.
 export const landTargetWhy = (repo, home = homedir()) => {
 	if (!repo) return "no repo";
 	const d = dataRootOf(repo, home);
@@ -1714,7 +1714,7 @@ export const fromClean = (repo, dir, args, opts = {}) => {
 // ---- A contained job's own git dir ----
 // A contained job never mounts any part of a repo's .git: the Mac makes it a git dir of its own at set time (jobGitDir:
 // <home>/contained/<id>/git, a bare repo seeded by fresh() from the repo's HEAD sha, so no hardlink, alternate or shared
-// object), and its worktree is a checkout of that (workers/jobs.mjs makeWorktree). The container mounts that git dir
+// object), and its worktree is a checkout of that (workers/jobs.ts makeWorktree). The container mounts that git dir
 // and the worktree read-write, nothing else of any repo (workers/contained). Everything in the job's git dir is then the
 // container's word, so the Mac never runs git in it (nor in the worktree) and never writes into it; it reads it three
 // ways only:

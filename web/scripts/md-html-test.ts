@@ -1,5 +1,5 @@
-// Checks the fixture (scripts/fixtures/md-html.md) through md2html (the PDF's renderer) and share/build.mjs (via a stub
-// server): flex styles survive, nothing script-like does, the image renders. Run: node web/scripts/md-html-test.mjs
+// Checks the fixture (scripts/fixtures/md-html.md) through md2html (the PDF's renderer) and share/build.ts (via a stub
+// server): flex styles survive, nothing script-like does, the image renders. Run: node web/scripts/md-html-test.ts
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -30,7 +30,7 @@ const check = (name, html) => {
 	console.log(`${name}: ${Object.values(tests).every(Boolean) ? "ok" : "FAILED"}`);
 };
 
-const md2html = execFileSync(process.execPath, [join(here, "md2html.mjs")], { input: source, cwd: join(root, "web"), encoding: "utf8" });
+const md2html = execFileSync(process.execPath, [join(here, "md2html.ts")], { input: source, cwd: join(root, "web"), encoding: "utf8" });
 check("md2html", md2html);
 
 // The viewer's chain (Prose.tsx viewerMarkdown: remarkGfm, rehypeRaw + rehypeSanitize(htmlSchema) + rehypeFragmentLinks, htmlRemarkRehype), rendered the same way.
@@ -47,7 +47,7 @@ const server = createServer((req, res) => {
 }).listen(0);
 await new Promise((r) => server.once("listening", r));
 try {
-	await new Promise((ok, fail) => execFile(process.execPath, [join(root, "share/build.mjs"), "999999"], { env: { ...process.env, LOG_URL: `http://localhost:${server.address().port}` } }, (e, out, err) => (e ? fail(new Error(err || e.message)) : ok(out))));
+	await new Promise((ok, fail) => execFile(process.execPath, [join(root, "share/build.ts"), "999999"], { env: { ...process.env, LOG_URL: `http://localhost:${server.address().port}` } }, (e, out, err) => (e ? fail(new Error(err || e.message)) : ok(out))));
 	const shared = readFileSync(join(root, "share/out/999999/index.html"), "utf8");
 	// The page's own <script>s (live poll, feedback) are expected; the fixture's alert(1) is not.
 	check("share", shared);

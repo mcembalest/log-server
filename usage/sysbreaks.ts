@@ -4,7 +4,7 @@
 // later input (calls after a thread's first) and prefix breaks (calls whose cache read fell below 90% of the previous
 // call's cached prefix, within the 1h cache life and without a compaction in between).
 // node usage/sysbreaks.mjs [days=14]
-import { assistants, compactions, isQuota, open, PATHS, PUBLISHED } from "./audit/lib.mjs";
+import { assistants, compactions, isQuota, open, PATHS, PUBLISHED } from "./audit/lib.ts";
 
 const days = Number(process.argv[2] ?? 14);
 const since = Date.now() - days * 86_400_000;

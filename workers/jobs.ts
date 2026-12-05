@@ -13,17 +13,17 @@ import { constants as fsc, existsSync, mkdirSync, readFileSync, rmSync, writeFil
 import { homedir } from "node:os";
 import { logHome, worktreeRoot } from "../server/places.ts";
 import { basename, dirname, join } from "node:path";
-import { dataRootOf } from "./safegit.mjs";
-import { acquireDirLock, containerName, realOr, short, tilde, trustWorktree, untrustWorktree } from "./jobs-shared.mjs";
-import { ADDR, briefName, briefsDir, describe, guard, jobId, moveBriefs, openStore, readBrief, readRegular, readWaits, relTo, repoOf, resend, sameFormula, shownOutcome, stopJob, todoGuard, todoRefusal } from "./jobs-store.mjs";
-import { modelShown } from "./jobs-usage.mjs";
-import { dataFormula, dataMounts, landJob, makeDataJob, makeWorktree, revertData, unmakeWorktree, worktreeFormula } from "./jobs-worktree.mjs";
-import { JOB_ID, cleanupJob, installHook, jobsFile, reposOf, tidyContainers, tidyWorktrees, toplevel, trailer, why } from "./jobs-lifecycle.mjs";
-export { ADDR, BRIEF_MAX, FAIL, FINAL, OK, TODO_SET_MS, WORKING, briefCommit, briefIn, briefsDir, describe, failStreak, filesOf, guard, handleJobs, heartbeat, isMessage, jobId, liveAgent, moveBriefs, neverStarted, openStore, parseMacros, partlyRun, readBrief, readWaits, refsOf, resend, sameFormula, sharedFiles, shownOutcome, stopJob, todoGuard, todoOf, todoRefusal, uncommitted, withJobTrailer, workingJobs } from "./jobs-store.mjs";
-export { PRICES, SET_SLACK, joinUsage, markOf, modelOf, modelShown, price, resultFrom, transcriptResult } from "./jobs-usage.mjs";
-export { REVERT_WRITER, branchOf, dataCwd, dataFormula, dataJobFile, dataMounts, heldDataDirs, landData, landJob, makeDataJob, makeWorktree, revertData, unmakeWorktree, worktreeFormula } from "./jobs-worktree.mjs";
-export { TIDY_AFTER, TIDY_CONTAINER_AFTER, agentMayLive, agentPidLives, cleanupJob, commitsOf, committingJob, handleWhy, heldBy, hookText, installHook, isCheckerRecord, settledCheckerRemoved, jobBrowsers, mayRun, reposOf, residueOf, stillAgent, tidyContainers, tidyWorktrees, traceJob, why } from "./jobs-lifecycle.mjs";
-export { CONTAINER, acquireDirLock, claudeConfig, containerName, containerOf, dataChanged, isTrusted, removeContainer, repoLockPath, runningContainers, scratchOf, trustWorktree, untrustWorktree, withDirLock, withLock } from "./jobs-shared.mjs";
+import { dataRootOf } from "./safegit.ts";
+import { acquireDirLock, containerName, realOr, short, tilde, trustWorktree, untrustWorktree } from "./jobs-shared.ts";
+import { ADDR, briefName, briefsDir, describe, guard, jobId, moveBriefs, openStore, readBrief, readRegular, readWaits, relTo, repoOf, resend, sameFormula, shownOutcome, stopJob, todoGuard, todoRefusal } from "./jobs-store.ts";
+import { modelShown } from "./jobs-usage.ts";
+import { dataFormula, dataMounts, landJob, makeDataJob, makeWorktree, revertData, unmakeWorktree, worktreeFormula } from "./jobs-worktree.ts";
+import { JOB_ID, cleanupJob, installHook, jobsFile, reposOf, tidyContainers, tidyWorktrees, toplevel, trailer, why } from "./jobs-lifecycle.ts";
+export { ADDR, BRIEF_MAX, FAIL, FINAL, OK, TODO_SET_MS, WORKING, briefCommit, briefIn, briefsDir, describe, failStreak, filesOf, guard, handleJobs, heartbeat, isMessage, jobId, liveAgent, moveBriefs, neverStarted, openStore, parseMacros, partlyRun, readBrief, readWaits, refsOf, resend, sameFormula, sharedFiles, shownOutcome, stopJob, todoGuard, todoOf, todoRefusal, uncommitted, withJobTrailer, workingJobs } from "./jobs-store.ts";
+export { PRICES, SET_SLACK, joinUsage, markOf, modelOf, modelShown, price, resultFrom, transcriptResult } from "./jobs-usage.ts";
+export { REVERT_WRITER, branchOf, dataCwd, dataFormula, dataJobFile, dataMounts, heldDataDirs, landData, landJob, makeDataJob, makeWorktree, revertData, unmakeWorktree, worktreeFormula } from "./jobs-worktree.ts";
+export { TIDY_AFTER, TIDY_CONTAINER_AFTER, agentMayLive, agentPidLives, cleanupJob, commitsOf, committingJob, handleWhy, heldBy, hookText, installHook, isCheckerRecord, settledCheckerRemoved, jobBrowsers, mayRun, reposOf, residueOf, stillAgent, tidyContainers, tidyWorktrees, traceJob, why } from "./jobs-lifecycle.ts";
+export { CONTAINER, acquireDirLock, claudeConfig, containerName, containerOf, dataChanged, isTrusted, removeContainer, repoLockPath, runningContainers, scratchOf, trustWorktree, untrustWorktree, withDirLock, withLock } from "./jobs-shared.ts";
 
 // ---- The command line (the rexcel script) ----
 // node jobs.mjs queue ADDR FORMULA [--cwd DIR] [--model M] [--name NAME] [--task FILE] [--todo ID]: `rexcel set` writes the job's

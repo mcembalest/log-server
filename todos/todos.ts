@@ -26,8 +26,8 @@ import { logHome } from "../server/places.ts";
 import { DatabaseSync } from "node:sqlite";
 import { defineDoc, defineTool } from "@earendil-works/pi-durable";
 import { MAIN, ORGANS } from "../server/organs.ts";
-import { taskTitle } from "../workers/sheet.mjs";
-import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, stagedGitAsync } from "../workers/safegit.mjs";
+import { taskTitle } from "../workers/sheet.ts";
+import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, stagedGitAsync } from "../workers/safegit.ts";
 
 export const Todos = defineDoc({
 	kind: "log.todos",

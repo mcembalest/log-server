@@ -1,7 +1,7 @@
 // Checks web/src/lib/view.ts's client side with a fake localStorage and fetch (node strips the types):
 // a lazily-loaded view's adopt seeds the server from the old key and removes it; a startup GET answering after a newer
 // local PUT doesn't snap the view back.
-//   node web/scripts/view-client.mjs
+//   node web/scripts/view-client.ts
 import assert from "node:assert/strict";
 
 const store = new Map();

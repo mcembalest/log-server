@@ -6,11 +6,11 @@ import { logHome, worktreeRoot } from "../server/places.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withJobTrailer } from "./container/trailer.mjs";
-import { checkoutWhy, dataCommit, dataRootOf, dataRoots, drop, fetchShas, fresh, fromClean, git as sgit, isGitName, jobGitDir, jobRef, landTargetWhy, mainBranch, poison, poisonWhy, readIn, refSha, rmJobDir, stagedGit, treeHashes, worktreeDirty } from "./safegit.mjs";
+import { checkoutWhy, dataCommit, dataRootOf, dataRoots, drop, fetchShas, fresh, fromClean, git as sgit, isGitName, jobGitDir, jobRef, landTargetWhy, mainBranch, poison, poisonWhy, readIn, refSha, rmJobDir, stagedGit, treeHashes, worktreeDirty } from "./safegit.ts";
 import { createHash } from "node:crypto";
-import { acquireDirLock, dataChanged, dirtyWorktree, git, realOr, removeContainer, short, tilde, untrustWorktree, withLock } from "./jobs-shared.mjs";
-import { OK, briefCommit, briefFor, isChecker, openStore } from "./jobs-store.mjs";
-import { cleanupJob } from "./jobs-lifecycle.mjs";
+import { acquireDirLock, dataChanged, dirtyWorktree, git, realOr, removeContainer, short, tilde, untrustWorktree, withLock } from "./jobs-shared.ts";
+import { OK, briefCommit, briefFor, isChecker, openStore } from "./jobs-store.ts";
+import { cleanupJob } from "./jobs-lifecycle.ts";
 
 // ---- Worktrees (rexcel set --worktree, rexcel land, rexcel tidy) ----
 // An agent job set with --worktree works in its own git worktree, <root>/<repo>-<id> on branch job/<id>, made from the
@@ -59,7 +59,7 @@ export const makeWorktree = (job, root = worktreeRoot(), { contained = false, ho
 	if (!add.ok) return { error: `git worktree add failed: ${add.err}` };
 	return { repo, worktree, branch, base: base.out, ...(copied && { briefCopy: copied }) };
 };
-// A contained job's own git dir (workers/safegit.mjs has the why and the audit): a bare repo at
+// A contained job's own git dir (workers/safegit.ts has the why and the audit): a bare repo at
 // <home>/contained/<id>/git that the Mac makes now, before any container exists, by fetching shas from the repo into an
 // empty repo (the pack protocol: no hardlinks, alternates or shared objects), with the repo's checked-out branch at its
 // HEAD, plus every job/<id> branch the brief or formula names, so it can cherry-pick them. job/<id> starts at the repo's
@@ -212,7 +212,7 @@ const dirtyPaths = (dir) => {
 };
 // Land a worktree job: { ok, commit, onto, count, reason }. Records the outcome on the job (landed, or a "land" event).
 // `rexcel land` is this. It never runs git in the job's worktree, nor reads history from git state a contained job can
-// write (workers/safegit.mjs): it refuses a repo with a replace ref, grafts, alternates or a
+// write (workers/safegit.ts): it refuses a repo with a replace ref, grafts, alternates or a
 // shallow file (poison); the rebase is done in a fresh repo holding main's sha and the tip, fetched by sha and hashed on
 // arrival; the rebased commits are fetched into the repo from there, and main fast-forwards with its objects read from
 // the fresh repo only (fromClean). A contained job (gitDir: its own git dir) has its container stopped first (it went at
@@ -358,7 +358,7 @@ export const landJob = (store, job, at = Date.now()) => {
 	return r;
 };
 // ---- Data-repo jobs ----
-// A job whose --cwd is in ~/Artifacts (workers/safegit.mjs dataRootOf) is a data-repo job: no worktree, no
+// A job whose --cwd is in ~/Artifacts (workers/safegit.ts dataRootOf) is a data-repo job: no worktree, no
 // git dir, nothing ever checked out. Its container (workers/contained) mounts the repo's root read-write, whole, with
 // its .git covered by an empty folder (dataMounts; no subfolder is a mount source, the --cwd is only
 // the working folder); it writes the files in place, so the mount decides. At set
@@ -421,7 +421,7 @@ export const makeDataJob = (job, { home = logHome() } = {}) => {
 // { why }. The data repo's root, whole, read-write (as the Mac's threads have it), and its .git covered by
 // the job's empty folder (<log home>/contained/<id>/empty) read-only. Never a subfolder: a subfolder's parent is the threads'
 // to write, so it could be swapped for a symlink after any check and before the run. The --cwd is only the container's working folder. workers/contained checks every source against
-// the fixed list (workers/mountlist.mjs) just before the run.
+// the fixed list (workers/mountlist.ts) just before the run.
 export const dataMounts = (job, home = homedir(), lh = logHome()) => {
 	const d = job?.data;
 	if (!d?.repo || !d.cwd || !job.id) return { why: "no data-repo job" };

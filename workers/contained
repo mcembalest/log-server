@@ -12,12 +12,12 @@
 #   the job's own git dir, read-write (the record's gitDir: <home>/contained/<id>/git, a bare repo the Mac made at set
 #     time from the repo's HEAD sha, which the worktree is a checkout of). Nothing of the repo's .git,
 #     not even read-only, nor of any other repo's: the Mac reads the job's git dir only by ref file and pack protocol
-#     from its objects, never runs git in it, and removes it with rmSync (workers/safegit.mjs: the audit of each path);
+#     from its objects, never runs git in it, and removes it with rmSync (workers/safegit.ts: the audit of each path);
 #   the brief, read-only (a copy, in a folder of its own: a single file can't be mounted; made without following a
 #     symlink); one from ~/Workers/briefs is also in the worktree as briefs/X, committed by rexcel set;
 #   ~/.claude/projects/<the worktree's folder>, read-write: the transcript, where log's watcher reads it (tokens, DONE:);
 #   log's node_modules, read-only, at <worktree>/node_modules (a worktree job and a checker): its source
-#     is the one fixed entry ~/Code/log/node_modules (workers/mountlist.mjs nodeModules), derived from nothing in the
+#     is the one fixed entry ~/Code/log/node_modules (workers/mountlist.ts nodeModules), derived from nothing in the
 #     worktree, its .git file or the record; a worktree that already has a node_modules (file, folder or symlink) is
 #     refused. A data-repo job doesn't get it;
 #   a scratch folder, /scratch (<home>/contained/<id>/scratch, removed by rexcel tidy once the job closed);
@@ -26,8 +26,8 @@
 # dir: instead of those two, the data repo's root, whole, read-write, with its .git covered by an empty folder read-only
 # (jobs.mjs dataMounts, as the Mac's threads have it); its --cwd is only its working folder. The rest as
 # below. The Mac commits what it changed under its --cwd when it ends (jobs.mjs landData).
-# Every mount source is in the fixed list (workers/mountlist.mjs), checked by realpath just before
-# `container run`, and no folder on any source's way is one a container writes (the mount lint, workers/mountlint-check.mjs), so none
+# Every mount source is in the fixed list (workers/mountlist.ts), checked by realpath just before
+# `container run`, and no folder on any source's way is one a container writes (the mount lint, workers/mountlint-check.ts), so none
 # can be swapped for a symlink between the check and the run.
 # HOME is the Mac's home path, holding only those mounts: ~/.log, ~/Library/Keychains, ~/Code/... aren't there.
 # The credential: CLAUDE_CODE_OAUTH_TOKEN, read inline from the Keychain item log-worker-claude (a `claude setup-token`
@@ -47,7 +47,7 @@ job=${1:-}
 H=$(cd "$(dirname "$job")/.." && pwd -P) # the home whose jobs/ holds the record
 shift
 # The one --settings object (as engine.lua AGENT's) also carries Claude Code hooks (
-# workers/hooks.mjs): each event appends its stdin payload plus _ts (ms) as one line to /scratch/hook-events.jsonl
+# workers/hooks.ts): each event appends its stdin payload plus _ts (ms) as one line to /scratch/hook-events.jsonl
 # (<home>/contained/<id>/scratch on the Mac), which events.mjs reads onto the job's record and decides on. Tiny and
 # silent: exit 0 always, 5 s timeout, stderr dropped, nothing on stdout; jq is in the image. Built with jq here; without it, no hooks.
 hookcmd='jq -c "._ts=(now*1000|floor)" >> /scratch/hook-events.jsonl 2>/dev/null; exit 0'
@@ -127,7 +127,7 @@ unset tok
 # The transcript folder: Claude Code's name for the working folder (every character not a letter or digit as "-").
 proj=$HOME/.claude/projects/$(printf %s "$wt" | tr -c 'a-zA-Z0-9' -)
 mkdir -p "$proj" "$H/contained/$id/scratch" "$H/contained/$id/brief"
-# The git staging tree ($H/gitstage, workers/safegit.mjs stageRoot) is the Mac's alone: refuse to start
+# The git staging tree ($H/gitstage, workers/safegit.ts stageRoot) is the Mac's alone: refuse to start
 # if any folder this job mounts is in it or holds it.
 st=$H/gitstage
 for p in "${chk[@]}" "$H/contained/$id/brief"; do
@@ -144,7 +144,7 @@ chk+=(rw "$proj" rw "$H/contained/$id/scratch")
 # folder the Mac made and filled before the set (the brief with its digest, a copy of UI.md, the database copy), under
 # <home>/vetdb, which no container writes. That one folder, read-only, at /vetdb and at its own path (where the
 # formula's note names the brief); never the night's or vetdb. Not one log's shell set (the record's origin), and the
-# folder's name must be the record's name (workers/mountlist.mjs vetdbOf, which the check below holds it to).
+# folder's name must be the record's name (workers/mountlist.ts vetdbOf, which the check below holds it to).
 vd=
 jn=$(jq -r '.name // empty' "$job"); org=$(jq -r '.origin // empty' "$job")
 if [ -n "$brief" ] && [ -z "$org" ] && [[ $brief =~ /vetdb/([0-9]{4}-[0-9]{2}-[0-9]{2})/([A-Za-z0-9][A-Za-z0-9._-]*)/brief\.md$ ]] && [ "${BASH_REMATCH[2]}" = "$jn" ]; then
@@ -160,7 +160,7 @@ if [ -n "$brief" ] && [ -z "$vd" ]; then
   esac
 fi
 
-# Every source from the fixed list (workers/mountlist.mjs: realpath equal to its entry), or no run.
+# Every source from the fixed list (workers/mountlist.ts: realpath equal to its entry), or no run.
 env -u CLAUDE_CODE_OAUTH_TOKEN "$NODE" "$(dirname "$0")/mountlist.mjs" check job --job "$job" "${chk[@]}" || fail "$job: a mount source is not in the fixed list; nothing started"
 
 "$C" rm -f "$name" > /dev/null 2>&1 # one left from an earlier start of this job

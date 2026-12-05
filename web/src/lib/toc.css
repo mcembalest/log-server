@@ -1,5 +1,5 @@
 /* Table of contents: Tufte, no box, fill or border. Shared by the viewer (Prose.tsx) and the share
-   (share/build.mjs inlines it). toc.js sets data-toc="side" (room beside the column) or "fold" on the div; with neither
+   (share/build.ts inlines it). toc.js sets data-toc="side" (room beside the column) or "fold" on the div; with neither
    (no script) the fold shows. --toc-on / --toc-off: the current link's colour and the rest's, set by the page. */
 .toc { font: 12px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
 .toc ul { list-style: none; margin: 0; padding: 0; }

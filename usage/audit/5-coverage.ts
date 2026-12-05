@@ -1,11 +1,11 @@
 // Check 5: what costs money and isn't counted. log's own paths (compaction, threads, codemode models, night, events,
 // updates) and the workers' Claude Code sessions (~/.claude/projects/**/*.jsonl, message.usage), priced with the same
 // published table (lib.mjs). Read-only.
-// node usage/audit/5-coverage.mjs [port]
+// node usage/audit/5-coverage.ts [port]
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
-import { abortedCalls, assistants, compactions, DAY, HOME, ledger, localMidnight, open, PATHS, price, PUBLISHED, REAL_HOME, usd, verdict } from "./lib.mjs";
+import { abortedCalls, assistants, compactions, DAY, HOME, ledger, localMidnight, open, PATHS, price, PUBLISHED, REAL_HOME, usd, verdict } from "./lib.ts";
 
 const port = process.argv[2] ?? process.env.REXCEL_PORT ?? 4747;
 const now = Date.now();
@@ -65,7 +65,7 @@ const modelCallsIn = (f) => {
 };
 const docsSh = `${REAL_HOME}/Ref/software/rex/update.sh`;
 const shCalls = existsSync(docsSh) && /claude|anthropic/i.test(readFileSync(docsSh, "utf8"));
-console.log(`notes into log: ${JSON.stringify(kinds)}; model calls in code: night.mjs ${modelCallsIn("night.mjs")}, events.mjs ${modelCallsIn("workers/events.mjs")}, rex docs update.sh ${shCalls}`);
+console.log(`notes into log: ${JSON.stringify(kinds)}; model calls in code: night.mjs ${modelCallsIn("night.mjs")}, events.mjs ${modelCallsIn("workers/events.ts")}, rex docs update.sh ${shCalls}`);
 db.close();
 
 // --- Workers: Claude Code sessions ---

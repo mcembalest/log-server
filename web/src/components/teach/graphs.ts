@@ -1,18 +1,18 @@
 // How Log works' pictures as graphs: names, the real flows between them, and the order things travel them. No
-// coordinates: ELK lays every picture out (./layout.mjs writes ./layout.json, check.mjs fails if it is stale or if a
+// coordinates: ELK lays every picture out (./layout.mjs writes ./layout.json, check.ts fails if it is stale or if a
 // picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes: proper diagram
 // software, nothing hand-rolled.
 //
 // Show, don't describe: a picture is names, plain verbs on its edges, and the
 // motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
-// result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
+// result's names), and check.ts fails on a title or a non-mono sub over 3 words. If a picture needs words to make
 // sense, fix its names and edges. Up is purpose: the user is the first partition, on top. An edge is a real flow, in its
 // direction, with a plain verb where a reader would otherwise guess; its part (./parts.ts) holds the file#symbol, and
 // depth (a lifecycle's other actions, its invariants) is in the part modals, a tap away. trip: the edge's
 // place in the story, so its dot plays in order (equal numbers play together); back: a trip the other way along a
 // two-way edge. The one accent: the dots, and what the user sees (sees).
 //
-// Data only (Node imports this file for layout.mjs and check.mjs, stripping the types): no imports, no JSX.
+// Data only (Node imports this file for layout.ts and check.ts, stripping the types): no imports, no JSX.
 
 export type GNode = {
   id: string
@@ -56,7 +56,7 @@ export type Graph = {
   groups?: GGroup[]
 }
 
-// A TLA+ action, as drawn: check.mjs finds each in its spec (parts.ts SPECS; "job" unless named).
+// A TLA+ action, as drawn: check.ts finds each in its spec (parts.ts SPECS; "job" unless named).
 const act = (name: string, spec = "job") => (void spec, name)
 
 // Type, in the 440-unit frame: 14 units is 11px at 390.
@@ -132,9 +132,9 @@ const ref: Graph = {
     { from: "scan", to: "files", label: "scans", part: "ref/scans", trip: 1 },
     // ev: log.ts:preamble (fetch a source when the work needs it, into ~/Ref)
     { from: "log", to: "files", label: "sources", part: "ref/log", trip: 2 },
-    // ev: scripts/ref-catalog.mjs:records (set and rm change one ref-catalog record)
+    // ev: scripts/ref-catalog.ts:records (set and rm change one ref-catalog record)
     { from: "log", to: "catalog", label: "sets", part: "ref/sets", trip: 3 },
-    // ev: scripts/ref-catalog.mjs:render
+    // ev: scripts/ref-catalog.ts:render
     { from: "catalog", to: "readme", label: "renders", dotted: true, part: "ref/renders", trip: 4 },
     // ev: ref/files.ts:handleFiles serves GET /api/dir; web/src/components/Library.tsx:fromReadme reads ~/Ref
     { from: "files", to: "view", label: "opens", part: "ref/files", trip: 5 },
@@ -315,15 +315,15 @@ const workers: Graph = {
     { from: "asker", to: "macros", label: "sets", straight: true, part: "workers/set", trip: 2 },
     // ev: workers/engine.lua:settled
     { from: "macros", to: "cel", label: "runs", straight: true, part: "workers/runs", trip: 3 },
-    // ev: workers/events.mjs:startEvents
+    // ev: workers/events.ts:startEvents
     { from: "log", to: "cel", label: "follows", part: "workers/log", trip: 4 },
-    // ev: workers/jobs-store.mjs:openStore
+    // ev: workers/jobs-store.ts:openStore
     { from: "log", to: "jobs", label: "writes", part: "workers/jobs", trip: 5 },
     // ev: log.ts:deliver (a note goes to the thread that set the job)
     { from: "log", to: "asker", label: "a job note", part: "workers/notes", trip: 5 },
     // ev: rexcel:set_formula (the job works on its branch job/<id>)
     { from: "cel", to: "branch", label: "commits", straight: true, part: "workers/agent", trip: 6 },
-    // ev: workers/jobs-worktree.mjs:landJob; log.ts#rexcel (the thread that set the job lands it)
+    // ev: workers/jobs-worktree.ts:landJob; log.ts#rexcel (the thread that set the job lands it)
     { from: "branch", to: "main", label: "lands", straight: true, part: "workers/land", trip: 7 },
   ],
 }

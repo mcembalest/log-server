@@ -1,8 +1,8 @@
 ---- MODULE RecordRace ----
 \* Models concurrent read-modify-write on $HOME/jobs/<id>.json and worktree/gitDir across:
-\*   - landJob (workers/jobs-worktree.mjs:245-378)
-\*   - cleanupJob (workers/jobs-lifecycle.mjs:135-257), triggered by events.mjs:722-741 (unContain)
-\*   - joinNow (workers/events.mjs:1316-1332), triggered at close and 60s later (events.mjs:1336)
+\*   - landJob (workers/jobs-worktree.ts:245-378)
+\*   - cleanupJob (workers/jobs-lifecycle.ts:135-257), triggered by events.mjs:722-741 (unContain)
+\*   - joinNow (workers/events.ts:1316-1332), triggered at close and 60s later (events.mjs:1336)
 \* Also tests a "fixed" mode where cleanupJob/landJob take a per-job lock and save() merges fields.
 EXTENDS Naturals
 

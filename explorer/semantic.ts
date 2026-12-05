@@ -32,7 +32,7 @@ function run({ dbPath, storePath, thread, compute }) {
 	if (prev) return prev;
 	const job = { done: 0, total: 0 };
 	job.promise = new Promise((ok, fail) => {
-		const w = new Worker(new URL("./semantic-work.mjs", import.meta.url), { workerData: { dbPath, storePath, thread, port: PORT, compute } });
+		const w = new Worker(new URL("./semantic-work.ts", import.meta.url), { workerData: { dbPath, storePath, thread, port: PORT, compute } });
 		w.on("message", async (m) => {
 			if (m.type === "server") { await server(); w.postMessage("ready"); }
 			else if (m.type === "progress") Object.assign(job, m);

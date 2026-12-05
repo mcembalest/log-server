@@ -3,8 +3,8 @@
 // partitions (the user first), and ELK computes every box, bend and label position. ELK is deterministic (a fixed seed), so
 // the same graphs give the same file, and check.mjs fails when layout.json is stale.
 //
-//   node web/src/components/teach/layout.mjs          rewrite layout.json
-//   import { layoutAll } from "./layout.mjs"          the layouts, for check.mjs
+//   node web/src/components/teach/layout.ts          rewrite layout.json
+//   import { layoutAll } from "./layout.ts"          the layouts, for check.mjs
 //
 // Run at build time, not in the browser: elkjs is 1.6 MB, and the pictures don't change between builds.
 import { readFileSync, writeFileSync } from "node:fs"

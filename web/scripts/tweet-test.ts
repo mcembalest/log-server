@@ -1,4 +1,4 @@
-// pieces() decodes X's HTML entities after splitting by facet indices. Run: node web/scripts/tweet-test.mjs
+// pieces() decodes X's HTML entities after splitting by facet indices. Run: node web/scripts/tweet-test.ts
 import { pieces } from "../src/lib/tweet.ts";
 let bad = 0;
 const eq = (name, got, want) => {

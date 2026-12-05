@@ -16,7 +16,7 @@
 // - daily (dailySource): params {at: "HH:MM" local, label}; due once per local day at or after `at` (the cursor holds the last round's
 //   day, newest entry id and time, so a restart doesn't refire). Every day one latent `[event · daily round]` note: a wake against the
 //   thread's goals (its standing asks, the todos it owns, its memo), with what arrived since its previous round when anything did
-//   Rows come from scripts/organ-daily-seed.mjs (organs and every thread with goals); a thread may also add its own wakes.
+//   Rows come from scripts/organ-daily-seed.ts (organs and every thread with goals); a thread may also add its own wakes.
 // - software (softwareSource, updateSoftware): params {tool}; each poll (default every 1d) runs ~/Ref/software/<tool>/update.sh
 //   in a temp copy, diffs it against the folder, swaps it in, and for a change writes /media/software-<tool>-DATE-HHMM.md (files,
 //   diffstat, the diff cut at 200 lines) and returns one event; no change, no event; a failed script swaps nothing, is reduced to

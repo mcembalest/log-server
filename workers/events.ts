@@ -61,14 +61,14 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { byKey, del, dropOlder, get as getRecord, set as setRecord } from "../server/state.ts";
-import { gitOut as sgitOut, jobRef } from "./safegit.mjs";
-import { readHooks, turnOf } from "./hooks.mjs";
-import { CONTAINER, containerName, describe, failStreak, FINAL, jobId, joinUsage, modelOf, openStore, parseMacros, partlyRun, refsOf, resultFrom, TODO_SET_MS, traceJob, transcriptResult } from "./jobs.mjs";
+import { gitOut as sgitOut, jobRef } from "./safegit.ts";
+import { readHooks, turnOf } from "./hooks.ts";
+import { CONTAINER, containerName, describe, failStreak, FINAL, jobId, joinUsage, modelOf, openStore, parseMacros, partlyRun, refsOf, resultFrom, TODO_SET_MS, traceJob, transcriptResult } from "./jobs.ts";
 
 const BATCH_MS = 5_000;
 const TICK_MS = 15_000;
 const NO_STATUS_MS = 90_000;
-const JOBS_MJS = new URL("./jobs.mjs", import.meta.url).pathname; // a data-repo job's commit: jobs.mjs land
+const JOBS_MJS = new URL("./jobs.ts", import.meta.url).pathname; // a data-repo job's commit: jobs.mjs land
 const CONTAIN_GRACE_MS = 10_000; // a closed contained job's container lives this long after (unContain)
 const DAY_MS = 86_400_000;
 // Record fields written by others (rexcel land, cleanupJob, tidy, revert, --replace, rexcel fix) after the watcher read

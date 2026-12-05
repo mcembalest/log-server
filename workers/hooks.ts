@@ -19,7 +19,7 @@
 // try, only known fields of the right type are kept, and no payload value is ever a path, a command or code.
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
-import { scratchOf } from "./jobs-shared.mjs";
+import { scratchOf } from "./jobs-shared.ts";
 
 export const HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "Stop", "StopFailure", "PermissionRequest", "Notification", "SessionEnd"];
 export const MAX_KEPT = 2 << 20; // bytes of lines parsed, per job

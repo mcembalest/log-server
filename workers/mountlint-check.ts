@@ -17,24 +17,24 @@
 //       clean       a checkout or rebase in a clean repo fresh() made in the Mac's temp folder: no rw mount at or above it
 //       stage       stagedGit's reset of paths in its own index (work tree: the Mac-only staging tree; a data repo's
 //                   index goes back by syncOut's copy, never a checkout): stageGuard
-//       not-git     a line that names a verb without running git (workers/safegit.mjs reads verbs)
+//       not-git     a line that names a verb without running git (workers/safegit.ts reads verbs)
 // -9 dropped -8's exemption of the data repos (mode "git"): ~/Artifacts pass because no class writes them
 // (landTargetWhy refuses them; the data-repo jobs commit through stagedGit and never check out), not by name.
 // -10 (the parent walk): every mount source of every kind, rw and ro (a job's, a checker's, a data-repo job's, and the
 // worker image's build context, from workers/container/build.sh run against the same fake CLI), is walked up to /: no
 // folder on its way may be inside or equal to any container's rw mount (one that could swap it for a symlink between
-// the check and the run), and every source must be in workers/mountlist.mjs's fixed list (mountlist check, the one
+// the check and the run), and every source must be in workers/mountlist.ts's fixed list (mountlist check, the one
 // workers/contained and build.sh run before theirs). A worktree job's and a checker's node_modules (~/Code/log/node_modules,
 // read-only) are walked too: the fixture home has one, so the walk covers it.
 // Usage:
-//   node workers/mountlint-check.mjs fixture DIR [--extra-rw PATH]... [--extra-ro PATH]... [--job-in DIR] [--code FILE]...
+//   node workers/mountlint-check.ts fixture DIR [--extra-rw PATH]... [--extra-ro PATH]... [--job-in DIR] [--code FILE]...
 //                                       build a fixture home in DIR (HOME must be DIR/home: ~/Code/log and
 //                                       ~/Artifacts real repos, ~/Work/log a link to ~/Code/log, ~/Workers/briefs), run
 //                                       every kind there and lint; --extra-rw / --extra-ro add a planted mount to what
 //                                       the contained job ran with (after the run: workers/contained itself would refuse
 //                                       it, not in the list); --job-in DIR makes DIR the job's worktree root (REXCEL_WORKTREES, so
 //                                       the list takes it); --code FILE adds a file to the Mac code scanned
-//   node workers/mountlint-check.mjs live   the live home: the roots every
+//   node workers/mountlint-check.ts live   the live home: the roots every
 //                                       contained job's mounts sit in (worktrees, <log home>/contained, ~/.claude/projects,
 //                                       and each data repo, where data-repo jobs' --cwd are)
 // Prints one line per violation (and, with -v, every rw path checked and every call site); exit 1 if any.
@@ -141,7 +141,7 @@ const jobRw = (home, logHome, bin, { id, worktree, brief, checks, wtRoot, name, 
 // A data-repo job: workers/contained on a record whose --cwd is a folder of ~/Artifacts (jobs.mjs
 // dataCwd makes its data, as rexcel set does).
 const dataJobRw = async (home, logHome, bin, { id, cwd }) => {
-	const { dataCwd } = await import(join(R, "workers/jobs.mjs"));
+	const { dataCwd } = await import(join(R, "workers/jobs.ts"));
 	mkdirSync(cwd, { recursive: true });
 	const d = dataCwd(cwd);
 	if (d.why) throw new Error(`data-repo job: ${d.why}`);
@@ -167,7 +167,7 @@ const dataJobRw = async (home, logHome, bin, { id, cwd }) => {
 const buildCtx = (home, bin) => {
 	const code = join(home, "Code", "log");
 	mkdirSync(join(code, "workers", "container"), { recursive: true });
-	for (const f of ["workers/container/build.sh", "workers/mountlist.mjs", "places.mjs"]) writeFileSync(join(code, f), readFileSync(join(R, f)));
+	for (const f of ["workers/container/build.sh", "workers/mountlist.ts", "places.mjs"]) writeFileSync(join(code, f), readFileSync(join(R, f)));
 	writeFileSync(join(code, "workers", "container", "Containerfile"), "FROM scratch\n");
 	const runs = join(bin, "runs-build");
 	mkdirSync(runs, { recursive: true });
@@ -181,7 +181,7 @@ const buildCtx = (home, bin) => {
 // kinds: [{ kind (mountlist's), all: [{ mode, src, kind }], ctx }]. Every source's every parent, up to /, must be outside
 // every rw mount of every kind; every source must pass mountlist's check for its kind.
 const walk = async (kinds) => {
-	const { check } = await import(join(R, "workers/mountlist.mjs"));
+	const { check } = await import(join(R, "workers/mountlist.ts"));
 	const bad = [];
 	const rw = kinds.flatMap((k) => k.all.filter((x) => x.mode === "rw").map((x) => ({ ...x, real: real(x.src) })));
 	for (const k of kinds)
@@ -208,7 +208,7 @@ const CODE = () => {
 	add(".", /\.(mjs|js|sh)$|^rexcel$/);
 	add("workers", /\.(mjs|sh|lua)$|^contained$|^gws-guard$/);
 	add("explorer", /\.mjs$/);
-	return [...new Set(out)].filter((f) => f !== "workers/mountlint-check.mjs"); // this lint names the verbs it looks for
+	return [...new Set(out)].filter((f) => f !== "workers/mountlint-check.ts"); // this lint names the verbs it looks for
 };
 const VERBS = "checkout|merge|reset|read-tree|checkout-index|rebase|switch|restore|stash|cherry-pick|revert|am|pull|clone";
 // A JS argv element naming one ("merge" but not "merge-base"; ["worktree", "add"]), or a shell `git … VERB`.
@@ -217,15 +217,15 @@ const SH_WRITERS = [new RegExp(`\\bgit\\b[^|;&#]*?\\s(${VERBS}|worktree add)(?![
 const isShell = (f) => /\.sh$|(^|\/)(rexcel|contained|gws-guard)$/.test(f);
 // The known call sites: file, the line's text, class.
 const SITES = [
-	["workers/jobs-worktree.mjs", /git\(repo, \["worktree", "add", "-b", branch, worktree, start\]\)/, "new"],
-	["workers/jobs-worktree.mjs", /g\(\["worktree", "add", "-q", worktree, branch\]\)/, "new"],
-	["workers/jobs-worktree.mjs", /cg\(\["checkout", "-q", "--detach", tip\]\)/, "clean"],
-	["workers/jobs-worktree.mjs", /cg\(\["rebase", mainSha\]\)/, "clean"],
-	["workers/jobs-worktree.mjs", /fromClean\(repo, c\.dir, \[.*"merge", "--ff-only"/, "land"],
-	["workers/safegit.mjs", /prep\.run\(\["reset", "-q", "--", \.\.\.back/, "stage"],
-	["workers/safegit.mjs", /run\(\["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"\], \{ copy: "none"/, "stage"],
+	["workers/jobs-worktree.ts", /git\(repo, \["worktree", "add", "-b", branch, worktree, start\]\)/, "new"],
+	["workers/jobs-worktree.ts", /g\(\["worktree", "add", "-q", worktree, branch\]\)/, "new"],
+	["workers/jobs-worktree.ts", /cg\(\["checkout", "-q", "--detach", tip\]\)/, "clean"],
+	["workers/jobs-worktree.ts", /cg\(\["rebase", mainSha\]\)/, "clean"],
+	["workers/jobs-worktree.ts", /fromClean\(repo, c\.dir, \[.*"merge", "--ff-only"/, "land"],
+	["workers/safegit.ts", /prep\.run\(\["reset", "-q", "--", \.\.\.back/, "stage"],
+	["workers/safegit.ts", /run\(\["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"\], \{ copy: "none"/, "stage"],
 	["workers/web-build.sh", /sgit -C "\$R" worktree add --detach "\$W\/t" "\$SHA"/, "new"],
-	["workers/safegit.mjs", /const writes = \(opts\.copy \?\? "none"\) !== "none" \|\| \["commit", "add", "reset"/, "not-git"],
+	["workers/safegit.ts", /const writes = \(opts\.copy \?\? "none"\) !== "none" \|\| \["commit", "add", "reset"/, "not-git"],
 ];
 const comment = (l) => /^\s*(\/\/|#|--|\*)/.test(l);
 export const callSites = (files) => {
@@ -248,12 +248,12 @@ export const callSites = (files) => {
 // What each class needs of the code itself (the guard the class relies on is there).
 const codeGuards = () => {
 	const bad = [];
-	const jobs = readFileSync(join(R, "workers/jobs-worktree.mjs"), "utf8");
+	const jobs = readFileSync(join(R, "workers/jobs-worktree.ts"), "utf8");
 	const land = jobs.slice(jobs.indexOf("export const landJob = "), jobs.indexOf("fromClean(repo, c.dir"));
-	if (!/const tw = landTargetWhy\(job\.repo\);\s*if \(tw\)/.test(land)) bad.push("workers/jobs-worktree.mjs landJob: no landTargetWhy(job.repo) refusal before its fast-forward");
+	if (!/const tw = landTargetWhy\(job\.repo\);\s*if \(tw\)/.test(land)) bad.push("workers/jobs-worktree.ts landJob: no landTargetWhy(job.repo) refusal before its fast-forward");
 	const mk = jobs.slice(jobs.indexOf("export const makeWorktree = "), jobs.indexOf('git(repo, ["worktree", "add", "-b"'));
-	if (!/const tw = landTargetWhy\(repo\);\s*if \(tw\) return/.test(mk)) bad.push("workers/jobs-worktree.mjs makeWorktree: no landTargetWhy(repo) refusal before worktree add");
-	if (!/if \(job\.data\) return landData\(store, job, at\);/.test(land)) bad.push("workers/jobs-worktree.mjs landJob: a data-repo job must go to landData (no checkout)");
+	if (!/const tw = landTargetWhy\(repo\);\s*if \(tw\) return/.test(mk)) bad.push("workers/jobs-worktree.ts makeWorktree: no landTargetWhy(repo) refusal before worktree add");
+	if (!/if \(job\.data\) return landData\(store, job, at\);/.test(land)) bad.push("workers/jobs-worktree.ts landJob: a data-repo job must go to landData (no checkout)");
 	return bad;
 };
 
@@ -268,13 +268,13 @@ const treesOf = (p) => {
 };
 const under = (p, root) => p === root || p.startsWith(root.endsWith("/") ? root : `${root}/`);
 const lint = async (rw, sites) => {
-	const { landTargetWhy, stageGuard, stageRoot } = await import(join(R, "workers/safegit.mjs"));
+	const { landTargetWhy, stageGuard, stageRoot } = await import(join(R, "workers/safegit.ts"));
 	const { worktreeRoot } = await import(join(R, "places.mjs"));
 	const { tmpdir } = await import("node:os");
 	const bad = [];
 	for (const s of sites) {
 		if (verbose) console.log(`  git writes a work tree: ${s.file}:${s.line} [${s.cls ?? "UNCLASSIFIED"}] ${s.text}`);
-		if (!s.cls) bad.push(`${s.file}:${s.line}: a Mac git that writes a work tree, of no known class (workers/mountlint-check.mjs SITES): ${s.text}`);
+		if (!s.cls) bad.push(`${s.file}:${s.line}: a Mac git that writes a work tree, of no known class (workers/mountlint-check.ts SITES): ${s.text}`);
 	}
 	const classes = new Set(sites.map((s) => s.cls).filter(Boolean));
 	const roots = { new: [real(worktreeRoot()), real(tmpdir()), "/private/tmp", "/tmp"].map(real), clean: [real(tmpdir())] };
@@ -365,7 +365,7 @@ if (mode === "fixture") {
 	rmSync(bin, { recursive: true, force: true });
 } else if (mode === "live") {
 	const { logHome, worktreeRoot } = await import(join(R, "places.mjs"));
-	const { dataRoots } = await import(join(R, "workers/safegit.mjs"));
+	const { dataRoots } = await import(join(R, "workers/safegit.ts"));
 	const lh = logHome();
 	const rw = [];
 	// Where every contained job's rw mounts sit: its worktree (under the worktree root), its git dir and scratch (under
@@ -381,7 +381,7 @@ if (mode === "fixture") {
 	// the fixed list.
 	const stand = rw.map((x) => ({ ...x, mode: "rw" }));
 	for (const p of [join(lh, "contained", "job-x", "brief"), join(lh, "contained", "job-x", "empty")]) stand.push({ mode: "ro", src: p, dst: p, kind: "contained job (a folder below)" });
-	const { entries, nodeModules } = await import(join(R, "workers/mountlist.mjs"));
+	const { entries, nodeModules } = await import(join(R, "workers/mountlist.ts"));
 	// Every worktree job's and checker's node_modules mount, from the one fixed entry.
 	stand.push({ mode: "ro", src: nodeModules(), dst: "(a worktree's node_modules)", kind: "contained job (log's node_modules)" });
 	// A night routine job's folder: <log home>/vetdb/<night>/<name>, read-only at /vetdb.
@@ -393,7 +393,7 @@ if (mode === "fixture") {
 	bad = [...codeGuards(), ...(await lint(rw, sites)), ...(await walk(kinds))];
 	console.log(`checked ${rw.length} rw paths (live home ${homedir()}) against ${sites.length} Mac git call sites that write a work tree; walked the parents of ${kinds.reduce((n, k) => n + k.all.length, 0)} mount sources`);
 } else {
-	console.error("usage: node workers/mountlint-check.mjs fixture DIR [--extra-rw PATH]... [--extra-ro PATH]... [--job-in DIR] [--code FILE]... [-v] | live [--code FILE]... [-v]");
+	console.error("usage: node workers/mountlint-check.ts fixture DIR [--extra-rw PATH]... [--extra-ro PATH]... [--job-in DIR] [--code FILE]... [-v] | live [--code FILE]... [-v]");
 	process.exit(2);
 }
 for (const b of bad) console.log(`FAIL ${b}`);

@@ -1,6 +1,6 @@
 // CDP checks for the history timeline (lib/timeline.js), in headless Chrome at 1280 and
 // 390 px. The share: scripts/fixtures/timeline.md and two variants (a "~1677" row with no picture plus an extra column; only
-// two rows) are built with share/build.mjs against a stub server and served locally. The viewer (when a vite dev server is
+// two rows) are built with share/build.ts against a stub server and served locally. The viewer (when a vite dev server is
 // given, e.g. http://localhost:5199 proxying a live log): the test artifact (LOG_TEST_ARTIFACT) is opened with its History table wrapped in
 // <div class="timeline"> on the way in (the artifact itself is not changed). Shots go to ~/Workers/shots/timeline-what/.
 // Usage: node scripts/timeline-view.mjs [viewer url]
@@ -57,7 +57,7 @@ const stub = createServer((req, res) => {
 await new Promise((r) => stub.once("listening", r))
 try {
   for (const [, id] of Object.values(variants))
-    await new Promise((ok, no) => execFile(process.execPath, [join(root, "share/build.mjs"), String(id)], { env: { ...process.env, LOG_URL: `http://localhost:${stub.address().port}` } }, (e, o, err) => (e ? no(new Error(err || e.message)) : ok(o))))
+    await new Promise((ok, no) => execFile(process.execPath, [join(root, "share/build.ts"), String(id)], { env: { ...process.env, LOG_URL: `http://localhost:${stub.address().port}` } }, (e, o, err) => (e ? no(new Error(err || e.message)) : ok(o))))
 } finally {
   stub.close()
 }

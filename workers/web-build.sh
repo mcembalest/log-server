@@ -4,7 +4,7 @@
 set -eu
 export PATH="$HOME/.bun/bin:$PATH" # bun isn't on launchd's PATH
 R=$(cd "$(dirname "$0")/.." && pwd -P)
-# Every git here hardened (workers/safegit.mjs HARD_FLAGS): no fsmonitor, hook, external diff, pager,
+# Every git here hardened (workers/safegit.ts HARD_FLAGS): no fsmonitor, hook, external diff, pager,
 # attributes file (or system one), system config or submodule recursion.
 sgit() { GIT_ATTR_NOSYSTEM=1 GIT_CONFIG_NOSYSTEM=1 git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c diff.external= -c core.pager=cat -c submodule.recurse=false -c core.attributesFile=/dev/null -c diff.ignoreSubmodules=all -c protocol.file.allow=never -c core.sshCommand=false -c log.showSignature=false "$@"; }
 SHA=${1:-HEAD}

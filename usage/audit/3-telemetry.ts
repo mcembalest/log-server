@@ -1,7 +1,7 @@
 // Check 3: telemetry's pi.ai.request spans vs pi.assistant usages, call for call, matched by response id.
 // Spans carry usage.input/output/cache_read/cache_write and cost.total (no 1h split). Only the time both exist counts.
-// node usage/audit/3-telemetry.mjs
-import { assistants, compactions, isKey, isQuota, NEON_STEP_USAGE_AT, price, requests, snapshots, usd, verdict } from "./lib.mjs";
+// node usage/audit/3-telemetry.ts
+import { assistants, compactions, isKey, isQuota, NEON_STEP_USAGE_AT, price, requests, snapshots, usd, verdict } from "./lib.ts";
 
 const spans = requests();
 const since = spans[0]?.s ?? Infinity;

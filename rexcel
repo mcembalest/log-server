@@ -340,8 +340,8 @@ unqueue() {
   fi
   wt=$(jq -r '.worktree // empty' "$j"); repo=$(jq -r '.repo // empty' "$j")
   if [ -n "$wt" ] && [ -n "$repo" ]; then
-    "$NODE" "$DIR/workers/jobs.mjs" unmake "$id" # the worktree, and its branch or a contained job's own git dir
-    "$NODE" "$DIR/workers/jobs.mjs" untrust "$wt"
+    "$NODE" "$DIR/workers/jobs.ts" unmake "$id" # the worktree, and its branch or a contained job's own git dir
+    "$NODE" "$DIR/workers/jobs.ts" untrust "$wt"
   fi
   rm -rf "$snap"
   return 0
@@ -423,7 +423,7 @@ stop_() {
   at_shell() { term process "$b" | jq -e '.foreground.argv0 // "" | startswith("-")' > /dev/null; }
   key() { term write "$b" "$(jq -nc --arg d "$1" '{data: $d}')" > /dev/null; }
   settle() { for i in 1 2 3 4 5 6 7 8; do "$@" && return 0; sleep 0.25; done; "$@"; } # up to 2 s
-  ids=$("$NODE" "$DIR/workers/jobs.mjs" stop "$t")
+  ids=$("$NODE" "$DIR/workers/jobs.ts" stop "$t")
   case $? in 0|4) ;; *) return 1 ;; esac
   # A stop is not a settle: the engine (a "stopped" record, block -> when) doesn't run the cel's readers when it goes idle.
   rec_put stopped "$b" "$(($(date +%s) * 1000))"
@@ -445,7 +445,7 @@ stop_() {
   [ -n "$ids" ] && echo "cel($t): $(cut -f1 <<< "$ids" | paste -sd, -) stopped" || echo "cel($t): no open job; interrupted"
   # Each stopped job's own residue goes now its agent is interrupted (jobs.mjs cleanupJob).
   local id
-  for id in $(cut -f1 <<< "$ids"); do "$NODE" "$DIR/workers/jobs.mjs" cleanup "$id" > /dev/null || true; done
+  for id in $(cut -f1 <<< "$ids"); do "$NODE" "$DIR/workers/jobs.ts" cleanup "$id" > /dev/null || true; done
   if working; then echo "! cel($t) still reports working" >&2; return 1; fi
 }
 
@@ -633,7 +633,7 @@ set_() {
     # A folder outside a git repo (~/Workers, say) is refused rather than mounted: containment is a worktree the setter
     # lands after reading it, and a mounted folder would take the agent's edits live (workers/container/README.md).
     # (Through jobs.mjs: safegit's hardened git, which never runs in a folder a container writes.)
-    "$NODE" "$DIR/workers/jobs.mjs" toplevel "${cwd:-$PWD}" > /dev/null 2>&1 || {
+    "$NODE" "$DIR/workers/jobs.ts" toplevel "${cwd:-$PWD}" > /dev/null 2>&1 || {
       echo "? contained: ${cwd:-$PWD} is not in a git repo; a contained job works in a worktree of one. Use --cwd a repo, $ctwhy" >&2; return 1; }
     local cc=${CONTAINER:-$HOME/.local/container/bin/container}
     [ -x "$cc" ] || { echo "? contained: no container CLI at $cc; $ctwhy" >&2; return 1; }
@@ -684,7 +684,7 @@ set_() {
       [ -f "$r" ] && jq -e --arg a "$t" '.addr == $a and (.closed | not)' "$r" > /dev/null 2>&1 && cp -p "$r" "$snap/jobs/"
     done
   fi
-  q=$("$NODE" "$DIR/workers/jobs.mjs" queue "$t" "$f" --cwd "${cwd:-$PWD}" --name "$name" --task "$task" --todo "$todo" ${model:+--model "$model"} ${from:+--from "$from"} ${replace:+--replace} ${wt:+--worktree --rexcel "$lander"} ${ct:+--contained} ${allow:+--allow "$allow"} ${unc:+--uncontained}) || { [ -z "$snap" ] || rm -rf "$snap"; return 1; }
+  q=$("$NODE" "$DIR/workers/jobs.ts" queue "$t" "$f" --cwd "${cwd:-$PWD}" --name "$name" --task "$task" --todo "$todo" ${model:+--model "$model"} ${from:+--from "$from"} ${replace:+--replace} ${wt:+--worktree --rexcel "$lander"} ${ct:+--contained} ${allow:+--allow "$allow"} ${unc:+--uncontained}) || { [ -z "$snap" ] || rm -rf "$snap"; return 1; }
   # A worktree job: its agent opens in the worktree, on the formula jobs.mjs wrote (lines 2 and 3).
   # A data-repo job has no worktree to trust on the Mac: its agent starts in the container, whose own
   # config trusts its folder (workers/container/entry.sh).
@@ -698,11 +698,11 @@ set_() {
     # A new worktree is a git folder Claude Code hasn't trusted (it doesn't inherit its parent's trust); jobs.mjs queue
     # marked it trusted in ~/.claude.json. A running Claude Code may have rewritten the file since: check just before the
     # agent starts, mark it once more if it's gone, and if it's still missing undo it (worktree, branch, record) and refuse.
-    if [ -n "$(untrusted "$cwd")" ]; then "$NODE" "$DIR/workers/jobs.mjs" trust "$cwd"; sleep 0.2; fi
+    if [ -n "$(untrusted "$cwd")" ]; then "$NODE" "$DIR/workers/jobs.ts" trust "$cwd"; sleep 0.2; fi
     if [ -n "$(untrusted "$cwd")" ]; then
       local id; id=$(head -1 <<< "$q")
-      "$NODE" "$DIR/workers/jobs.mjs" unmake "$id"; rm -f "$H/jobs/$id.json" # worktree, branch or the job's own git dir
-      "$NODE" "$DIR/workers/jobs.mjs" untrust "$cwd"
+      "$NODE" "$DIR/workers/jobs.ts" unmake "$id"; rm -f "$H/jobs/$id.json" # worktree, branch or the job's own git dir
+      "$NODE" "$DIR/workers/jobs.ts" untrust "$cwd"
       [ -z "$snap" ] || rm -rf "$snap"
       echo "? couldn't mark the new worktree $cwd trusted in ~/.claude.json (rewritten under it twice); nothing set" >&2
       return 1
@@ -823,13 +823,13 @@ case ${1:-open} in
     # A workbook it just made is sized once the app has shown it (tidy.lua); an existing one only by rexcel tidy.
     if jq -e .created <<< "$out" > /dev/null 2>&1; then sleep 1; tidy; fi
     open -a log ;;
-  tidy) [ "${2:-}" = worktrees ] || tidy; "$NODE" "$DIR/workers/jobs.mjs" tidy ;; # rexcel tidy [worktrees]: the sheet, then old worktrees
-  # land: jobs.mjs landJob, every git call through workers/safegit.mjs (a clean repo, never the .git a container wrote)
-  land) shift; "$NODE" "$DIR/workers/jobs.mjs" land "$@" ;;
+  tidy) [ "${2:-}" = worktrees ] || tidy; "$NODE" "$DIR/workers/jobs.ts" tidy ;; # rexcel tidy [worktrees]: the sheet, then old worktrees
+  # land: jobs.mjs landJob, every git call through workers/safegit.ts (a clean repo, never the .git a container wrote)
+  land) shift; "$NODE" "$DIR/workers/jobs.ts" land "$@" ;;
   # revert: a data-repo job's commit undone (jobs.mjs revertData)
-  revert) shift; "$NODE" "$DIR/workers/jobs.mjs" revert "$@" ;;
-  move-briefs) shift; "$NODE" "$DIR/workers/jobs.mjs" move-briefs "$@" ;; # rexcel move-briefs [REPO]: the briefs left in ~/Code/log/briefs to ~/Workers/briefs
-  why) shift; "$NODE" "$DIR/workers/jobs.mjs" why "$@" ;;
+  revert) shift; "$NODE" "$DIR/workers/jobs.ts" revert "$@" ;;
+  move-briefs) shift; "$NODE" "$DIR/workers/jobs.ts" move-briefs "$@" ;; # rexcel move-briefs [REPO]: the briefs left in ~/Code/log/briefs to ~/Workers/briefs
+  why) shift; "$NODE" "$DIR/workers/jobs.ts" why "$@" ;;
   macro) macro ;;
   log) open -a log ;;
   serve) # restarts the server whenever it exits, so the log can restart itself
@@ -855,8 +855,8 @@ case ${1:-open} in
     exec "$NODE" --no-warnings=ExperimentalWarning "$DIR/log.ts" ;;
   engine) shift; engine "$@" ;;
   worker) shift; worker "$@" ;;
-  jobs) shift; "$NODE" "$DIR/workers/jobs.mjs" ls "$@" ;;
-  fix) shift; "$NODE" "$DIR/workers/jobs.mjs" fix "$@" ;; # rexcel fix ID... [--from THREAD]: the watcher re-reads each record's transcript
+  jobs) shift; "$NODE" "$DIR/workers/jobs.ts" ls "$@" ;;
+  fix) shift; "$NODE" "$DIR/workers/jobs.ts" fix "$@" ;; # rexcel fix ID... [--from THREAD]: the watcher re-reads each record's transcript
   set) shift; set_ "$@" ;;
   help|-h|--help) sed -n '2,/^set -u$/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//' ;; # this file's header: commands, Which model
   cels) frames | jq -r 'keys[]' ;; # rexcel cels: the addresses of the cels in the layout, one a line (night.mjs's beside fallback)
@@ -865,8 +865,8 @@ case ${1:-open} in
   stop) shift
     # stop JOBID: closes that record whatever its outcome (a cel renamed away from it, or none), then its cleanup; no keys.
     if [[ ${1:-} =~ ^[0-9]{8}-[0-9]{6}-[01]*\.[01]*\+*$ ]]; then
-      ids=$("$NODE" "$DIR/workers/jobs.mjs" stop "$1") || { echo "? job $1: no record, or closed already" >&2; exit 1; }
-      "$NODE" "$DIR/workers/jobs.mjs" cleanup "$1" > /dev/null || true; echo "job $1 stopped"; exit 0
+      ids=$("$NODE" "$DIR/workers/jobs.ts" stop "$1") || { echo "? job $1: no record, or closed already" >&2; exit 1; }
+      "$NODE" "$DIR/workers/jobs.ts" cleanup "$1" > /dev/null || true; echo "job $1 stopped"; exit 0
     fi
     t=$(addr "${1:-}") || { echo "usage: rexcel stop ADDR|JOBID" >&2; exit 2; }; stop_ "$t" ;;
   done) shift; done_ "$@" ;;

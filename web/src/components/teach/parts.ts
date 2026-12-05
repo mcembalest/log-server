@@ -2,7 +2,7 @@
 // #teach/<tab>/<part>. A picture names a part by its id (part="todos/gate"); a part's links name more parts, so depth
 // has no limit. A tab's surface is its pictures only: no caption and no hint (graphs.ts).
 //
-// web/src/components/teach/check.mjs imports this file (Node strips the types), so it is data only: no imports but
+// web/src/components/teach/check.ts imports this file (Node strips the types), so it is data only: no imports but
 // types, no JSX. It fails on a part id with no entry, an entry no picture reaches,
 // a dead link, or a code link whose file doesn't exist or doesn't contain its symbol.
 //
@@ -20,7 +20,7 @@ export type Link =
 export type Part = { id: string; name: string; sub?: string; kind?: Kind; lines: string[]; inside?: string[]; links?: Link[] }
 
 // The TLA+ specs a picture draws a lifecycle from (specs/tla). A picture names an action only as act("Name");
-// check.mjs fails on a name its spec doesn't define and, for a spec with `all`, on an action of the spec's Next that is
+// check.ts fails on a name its spec doesn't define and, for a spec with `all`, on an action of the spec's Next that is
 // neither drawn nor linked ({ file: spec, sym: action }) from a part a picture reaches.
 export const SPECS: Record<string, { file: string; all?: boolean }> = {
   job: { file: "specs/tla/JobConform.tla", all: true },
@@ -202,7 +202,7 @@ export const PARTS: Part[] = [
     lines: ["Tweets, sharing and its feedback, reading, scan, the night routine and voice load as plugins; core log runs without them. LOG_PLUGINS picks which load."],
     links: [
       { file: "server/plugins.ts", sym: "createPluginRegistry", does: "the plugin seam" },
-      { file: "plugins/personal.mjs", sym: "personalPlugins", does: "The user's organs" },
+      { file: "plugins/personal.ts", sym: "personalPlugins", does: "The user's organs" },
     ],
   },
 
@@ -252,7 +252,7 @@ export const PARTS: Part[] = [
     id: "ref/log",
     name: "log, workers",
     sub: "add sources, keep the catalog",
-    lines: ["They fetch a source when the work needs it, with a .txt beside each PDF to search, legal free copies only; the catalog entry is set with ref-catalog.mjs, never by hand."],
+    lines: ["They fetch a source when the work needs it, with a .txt beside each PDF to search, legal free copies only; the catalog entry is set with ref-catalog.ts, never by hand."],
     links: [{ part: "ref/sets" }, { part: "ref/free-copies" }, { file: "log.ts", sym: "preamble", does: "the prompt points log at ~/Ref/README.md" }],
   },
   {
@@ -277,10 +277,10 @@ export const PARTS: Part[] = [
   {
     id: "ref/sets",
     name: "sets catalog records",
-    lines: ["node scripts/ref-catalog.mjs set or rm changes one record of the log_state store ref-catalog; render then writes the README from all of them."],
+    lines: ["node scripts/ref-catalog.ts set or rm changes one record of the log_state store ref-catalog; render then writes the README from all of them."],
     links: [
-      { file: "scripts/ref-catalog.mjs", sym: "STORE", does: "the store" },
-      { file: "scripts/ref-catalog.mjs", sym: "records", does: "the records, in order" },
+      { file: "scripts/ref-catalog.ts", sym: "STORE", does: "the store" },
+      { file: "scripts/ref-catalog.ts", sym: "records", does: "the records, in order" },
       { commit: "f1d6128", subject: "ref-catalog: ~/Ref/README.md becomes a view of log_state records" },
     ],
   },
@@ -303,23 +303,23 @@ export const PARTS: Part[] = [
     sub: "a view of the catalog records",
     lines: ["Generated from the ref-catalog records; render refuses to overwrite it if someone edited it by hand since the last render.", "It is a view: the records are the source."],
     links: [
-      { file: "scripts/ref-catalog.mjs", sym: "HEADER", does: "the generated header: edit with the script" },
-      { file: "scripts/ref-catalog.mjs", sym: "render", does: "writes the README from the records" },
+      { file: "scripts/ref-catalog.ts", sym: "HEADER", does: "the generated header: edit with the script" },
+      { file: "scripts/ref-catalog.ts", sym: "render", does: "writes the README from the records" },
       { part: "ref/catalog" },
     ],
   },
   {
     id: "ref/renders",
     name: "renders",
-    lines: ["ref-catalog.mjs render writes ~/Ref/README.md from the records, in their order."],
-    links: [{ file: "scripts/ref-catalog.mjs", sym: "render", does: "the render" }, { part: "ref/readme" }],
+    lines: ["ref-catalog.ts render writes ~/Ref/README.md from the records, in their order."],
+    links: [{ file: "scripts/ref-catalog.ts", sym: "render", does: "the render" }, { part: "ref/readme" }],
   },
   {
     id: "ref/catalog",
     name: "ref-catalog",
     sub: "log_state, a record per entry",
     lines: ["One record per README entry, keyed by its path: its section, its text and its order. Lines that are no entry are kept as notes of their section."],
-    links: [{ file: "scripts/ref-catalog.mjs", sym: "parse", does: "README text into records" }, { part: "ref/sets" }, { part: "log/sqlite" }],
+    links: [{ file: "scripts/ref-catalog.ts", sym: "parse", does: "README text into records" }, { part: "ref/sets" }, { part: "log/sqlite" }],
   },
   {
     id: "ref/reading",
@@ -425,7 +425,7 @@ export const PARTS: Part[] = [
     name: "memory",
     sub: "a table in log.sqlite",
     lines: ["One topic per fact area, grouped by the first part of its path; every version is a row, each citing the entries it rests on.", "Imported from the old git repo, every version byte for byte (2026-11-29)."],
-    links: [{ file: "memory/memtable.ts", sym: "writeTopic", does: "every write is a new row" }, { file: "scripts/memory-rows-check.mjs", does: "the import's proof" }, { part: "log/files" }],
+    links: [{ file: "memory/memtable.ts", sym: "writeTopic", does: "every write is a new row" }, { file: "scripts/memory-rows-check.ts", does: "the import's proof" }, { part: "log/files" }],
   },
   {
     id: "memory/pinned",
@@ -561,7 +561,7 @@ export const PARTS: Part[] = [
     id: "todos/err",
     name: "#ERR",
     lines: ["Failed runs within a day mark the todo #ERR, and a success clears it; the owner thread should then make it a gate."],
-    links: [{ file: "todos/todos.ts", sym: "withError", does: "the mark" }, { file: "workers/events.mjs", sym: "SUPERVISE", does: "how many failures, in what window" }],
+    links: [{ file: "todos/todos.ts", sym: "withError", does: "the mark" }, { file: "workers/events.ts", sym: "SUPERVISE", does: "how many failures, in what window" }],
   },
   {
     id: "todos/workers",
@@ -761,13 +761,13 @@ export const PARTS: Part[] = [
     name: "Workers",
     sub: "the top bar's grid",
     lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one they take control of."],
-    links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.mjs", sym: "startSheet", does: "streams every cel" }],
+    links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.ts", sym: "startSheet", does: "streams every cel" }],
   },
   {
     id: "workers/costs",
     name: "Usage · Workers",
     lines: ["What each job cost, how long it took and how it ended, by model."],
-    links: [{ file: "web/src/components/CostExplorer.tsx", sym: "CostModal", does: "Usage's Workers view" }, { file: "workers/jobs-store.mjs", sym: "handleJobs", does: "GET /api/jobs" }],
+    links: [{ file: "web/src/components/CostExplorer.tsx", sym: "CostModal", does: "Usage's Workers view" }, { file: "workers/jobs-store.ts", sym: "handleJobs", does: "GET /api/jobs" }],
   },
   {
     id: "workers/todo",
@@ -801,7 +801,7 @@ export const PARTS: Part[] = [
     name: "log",
     sub: "watches, keeps the records",
     lines: ["Follows every cel: a job stuck 10 minutes loses its lease, a bell while it runs marks it blocked. It keeps the job record and sends a note only for a report or a decision."],
-    links: [{ file: "workers/events.mjs", sym: "startEvents", does: "the one watcher" }, { file: "workers/events.mjs", sym: "SUPERVISE", does: "the lease and the failures" }],
+    links: [{ file: "workers/events.ts", sym: "startEvents", does: "the one watcher" }, { file: "workers/events.ts", sym: "SUPERVISE", does: "the lease and the failures" }],
   },
   {
     id: "workers/asker",
@@ -828,7 +828,7 @@ export const PARTS: Part[] = [
     id: "workers/set",
     name: "sets",
     lines: ["rexcel set writes one formula line into the macros file; a new address grows a cel for the job, and a todo can't get a second job within 10 minutes."],
-    links: [{ file: "rexcel", sym: "set_formula", does: "writes the line" }, { file: "workers/jobs-store.mjs", sym: "todoGuard", does: "one job per todo at a time" }],
+    links: [{ file: "rexcel", sym: "set_formula", does: "writes the line" }, { file: "workers/jobs-store.ts", sym: "todoGuard", does: "one job per todo at a time" }],
   },
   {
     id: "workers/runs",
@@ -841,7 +841,7 @@ export const PARTS: Part[] = [
     name: "~/.log/macros",
     sub: "a file, one formula a line",
     lines: ["ADDR = formula, one a line: a message formula after > is the brief for that cel's agent."],
-    links: [{ file: "workers/jobs-store.mjs", sym: "parseMacros", does: "how it is read" }],
+    links: [{ file: "workers/jobs-store.ts", sym: "parseMacros", does: "how it is read" }],
   },
   {
     id: "workers/branch",
@@ -857,7 +857,7 @@ export const PARTS: Part[] = [
     lines: ["Rebases job/<id> onto main, fast-forwards main and removes the worktree; it refuses on a conflict. Landings queue on one lock."],
     links: [
       { file: "specs/tla/JobConform.tla", sym: "Land", does: "in the spec" },
-      { file: "workers/jobs-worktree.mjs", sym: "landJob", does: "the land" },
+      { file: "workers/jobs-worktree.ts", sym: "landJob", does: "the land" },
       { file: "specs/tla/LandLock.tla", sym: "MutualExclusion", does: "one landing at a time" },
     ],
   },
@@ -866,7 +866,7 @@ export const PARTS: Part[] = [
     name: "jobs/<id>.json",
     sub: "~/.log/jobs/, one record per job",
     lines: ["Cel, brief, todo, worktree, timing, outcome, the checker's verdict, tokens and cost: the one thing a job leaves behind for log."],
-    links: [{ file: "workers/jobs.mjs", does: "jobs.mjs and its modules keep the records" }, { file: "workers/jobs-store.mjs", sym: "openStore", does: "the record store" }, { part: "workers/lifecycle" }],
+    links: [{ file: "workers/jobs.ts", does: "jobs.ts and its modules keep the records" }, { file: "workers/jobs-store.ts", sym: "openStore", does: "the record store" }, { part: "workers/lifecycle" }],
   },
   {
     id: "workers/lifecycle",
@@ -1023,7 +1023,7 @@ export const PARTS: Part[] = [
     name: "How Log works",
     sub: "these pictures",
     lines: ["Every name in these pictures and their parts is checked against the code: files, symbols, entry kinds, routes and spec actions."],
-    links: [{ file: "web/src/components/teach/check.mjs", does: "the check" }, { file: "web/src/components/teach/kit.tsx", sym: "Trip", does: "a dot on a real trip" }],
+    links: [{ file: "web/src/components/teach/check.ts", does: "the check" }, { file: "web/src/components/teach/kit.tsx", sym: "Trip", does: "a dot on a real trip" }],
   },
   {
     id: "ui/max",

@@ -24,21 +24,21 @@ import { incidentTool } from "./memory/incident.ts";
 import { standingSection, standingTool } from "./memory/standing.ts";
 import { keysSection, keysTool, openKeys } from "./memory/keys.ts";
 import { memoryDb, memoryTool } from "./memory/memtable.ts";
-import { explorer, explorerNode } from "./explorer/api.mjs";
-import { keepFresh, semantic } from "./explorer/semantic.mjs";
+import { explorer, explorerNode } from "./explorer/api.ts";
+import { keepFresh, semantic } from "./explorer/semantic.ts";
 import { openRecall, withRecall } from "./memory/recall.ts";
 import { readTopic, stringOf } from "./memory/memtable.ts";
 import { repeated } from "./server/nonce.ts";
 import { historyTool } from "./memory/history.ts";
 import { cuttable, interrupt } from "./server/steer.ts";
 import { alertNote } from "./server/backup.ts";
-import { startEvents } from "./workers/events.mjs";
-import { handleJobs, handleWhy, openStore } from "./workers/jobs.mjs";
+import { startEvents } from "./workers/events.ts";
+import { handleJobs, handleWhy, openStore } from "./workers/jobs.ts";
 import { handleFiles } from "./ref/files.ts";
 import { freshPrompt, handleMemory, pinnedSection, pinSections } from "./memory/memory.ts";
 import { makeMentions } from "./ref/mentions.ts";
 import { filesFor, handleUpload, imagesFor } from "./artifacts/media.ts";
-import { startSheet } from "./workers/sheet.mjs";
+import { startSheet } from "./workers/sheet.ts";
 import { watchRex } from "./server/rexhealth.ts";
 import { openTelemetry } from "./usage/telemetry.ts";
 import { handleUse } from "./usage/use-api.ts";
@@ -51,7 +51,7 @@ import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, openGate
 import { startPush } from "./server/push.ts";
 import { secrets } from "./server/secrets.ts";
 import { createPluginRegistry } from "./server/plugins.ts";
-import { personalPlugins } from "./plugins/personal.mjs";
+import { personalPlugins } from "./plugins/personal.ts";
 import { LISTENER_TOOL, listenerOp, openListenerStore, dailySource, softwareSource, startListeners } from "./server/listeners.ts";
 import { rawView } from "./artifacts/raw.ts";
 import { contextView } from "./harness/context.ts";
@@ -64,7 +64,7 @@ import { configureOrigins, embedOrigin, ensureToken, frontDoor, readOriginsFile,
 import { drivers, setWorkerModel, WORKER_MODELS } from "./harness/drivers.ts";
 import { agyAdapter, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./harness/agy.ts";
 import { quotaReport, recordQuota } from "./usage/quota.ts";
-import { migrate as migrateSideFiles } from "./scripts/one-record.mjs";
+import { migrate as migrateSideFiles } from "./scripts/one-record.ts";
 import { createHarnessRegistry, piAiAdapter } from "./harness/harness.ts";
 import { authPath, credentials, envModel, modelName, MODELS } from "./harness/models.ts";
 import { CODEMODE_BUDGET, codemodeNames, replaySafe } from "./harness/codemode.ts";
@@ -115,7 +115,7 @@ const memDb = memoryDb(home);
 		process.exit(3);
 	}
 }
-// ~/.log's side files, imported once into log_state (scripts/one-record.mjs, state.mjs) before anything reads a store.
+// ~/.log's side files, imported once into log_state (scripts/one-record.ts, state.mjs) before anything reads a store.
 migrateSideFiles(home);
 // Origins (origin.mjs): the web view's own origins (origins.json, and the tailnet's
 // https name once `tailscale status` answers), and the local token non-browser clients send (x-log-token) for a
@@ -775,8 +775,8 @@ const todoWord = async (id, said, draft, { mark = true, note } = {}) => {
 	await todosConv.submit({ ...draft, content, whenBusy: "followUp" }, ctx);
 	return true;
 };
-// Personal organs (plugins/personal.mjs: tweets, sharing + feedback, reading, scan, night), registered behind plugins.mjs;
-// LOG_PLUGINS=none (or no plugins/personal.mjs) leaves core log alone.
+// Personal organs (plugins/personal.ts: tweets, sharing + feedback, reading, scan, night), registered behind plugins.mjs;
+// LOG_PLUGINS=none (or no plugins/personal.ts) leaves core log alone.
 const plugins = createPluginRegistry()
 	.registerAll(personalPlugins)
 	.start({
@@ -1157,7 +1157,7 @@ const serve = async (req, res) => {
 	}
 	if (await artifacts.handle(req, res, url, { json, body, send })) return;
 	if (await handleUpload(req, res, url, { media, json })) return;
-	if (await plugins.handle(req, res, url, { json, body, send })) return; // personal organs (plugins/personal.mjs)
+	if (await plugins.handle(req, res, url, { json, body, send })) return; // personal organs (plugins/personal.ts)
 	if (await push.handle(req, res, url, { json, body })) return;
 	if (await handleFiles(req, res, url, { media, send, pageOnEmbed: (q, r) => rendersAsPage(q) && (toEmbed(q, r), true) })) return;
 	if (await handleMemory(req, res, url, { json, dbPath, body })) return;

@@ -26,8 +26,8 @@
 // only when asked for by name ({allowMacro: true}). Each write is logged to $REXCEL_HOME/control.log (key names and text lengths, never the text).
 import { execFile } from "node:child_process";
 import { appendFileSync, readFileSync, statSync } from "node:fs";
-import { turnOf } from "./hooks.mjs";
-import { refsOf } from "./jobs.mjs";
+import { turnOf } from "./hooks.ts";
+import { refsOf } from "./jobs.ts";
 
 const SESSION = process.env.REXCEL_SESSION || "rexcel";
 const POLL_MS = 500;

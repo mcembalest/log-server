@@ -1,5 +1,5 @@
 // CDP check for the contents list in headless Chrome at 1280 and 390 px, for the share (built from
-// the live artifact with share/build.mjs, served locally) and, given a vite dev server proxying a live log, the viewer
+// the live artifact with share/build.ts, served locally) and, given a vite dev server proxying a live log, the viewer
 // (its source gets an empty <div class="toc"> on the way in if it has none; nothing is written).
 // Shots go to ~/Workers/shots/md-toc/. Usage: node scripts/md-toc-view.mjs [viewer url] [artifact id]
 import { execFileSync, spawn } from "node:child_process"
@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let fail = 0
 const check = (ok, msg) => (console.log(`${ok ? "ok  " : "FAIL"} ${msg}`), ok || fail++)
 
-execFileSync(process.execPath, [join(root, "share/build.mjs"), String(id)], { stdio: "inherit" })
+execFileSync(process.execPath, [join(root, "share/build.ts"), String(id)], { stdio: "inherit" })
 const files = createServer((req, res) => {
   const p = join(root, "share/out", decodeURIComponent(req.url.split("?")[0]))
   const f = p.endsWith("/") ? p + "index.html" : p

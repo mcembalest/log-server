@@ -7,10 +7,10 @@ import { logHome, PLACES, placePath } from "../server/places.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withJobTrailer } from "./container/trailer.mjs";
-import { dataRootOf, drop, fetchShas, fresh, git as sgit, jobRef, mainBranch, refSha, rmJobDir, worktreeDirty } from "./safegit.mjs";
-import { DAY, containerOf, ctr, dirtyWorktree, git, isRunning, listJson, listJsonOrNull, realOr, runningContainers, runningOf, scratchOf, short, tilde, untrustWorktree, withLock } from "./jobs-shared.mjs";
-import { OK, TODO_SET_MS, isChecker, openStore } from "./jobs-store.mjs";
-import { transcriptResult } from "./jobs-usage.mjs";
+import { dataRootOf, drop, fetchShas, fresh, git as sgit, jobRef, mainBranch, refSha, rmJobDir, worktreeDirty } from "./safegit.ts";
+import { DAY, containerOf, ctr, dirtyWorktree, git, isRunning, listJson, listJsonOrNull, realOr, runningContainers, runningOf, scratchOf, short, tilde, untrustWorktree, withLock } from "./jobs-shared.ts";
+import { OK, TODO_SET_MS, isChecker, openStore } from "./jobs-store.ts";
+import { transcriptResult } from "./jobs-usage.ts";
 
 // Whether a record's container may be running: listed running, or the listing failed (unknown counts as running).
 export const mayRun = (j, running) => !!j.contained && (!running || running.has(containerOf(j)) || running.has(j.id));
@@ -303,7 +303,7 @@ export const agentPidLives = (j) => {
 
 // rexcel tidy: the log.job containers and networks of closed jobs (
 // never one whose record is open, missing, or held by an open record), and closed jobs' scratch folders on the same
-// terms, and uncontained cels' hook files ($home/hooks/<block>.jsonl, workers/hooks.mjs) once every record on that cel
+// terms, and uncontained cels' hook files ($home/hooks/<block>.jsonl, workers/hooks.ts) once every record on that cel
 // closed that long ago (one no record names, TIDY_AFTER after it was last written). Their age limit is TIDY_CONTAINER_AFTER from the close: job-end cleanup takes them CONTAIN_GRACE_MS after it
 // (events.mjs), and a renamed cel's new record may still be claiming them; tidy sweeps what predates that.
 // When `container ls` fails, whether a container runs is unknown: then no contained job's container, network or scratch
@@ -476,7 +476,7 @@ const tidyOwn = (j, { keepDirty = false, keepBranch = true } = {}) => {
 const HOOK_MARK = "rexcel job trailer";
 export const JOB_ID = /^\d{8}-\d{6}-[01]*\.[01]*\+*$/;
 // The hook (hookText) runs `jobs.mjs trailer`: the barrel is the CLI entry, not this file.
-export const jobsFile = join(dirname(fileURLToPath(import.meta.url)), "jobs.mjs");
+export const jobsFile = join(dirname(fileURLToPath(import.meta.url)), "jobs.ts");
 // A folder in a data repo is answered from the path (dataRootOf): no Mac git reads a data repo's .git.
 export const toplevel = (dir) => (dir && existsSync(dir) ? (dataRootOf(dir) ? { out: dataRootOf(dir).root } : git(dir, ["rev-parse", "--show-toplevel"])) : { ok: false }).out || undefined;
 // The repos a job may commit in: its worktree's (repo), its folder's, its brief's. Never git run in the job's worktree
@@ -492,7 +492,7 @@ const hookNode = () => {
 	return existsSync(current) ? current : process.execPath;
 };
 export const hookText = (node = hookNode(), file = jobsFile) =>
-	`#!/bin/sh\n# ${HOOK_MARK}: "Job: <id>" then "Todo: <id>" as a commit's last two lines, for a commit a rexcel job makes (workers/jobs.mjs installHook)\n` +
+	`#!/bin/sh\n# ${HOOK_MARK}: "Job: <id>" then "Todo: <id>" as a commit's last two lines, for a commit a rexcel job makes (workers/jobs.ts installHook)\n` +
 	`[ -n "$REX_BLOCK" ] || exit 0\n"${node}" "${file}" trailer "$@" 2>/dev/null\nexit 0\n`;
 // Install (or refresh) the hook in repo; { hook } | { error }.
 export const installHook = (repo, home = logHome()) => {

@@ -410,14 +410,22 @@ function SyncLive({ id, version }: { id: number; version: number }) {
   const [share, setShare] = useState<Share>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // Refetch when a new version lands or the Share modal changes the share, so a share made in an open view shows here.
   useEffect(() => {
     let live = true;
-    fetch(`/api/share/${id}`)
-      .then((r) => (r.ok ? r.json() : undefined))
-      .then((s) => live && setShare(s))
-      .catch(() => {});
-    return () => void (live = false);
-  }, [id]);
+    const load = () =>
+      fetch(`/api/share/${id}`)
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((s) => live && setShare(s))
+        .catch(() => {});
+    load();
+    const on = (e: Event) => (e as CustomEvent).detail === id && load();
+    window.addEventListener("log:share", on);
+    return () => {
+      live = false;
+      window.removeEventListener("log:share", on);
+    };
+  }, [id, version]);
   if (!share) return null;
   const sync = async () => {
     setBusy(true);
@@ -799,6 +807,7 @@ function ShareButton({ artifact }: { artifact: ArtifactMeta }) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(() => slugOf(artifact.title));
   const [editing, setEditing] = useState(false); // an existing share's URL name field
+  useEffect(() => void (rec && window.dispatchEvent(new CustomEvent("log:share", { detail: artifact.id }))), [rec, artifact.id]);
   // Loaded at mount (for the dot) and again when the modal opens; the record may be null (no share) or have live: null.
   useEffect(() => {
     let live = true;

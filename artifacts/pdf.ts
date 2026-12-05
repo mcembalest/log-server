@@ -1,7 +1,7 @@
 // An artifact's Download PDF (GET /api/artifacts/<id>/pdf): its newest markdown version, printed on demand by
 // headless Chrome, so no copy has to be kept in sync. ?short=1 stops at the
 // `## Agent notes` line: the user's own part only, the version for colleagues. Cached per version and variant in <home>/pdf/.
-// The markdown renders as the artifact view renders it (web/scripts/md2html.mjs: react-markdown + remark-gfm); /media/
+// The markdown renders as the artifact view renders it (web/scripts/md2html.ts: react-markdown + remark-gfm); /media/
 // images load from log, relative ones from the artifact file's folder. Letter, 0.55in/0.7in margins, images ≤ 5.1in.
 // Headings, a paragraph before an image, and an image right under a heading (a legend) keep with what follows, so a
 // section never starts at the foot of a page.
@@ -69,7 +69,7 @@ export const artifactPdf = ({ home, dir, port, id, doc, short }) => {
 		mkdirSync(work, { recursive: true });
 		try {
 			const md = text.replace(/\]\(\/media\//g, `](http://localhost:${port}/media/`);
-			const child = execFile(process.execPath, [join(dir, "web/scripts/md2html.mjs")], { cwd: join(dir, "web"), maxBuffer: 64 << 20, timeout: 30_000 });
+			const child = execFile(process.execPath, [join(dir, "web/scripts/md2html.ts")], { cwd: join(dir, "web"), maxBuffer: 64 << 20, timeout: 30_000 });
 			const html = await new Promise((ok, fail) => {
 				let s = "";
 				child.stdout.on("data", (c) => (s += c));

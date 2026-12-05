@@ -1,6 +1,7 @@
 {
   "name": "log",
   "private": true,
+  "type": "module",
   "description": "Log's server code. The pi packages used to resolve from a stray install in ~/Work (PLAN rev 4.1, step 3).",
   "dependencies": {
     "@earendil-works/chord": "1.8.0",

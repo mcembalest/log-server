@@ -1,10 +1,10 @@
 // Check 1: pi-ai's price table vs Anthropic's published prices, and which cache-write multiplier pi-ai charges.
-// node usage/audit/1-prices.mjs
+// node usage/audit/1-prices.ts
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { LONG_PRICES, PRICES, claudeCodeCalls } from "../claudecode.ts";
 import { NEON_KEY_PRICES } from "../../harness/agy.ts";
-import { assistants, isQuota, PUBLISHED, PRICING_URL, verdict } from "./lib.mjs";
+import { assistants, isQuota, PUBLISHED, PRICING_URL, verdict } from "./lib.ts";
 
 const require = createRequire(import.meta.url);
 const piDir = new URL(import.meta.resolve("@earendil-works/pi-ai/models")).pathname.replace(/dist\/.*$/, "");

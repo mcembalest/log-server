@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, 
 import { homedir } from "node:os";
 import { logHome, worktreeRoot } from "../server/places.ts";
 import { basename, dirname, join } from "node:path";
-import { changedPaths, dirtyAgainst, git as sgit, refSha, treeHashes } from "./safegit.mjs";
+import { changedPaths, dirtyAgainst, git as sgit, refSha, treeHashes } from "./safegit.ts";
 
 export const tilde = (p) => (p.startsWith(`${homedir()}/`) ? `~${p.slice(homedir().length)}` : p);
 

@@ -6,7 +6,7 @@
 //   same usage, and a resumed or forked session copies earlier messages into its new file, so the line with the
 //   largest output count is kept.
 // - Priced from PRICES, Anthropic's published table, the same rates log's own calls are checked against
-//   (usage/audit/lib.mjs). Cache writes are split by usage.cache_creation into 1h and 5m writes. A model with no row
+//   (usage/audit/lib.ts). Cache writes are split by usage.cache_creation into 1h and 5m writes. A model with no row
 //   stays unpriced (counted, not guessed). Fast mode (usage.speed "fast") is priced higher and not modelled; such
 //   calls are counted in `fast`.
 // - Claude Code deletes session logs after cleanupPeriodDays (30 by default). claudeCodeCalls therefore keeps its own
@@ -40,7 +40,7 @@ export const ROOT = join(homedir(), ".claude", "projects");
 export const readStats = { bytes: 0, files: 0 };
 
 // $ per million tokens, Anthropic's published prices (https://platform.claude.com/docs/en/about-claude/pricing, as
-// copied into usage/audit/lib.mjs): input, 5m cache write, 1h cache write, cache read, output.
+// copied into usage/audit/lib.ts): input, 5m cache write, 1h cache write, cache read, output.
 export const PRICES = {
 	"claude-opus-5-5": [4, 5, 8, 0.2, 20],
 	"claude-fable-5-1": [10, 12.5, 20, 0.25, 50],

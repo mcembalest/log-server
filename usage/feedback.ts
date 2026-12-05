@@ -1,4 +1,4 @@
-// Notes left on a shared page (share/functions/api/feedback.js) wait in a Workers KV namespace. Nothing polls them all day:
+// Notes left on a shared page (share/functions/api/feedback.ts) wait in a Workers KV namespace. Nothing polls them all day:
 // startFeedback returns { tick, wake, stop }; wake(ms = 24 h) reads them now through the Cloudflare API (token: Keychain
 // item cloudflare-api, read here and never logged) and again each `every` (5 min) until `ms` after the latest wake, then
 // stops by itself. log.mjs wakes it after a share's sync, at startup when a sync was within 24 h, and tick()s it when a share
