@@ -1,0 +1,5 @@
+#!/bin/sh
+# log-worker: "Job: <id>" then "Todo: <id>" as a commit's last two lines (trailer.mjs), for the job in LOG_JOB. Never fails a commit.
+[ -n "$LOG_JOB" ] || exit 0
+node /opt/log-worker/trailer.mjs "$LOG_JOB" "$@" 2>/dev/null
+exit 0

@@ -1,0 +1,362 @@
+@import "tailwindcss";
+@import "./typeset.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* log's own scale, beside Tailwind's: one type scale (meta 11 · xs 12 · note 13 · sm 14 · chat 15 · base 16), the
+   message-bubble radius, the iMessage blue (a step darker, so white text on it reaches AA, 5.1:1) with its text tone and dark ink, and the terminal background. See web/UI.md. */
+@theme {
+    --text-meta: 0.6875rem;
+    --text-note: 0.8125rem;
+    --text-chat: 0.9375rem;
+    --radius-bubble: 1.15rem;
+    --color-brand: #006adc;
+    /* Brand-coloured text (links, labels): the brand itself on light, a lighter step of it on dark, AA (4.5:1) on every
+       surface of both. */
+    --color-brand-text: #006adc;
+    --color-brand-ink: #0759b0;
+    --color-terminal: #141414;
+    /* Telemetry's three series (model calls, tools, other phases): validated categorical slots 1-3, light and dark. */
+    --color-viz-model: #2a78d6;
+    --color-viz-tool: #eb6834;
+    --color-viz-other: #1baf7a;
+    /* The Cost explorer's causes continue the same validated order: slots 4-7. */
+    --color-viz-c4: #eda100;
+    --color-viz-c5: #e87ba4;
+    --color-viz-c6: #008300;
+    --color-viz-c7: #6250d6;
+}
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.535 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+/* A soft blinking caret at the end of the streaming answer. */
+.caret > :last-child:is(p, h1, h2, h3, h4, h5, h6, blockquote)::after,
+.caret > :is(ul, ol):last-child > li:last-child::after,
+.caret > pre:last-child > code::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    border-radius: 1px;
+    background: var(--color-brand);
+    animation: caret-blink 1.05s ease-in-out infinite;
+}
+
+@keyframes caret-blink {
+    0%, 45% { opacity: 1; }
+    55%, 100% { opacity: 0; }
+}
+
+/* Lets live blocks match the page, so their iframes stay transparent in dark mode. */
+.dark {
+    color-scheme: dark;
+    --color-brand-text: #3d9bff;
+    --color-viz-model: #3987e5;
+    --color-viz-tool: #d95926;
+    --color-viz-other: #199e70;
+    --color-viz-c4: #c98500;
+    --color-viz-c5: #d55181;
+    --color-viz-c6: #008300;
+    --color-viz-c7: #9085e9;
+}
+
+/* A live block sits in its bubble until it expands into the top layer over the whole view. */
+.live[popover] {
+    display: block;
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    color: inherit;
+}
+/* In its bubble it draws only inside its own box (briefs/BRIEF-origin-split-3.md): nothing of it paints outside. */
+.live[popover]:not(:popover-open) {
+    overflow: hidden;
+    contain: paint;
+}
+.live[popover] > iframe {
+    transform: none;
+    position: static;
+}
+.live[popover]:popover-open {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--background);
+}
+
+/* The phone layout (see useMobile): no page bounce behind the app, overlays clear of the notch and home bar. */
+html[data-mobile],
+html[data-mobile] body {
+    /* Nothing to scroll behind the app, sideways least of all (see useKeyboard). */
+    height: 100%;
+    overflow: hidden;
+    overflow-x: clip;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+}
+html[data-mobile] .live[popover]:popover-open {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+html[data-mobile] .mobile-sheet {
+    padding-top: 1rem;
+    padding-bottom: 2rem;
+}
+
+/* The message a reply's quote jumps to lights up for a moment. */
+[data-bubble].flash {
+    animation: flash 1.4s ease-out;
+}
+
+@keyframes flash {
+    12%, 35% { transform: scale(1.03); filter: brightness(1.12); box-shadow: 0 0 0 3px rgb(10 132 255 / 0.45); }
+}
+
+/* Syntax colours for the viewer's code (highlight.js classes), light and dark. */
+.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in, .hljs-doctag { color: #c2255c; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-meta .hljs-string { color: #2b8a3e; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_ { color: #1c7ed6; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #7048e8; }
+.hljs-type, .hljs-title.class_, .hljs-params { color: #e8590c; }
+.hljs-attr, .hljs-name, .hljs-selector-class, .hljs-selector-id, .hljs-property { color: #0b7285; }
+.hljs-meta, .hljs-deletion { color: #c92a2a; }
+.dark .hljs-comment, .dark .hljs-quote { color: #8b949e; }
+.dark .hljs-keyword, .dark .hljs-selector-tag, .dark .hljs-literal, .dark .hljs-built_in, .dark .hljs-doctag { color: #ff7b9c; }
+.dark .hljs-string, .dark .hljs-regexp, .dark .hljs-addition, .dark .hljs-attribute { color: #8ce99a; }
+.dark .hljs-number, .dark .hljs-symbol, .dark .hljs-bullet { color: #74c0fc; }
+.dark .hljs-title, .dark .hljs-title.function_, .dark .hljs-section { color: #b197fc; }
+.dark .hljs-type, .dark .hljs-title.class_, .dark .hljs-params { color: #ffa94d; }
+.dark .hljs-attr, .dark .hljs-name, .dark .hljs-selector-class, .dark .hljs-property { color: #66d9e8; }
+.dark .hljs-meta, .dark .hljs-deletion { color: #ff8787; }
+
+/* Presets on shadcn Typeset (typeset.css, unchanged). Both keep today's look: the bubble's own size, leading and colour
+   (Typeset's 1.125 phone bump, 1.75 leading and foreground colour are cancelled), tight 0.5rem flow, body-size bold
+   headings, 1rem list indent, 13px code, ruled tables. Text blocks keep a ~90-character measure even when the bubble is
+   wide for a table or code. In @layer components, so a utility on the same element (text-note, max-w-none) still wins. */
+@layer components {
+  .typeset-chat,
+  .typeset-docs {
+    --typeset-flow: 0.5rem;
+    --typeset-muted: color-mix(in oklab, currentColor 65%, transparent);
+    --typeset-rule: color-mix(in oklab, currentColor 25%, transparent);
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+  :is(.typeset-chat, .typeset-docs) > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+    max-width: 42rem;
+  }
+  :is(.typeset-chat, .typeset-docs) :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1em;
+    line-height: inherit;
+    font-weight: 700;
+    color: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    margin-block: 0;
+    padding-block-start: 0.25rem;
+  }
+  /* The old rhythm (space-y-2): every block after the first sits 0.5rem below the one before, nothing below it, so a
+     bubble's last line keeps its own bottom padding. Headings keep their old 0.25rem of padding on top. */
+  :is(.typeset-chat, .typeset-docs) > * {
+    margin-block: var(--typeset-flow) 0;
+  }
+  :is(.typeset-chat, .typeset-docs) > :first-child {
+    margin-block-start: 0;
+  }
+  :is(.typeset-chat, .typeset-docs) blockquote > * {
+    margin-block: 0;
+  }
+  :is(.typeset-chat, .typeset-docs) a {
+    overflow-wrap: anywhere;
+    font-weight: inherit;
+    text-decoration-color: currentColor;
+    text-underline-offset: 2px;
+  }
+  :is(.typeset-chat, .typeset-docs) :is(ul, ol) {
+    padding-inline-start: 1rem;
+  }
+  :is(.typeset-chat, .typeset-docs) ul.contains-task-list {
+    padding-inline-start: 0;
+  }
+  :is(.typeset-chat, .typeset-docs) li,
+  :is(.typeset-chat, .typeset-docs) li > :is(p, ul, ol, blockquote, table) {
+    margin-block-start: 0;
+    padding-inline-start: 0;
+  }
+  :is(.typeset-chat, .typeset-docs) li::marker {
+    color: inherit;
+  }
+  :is(.typeset-chat, .typeset-docs) :not(pre) > code {
+    font-size: 0.8125rem;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+  }
+  :is(.typeset-chat, .typeset-docs) pre {
+    font-size: inherit;
+    line-height: inherit;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+  }
+  :is(.typeset-chat, .typeset-docs) table {
+    font-size: inherit;
+    line-height: inherit;
+    border-collapse: collapse;
+    border-block-end: 0;
+  }
+  :is(.typeset-chat, .typeset-docs) :is(th, td) {
+    border-width: 1px;
+    padding: 0.25rem 0.5rem;
+    vertical-align: middle;
+    text-align: left;
+  }
+  :is(.typeset-chat, .typeset-docs) th {
+    font-weight: 600;
+    white-space: normal;
+  }
+}
+
+/* A code block's code is the block, not inline code: no stripe of its own. Unlayered, so it beats the tone utilities
+   ([&_code]:bg-black/10, text-note) that would otherwise reach pre code. */
+:is(.typeset-chat, .typeset-docs) pre code {
+  background: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+  line-height: inherit;
+}

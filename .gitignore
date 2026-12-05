@@ -1,0 +1,8 @@
+web/node_modules/
+web/dist/
+.DS_Store
+*.log
+web/dist-runtime/
+/node_modules/
+share/.wrangler/
+share/out/

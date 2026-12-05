@@ -1,0 +1,435 @@
+// How Log works' pictures as graphs: names, the real flows between them, and the order things travel them. No
+// coordinates: ELK lays every picture out (./layout.mjs writes ./layout.json, check.mjs fails if it is stale or if a
+// picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes
+// briefs/BRIEF-organ-diagrams-elk.md; UI.md: "ELK computes positions and edge routes").
+//
+// Show, don't describe
+// (briefs/BRIEF-organ-diagrams-show.md): a picture is names, plain verbs on its edges, and the
+// motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
+// result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
+// sense, fix its names and edges. Up is purpose: Max is the first partition, on top. An edge is a real flow, in its
+// direction, with a plain verb where a reader would otherwise guess; its part (./parts.ts) holds the file#symbol, and
+// depth (a lifecycle's other actions, its invariants) is in the part modals, a tap away. trip: the edge's
+// place in the story, so its dot plays in order (equal numbers play together); back: a trip the other way along a
+// two-way edge. The one accent: the dots, and what Max sees (sees).
+//
+// Data only (Node imports this file for layout.mjs and check.mjs, stripping the types): no imports, no JSX.
+
+export type GNode = {
+  id: string
+  name: string
+  sub?: string[] // under the name, one entry per line: only ever itself a name (a path, a result), never an explanation
+  part?: string
+  topic?: string // a link to another tab
+  sees?: boolean // what Max sees: the accent
+  mono?: boolean // a real name: a file, a table, a branch
+  view?: boolean // a generated view of records, or a heading: muted, italic
+  size?: number
+  p?: number // ELK partition: 0 is the top
+  in?: string // the group it sits in
+}
+export type GEdge = {
+  from: string
+  to: string
+  label?: string
+  part?: string
+  mono?: boolean
+  dotted?: boolean // a view drawn from records, or a file that only sometimes backs it
+  both?: boolean // an arrowhead at each end
+  plain?: boolean // no arrowhead: a home, not a flow
+  trip?: number
+  back?: number
+  straight?: boolean // the main path: ELK keeps it on one straight line
+  loop?: boolean // a lifecycle's back edge: one U, on the main path's left
+  tail?: boolean // its label sits by its source, taking no row of its own
+  aside?: boolean // a side path off the main path: it leaves and rejoins the main path on the left
+}
+// A group: outline is a hairline round it (the shape is the fact: the Mac's screen, the phone); divider is a dotted
+// line under it (a lifecycle's "open" states); none is only a name at its top left.
+export type GGroup = { id: string; name?: string; part?: string; mono?: boolean; style: "outline" | "divider" | "none"; round?: number; p?: number }
+export type Graph = {
+  id: string
+  label: string // what a screen reader hears
+  dir?: "DOWN" | "RIGHT"
+  elk?: Record<string, string> // this picture's own ELK options
+  nodes: GNode[]
+  edges: GEdge[]
+  groups?: GGroup[]
+}
+
+// A TLA+ action, as drawn: check.mjs finds each in its spec (parts.ts SPECS; "job" unless named).
+const act = (name: string, spec = "job") => (void spec, name)
+
+// Type, in the 440-unit frame: 14 units is 11px at 390.
+export const SIZE = { max: 18, big: 16, name: 15, small: 14 }
+export const SUB = 14
+export const LINE = 18 // a sub line's height
+export const PAD = { across: 7, down: 5 } // round a name, so a line stops short of it
+// A text's width, from Geist's and the mono font's average advance (ELK needs sizes before anything is drawn).
+export const textWidth = (s: string, size: number, mono?: boolean) => s.length * size * (mono ? 0.61 : 0.55)
+export const nodeSize = (n: GNode) => {
+  const size = n.size ?? SIZE.name
+  const w = Math.max(textWidth(n.name, size, n.mono), ...(n.sub ?? []).map((l) => textWidth(l, SUB)))
+  return { w: Math.ceil(w + 2 * PAD.across), h: Math.ceil(size + 2 * PAD.down + (n.sub?.length ?? 0) * LINE) }
+}
+// A label may break onto a second line (\n), the lines LABEL_GAP apart (kit.tsx).
+export const labelSize = (e: GEdge) => {
+  const lines = (e.label ?? "").split("\n")
+  return { w: Math.ceil(Math.max(...lines.map((l) => textWidth(l, SIZE.small, e.mono))) + 8), h: SIZE.small + 6 + (lines.length - 1) * (SIZE.small + 4) }
+}
+
+// ---- Log: the whole ----
+
+const log: Graph = {
+  id: "log",
+  label:
+    "Max asks the main chat, and it answers him. Ref, Memory, Todos and Artifacts hang from the main chat; it sets Workers a job only for long or parallel work, and the report comes back to it. UI and Usage cut across all of it.",
+  // Max's drawing (~/Artifacts/Log/drawing.jpg): Max over the main chat, the organs hanging from it, Workers at the end
+  // of its line. UI and Usage cut across everything, so they are the tab's one line, not peers in the graph.
+  elk: { "elk.layered.crossingMinimization.forceNodeModelOrder": "true", "elk.spacing.nodeNode": "22" },
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "log/max", p: 0 },
+    { id: "main", name: "the main chat", size: SIZE.big, part: "log/main", p: 1 },
+    { id: "ref", name: "Ref", topic: "ref", p: 2 },
+    { id: "memory", name: "Memory", topic: "memory", p: 2 },
+    { id: "todos", name: "Todos", topic: "todos", p: 2 },
+    { id: "artifacts", name: "Artifacts", topic: "artifacts", p: 2 },
+    { id: "workers", name: "Workers", topic: "workers", p: 3 },
+  ],
+  edges: [
+    // ev: log.mjs:userInput; Max's log.user messages since entry 120000: main chat 178 (every other thread 41 or fewer)
+    { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
+    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    { from: "main", to: "ref", plain: true },
+    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    { from: "main", to: "memory", plain: true },
+    // ev: log.mjs#rexcel; job notes back to the setter: log.mjs:deliver
+    { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
+    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: main chat 107 (Todos thread 345)
+    { from: "main", to: "todos", part: "todos/tool", trip: 2 },
+    // ev: home, not a flow: Max's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts.mjs:flagUp)
+    { from: "main", to: "artifacts", plain: true },
+  ],
+}
+
+// ---- Ref ----
+
+const ref: Graph = {
+  id: "ref",
+  label:
+    "Scan.app scans into ~/Ref; log and workers add sources to it and set ref-catalog records, which render ~/Ref's README.md. Ref, the reader, opens ~/Ref and shows Max a page, and keeps his place in reading.",
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "ref/max", p: 0 },
+    { id: "view", name: "Ref", sees: true, size: SIZE.big, part: "ref/view", p: 1 },
+    { id: "reading", name: "reading", mono: true, size: SIZE.small, part: "ref/reading", p: 1 },
+    { id: "files", name: "~/Ref", sub: ["reading/ software/ hardware/"], mono: true, size: SIZE.big, part: "ref/files", p: 2 },
+    { id: "readme", name: "README.md", view: true, mono: true, size: SIZE.small, part: "ref/readme", p: 2 },
+    { id: "catalog", name: "ref-catalog", mono: true, size: SIZE.small, part: "ref/catalog", p: 3 },
+    { id: "scan", name: "Scan.app", part: "ref/scan", p: 4 },
+    { id: "log", name: "log · workers", part: "ref/log", p: 4 },
+  ],
+  edges: [
+    // ev: ~/Code/scan/scan.swift:annotated (writes annotated*.pdf beside the scanned paper)
+    { from: "scan", to: "files", label: "scans", part: "ref/scans", trip: 1 },
+    // ev: log.mjs:preamble (fetch a source when the work needs it, into ~/Ref)
+    { from: "log", to: "files", label: "sources", part: "ref/log", trip: 2 },
+    // ev: scripts/ref-catalog.mjs:records (set and rm change one ref-catalog record)
+    { from: "log", to: "catalog", label: "sets", part: "ref/sets", trip: 3 },
+    // ev: scripts/ref-catalog.mjs:render
+    { from: "catalog", to: "readme", label: "renders", dotted: true, part: "ref/renders", trip: 4 },
+    // ev: files.mjs:handleFiles serves GET /api/dir; web/src/components/Library.tsx:fromReadme reads ~/Ref
+    { from: "files", to: "view", label: "opens", part: "ref/files", trip: 5 },
+    // ev: web/src/components/Library.tsx:SECTIONS; use taps: open library 41
+    { from: "view", to: "max", label: "a page", part: "ref/view", trip: 6 },
+    // ev: reading.mjs:handleReading
+    { from: "view", to: "reading", label: "keeps", both: true, part: "ref/place", trip: 7 },
+  ],
+}
+
+// ---- Memory ----
+
+const memory: Graph = {
+  id: "memory",
+  label:
+    "Left to right: Max opens the Memory window, which edits and pins topics, rows of log.sqlite. Each turn a thread has in mind, in order, after the prompt: pinned topics, from the memory and pins tables; standing asks, from standing; keys, as they are; the compaction and the recent entries, from entries. A thread writes back into entries.",
+  dir: "RIGHT",
+  // Where a table and what's in mind share a name (keys), it is one name; a line only where the names differ.
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "memory/max", p: 0 },
+
+    { id: "view", name: "Memory", sees: true, part: "memory/view", p: 1 },
+    { id: "thread", name: "a thread", part: "memory/thread", p: 1 },
+    { id: "t-head", name: "log.sqlite", view: true, mono: true, size: SIZE.small, part: "log/sqlite", p: 2 },
+    { id: "memory", name: "memory", mono: true, size: SIZE.small, part: "memory/table", p: 2 },
+    { id: "pins", name: "pins", mono: true, size: SIZE.small, part: "memory/pinned", p: 2 },
+    { id: "standing", name: "standing", mono: true, size: SIZE.small, part: "memory/standing", p: 2 },
+    { id: "entries", name: "entries", mono: true, size: SIZE.small, part: "memory/entries", p: 2 },
+    { id: "m-head", name: "in mind", view: true, part: "memory/prompt", p: 3 },
+    { id: "m-topics", name: "pinned topics", part: "memory/facts", p: 3 },
+    { id: "m-asks", name: "standing asks", part: "memory/thread", p: 3 },
+    { id: "keys", name: "keys", mono: true, part: "memory/keys", p: 3 },
+    { id: "m-compaction", name: "the compaction", part: "memory/summary", p: 3 },
+    { id: "m-entries", name: "recent entries", part: "memory/compaction", p: 3 },
+  ],
+  edges: [
+    // ev: memory.mjs:pinnedSection (log.mjs section "pinned")
+    { from: "memory", to: "m-topics", trip: 1 },
+    // ev: memory.mjs:pinnedSection reads pins (pins.mjs:pinRows)
+    { from: "pins", to: "m-topics", part: "memory/pins-arrow", trip: 1 },
+    // ev: standing.mjs:standingSection (log.mjs section "standing")
+    { from: "standing", to: "m-asks", trip: 2 },
+    // ev: compaction.mjs:compactionText (the compaction, an entry in entries)
+    { from: "entries", to: "m-compaction", trip: 3 },
+    // ev: log.mjs:compactionText (pi's context: the entries after the last compaction)
+    { from: "entries", to: "m-entries", trip: 4 },
+    // ev: every thread's turn writes its entries to log.sqlite: log.mjs:commit
+    { from: "thread", to: "entries", part: "memory/facts", trip: 5 },
+    // ev: use taps: open memory 18
+    { from: "max", to: "view", part: "memory/max", trip: 6 },
+    // ev: memory.mjs:handleMemory
+    { from: "view", to: "memory", part: "memory/edits", trip: 7 },
+    // ev: pins.mjs:addPin, memory.mjs:handleMemory
+    { from: "view", to: "pins", part: "memory/pins-arrow", trip: 7 },
+  ],
+}
+
+// ---- Todos ----
+
+const todos: Graph = {
+  id: "todos",
+  label:
+    "The main chat adds a todo to log.todos, the one list. A gate goes up through Todos, the window, to Max; his tap goes to the Todos thread, which closes it on the list. Workers' commits carry Todo: <id>, so the todo lists its work.",
+  // The fewest true lines: two writers, the gate up, the tap down, the work in. Read top to bottom by the dot.
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "todos/max", p: 0 },
+    { id: "view", name: "Todos", sees: true, size: SIZE.big, part: "todos/list", p: 1 },
+    { id: "thread", name: "Todos thread", part: "todos/threads", p: 1 },
+    { id: "main", name: "the main chat", part: "todos/threads", p: 2 },
+    { id: "doc", name: "log.todos", mono: true, part: "todos/doc", p: 3 },
+    { id: "workers", name: "workers", part: "todos/workers", p: 4 },
+  ],
+  edges: [
+    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: main chat 107
+    { from: "main", to: "doc", label: "adds", part: "todos/tool", trip: 1 },
+    // ev: todos.mjs:GATES
+    { from: "doc", to: "view", label: "a gate", part: "todos/gate", trip: 2 },
+    // ev: push.mjs:gatePushes; use taps: open todos 253, "Todos: n waiting on you" 165
+    { from: "view", to: "max", label: "pushed", part: "todos/gate", trip: 3 },
+    // ev: log.mjs:todoWord sends a tap to the Todos thread (TODOS_THREAD); use taps: (todo row) 358, Approve 161
+    { from: "max", to: "thread", label: "taps", part: "todos/tap", trip: 4 },
+    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: Todos thread 345
+    { from: "thread", to: "doc", label: "closes", part: "todos/tool", trip: 6 },
+    // ev: todos.mjs:declared (Todo: trailers; 843 in ~/Code/log's history)
+    { from: "workers", to: "doc", label: "Todo: <id>", mono: true, part: "todos/commits", trip: 5 },
+  ],
+}
+
+// specs/tla/TodoLifecycle.tla: a todo's status (none, pending, active, done) moved by todoTool. What else happens to an
+// open one (Tap, Expire, Park, Fail, Recover, CostGate, Star) and the invariants are in its parts (todos/while-open,
+// todos/holds), linked from todos/lifecycle.
+const todoLife: Graph = {
+  id: "todo-life",
+  label:
+    "From TodoLifecycle.tla. Add puts a todo on the list, pending or active; Drop takes it off from any state. Write moves it down the one line, pending, active, done, back from active to pending, and reopens a done one. While it is open: Tap, Expire, Park, Fail, Recover, CostGate and Star. It always holds DoneIsQuiet, ParkedIsGate and CostGateOnce.",
+  // The main path on one straight line (pending, active, done); every way back on one side.
+  elk: { "elk.layered.feedbackEdges": "true" },
+  groups: [{ id: "list", name: "on the list", style: "divider", p: 1 }],
+  nodes: [
+    { id: "none", name: "not on the list", view: true, part: "todos/lifecycle", p: 0 },
+    { id: "pending", name: "pending", mono: true, in: "list" },
+    { id: "active", name: "active", mono: true, in: "list" },
+    { id: "done", name: "done", mono: true, in: "list" },
+  ],
+  edges: [
+    // Add puts it on the list (pending, or straight to active); Drop takes it off from any state: one line, both ways.
+    // ev: specs/tla/TodoLifecycle.tla:Add, specs/tla/TodoLifecycle.tla:Drop
+    { from: "none", to: "list", label: `${act("Add", "todo")} · ${act("Drop", "todo")}`, mono: true, both: true, straight: true, part: "todos/add", trip: 1 },
+    // ev: specs/tla/TodoLifecycle.tla:Write
+    { from: "pending", to: "active", label: act("Write", "todo"), mono: true, both: true, straight: true, part: "todos/write", trip: 2 },
+    // ev: specs/tla/TodoLifecycle.tla:Write
+    { from: "active", to: "done", label: act("Write", "todo"), mono: true, straight: true, part: "todos/write", trip: 3 },
+    // ev: specs/tla/TodoLifecycle.tla:Write (reopens a done one)
+    { from: "done", to: "pending", label: act("Write", "todo"), mono: true, loop: true, part: "todos/write", trip: 4 },
+  ],
+}
+
+// ---- Artifacts ----
+
+const artifacts: Graph = {
+  id: "artifacts",
+  label:
+    "Max talks to an artifact's thread, which writes a version into the artifact; every version is kept, v1, v2, v3, and a file in ~/Artifacts can back them. The artifact's home is a room, whose home is the main chat; a flag climbs that tree, up one room at a time.",
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "artifacts/max", p: 0 },
+    { id: "main", name: "the main chat", part: "log/main", p: 1 },
+    { id: "room", name: "a room", part: "artifacts/room", p: 2 },
+    { id: "room2", name: "another room", part: "artifacts/room", p: 2 },
+    { id: "artifact", name: "an artifact", sees: true, part: "artifacts/artifact", p: 3 },
+    { id: "thread", name: "its thread", part: "artifacts/thread", p: 3 },
+    { id: "versions", name: "v1 · v2 · v3", mono: true, size: SIZE.small, part: "artifacts/doc", p: 4 },
+    { id: "file", name: "~/Artifacts", mono: true, size: SIZE.small, part: "artifacts/files", p: 4 },
+  ],
+  edges: [
+    // ev: Max's log.user messages since entry 120000 in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
+    { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
+    // ev: artifacts.mjs:version
+    { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
+    // ev: artifacts.mjs:ArtifactIndex
+    { from: "artifact", to: "versions", label: "keeps", part: "artifacts/doc", trip: 3 },
+    // ev: artifacts.mjs:writeThrough, artifacts.mjs:fileInfo
+    { from: "versions", to: "file", label: "a file", dotted: true, both: true, part: "artifacts/file-backed", trip: 4 },
+    // ev: artifacts.mjs:flagUp
+    { from: "artifact", to: "room", label: "flags", part: "artifacts/tell", trip: 5 },
+    // ev: artifacts.mjs:roomOf (every room's home climbs to the main chat)
+    { from: "room", to: "main", label: "home", part: "artifacts/view", trip: 6 },
+    // ev: artifacts.mjs:roomOf
+    { from: "room2", to: "main", part: "artifacts/view" },
+  ],
+}
+
+// ---- Workers ----
+
+const workers: Graph = {
+  id: "workers",
+  label:
+    "A thread sets a job, a line in ~/.log/macros, which runs in a cel, contained by default; the cel commits to its branch job/<id>, which the thread lands on main. Beside it, log follows the cel, writes jobs/<id>.json and sends the thread a job note.",
+  // The fewest true lines, none round the outside: down the middle the ask becomes a commit on main; log beside the
+  // cel it follows, its record under it.
+  // Max isn't here: the job comes from a thread, and its results reach him through that thread. The Workers thread,
+  // which only tidies the sheet since Max's 11-30 22:18 call, is one tap away (workers/notes), not drawn.
+  nodes: [
+    { id: "asker", name: "a thread", part: "workers/asker", p: 0 },
+    { id: "macros", name: "~/.log/macros", mono: true, size: SIZE.small, part: "workers/macros", p: 2 },
+    { id: "cel", name: "a cel", part: "workers/agent", p: 3 },
+    { id: "log", name: "log", part: "workers/log", p: 1 },
+    { id: "jobs", name: "jobs/<id>.json", mono: true, size: SIZE.small, part: "workers/jobs", p: 3 },
+    { id: "branch", name: "job/<id>", mono: true, size: SIZE.small, part: "workers/branch", p: 4 },
+    { id: "main", name: "main", mono: true, size: SIZE.small, part: "workers/land", p: 5 },
+  ],
+  edges: [
+    // ev: rexcel:set_formula; log.mjs#rexcel
+    { from: "asker", to: "macros", label: "sets", straight: true, part: "workers/set", trip: 2 },
+    // ev: workers/engine.lua:settled
+    { from: "macros", to: "cel", label: "runs", straight: true, part: "workers/runs", trip: 3 },
+    // ev: workers/events.mjs:startEvents
+    { from: "log", to: "cel", label: "follows", part: "workers/log", trip: 4 },
+    // ev: workers/jobs-store.mjs:openStore
+    { from: "log", to: "jobs", label: "writes", part: "workers/jobs", trip: 5 },
+    // ev: log.mjs:deliver (a note goes to the thread that set the job)
+    { from: "log", to: "asker", label: "a job note", part: "workers/notes", trip: 5 },
+    // ev: rexcel:set_formula (the job works on its branch job/<id>)
+    { from: "cel", to: "branch", label: "commits", straight: true, part: "workers/agent", trip: 6 },
+    // ev: workers/jobs-worktree.mjs:landJob; log.mjs#rexcel (the thread that set the job lands it)
+    { from: "branch", to: "main", label: "lands", straight: true, part: "workers/land", trip: 7 },
+  ],
+}
+
+// specs/tla/JobConform.tla: an open record moves between queued, running, waiting and a result; Close closes it;
+// Clean or CleanSkipped clean it; Land lands a builder's worktree.
+const jobLife: Graph = {
+  id: "job-life",
+  label:
+    "From JobConform.tla. Down the one line: Start takes it from queued to running, RunEnd ends the run in a result (DONE, VERIFIED, FAILED or stopped), Land lands a builder's worktree. To one side: Wait sets a running job waiting, and WaitOver takes it back to queued or to a result; Close closes it from any open state, and Clean or CleanSkipped clean a closed one. It always holds CheckerCleaned and NoZombieContainer.",
+  // The main path on one straight line (queued, running, a result, landed); the side paths and the way back on the left.
+  elk: { "elk.layered.feedbackEdges": "true" },
+  groups: [{ id: "open", name: "open", style: "divider", part: "workers/lifecycle", p: 0 }],
+  nodes: [
+    { id: "queued", name: "queued", mono: true, in: "open" },
+    { id: "running", name: "running", mono: true, in: "open" },
+    { id: "result", name: "a result", sub: ["DONE · VERIFIED", "FAILED · stopped"], mono: true, in: "open" },
+    { id: "waiting", name: "waiting", mono: true, in: "open" },
+    { id: "landed", name: "landed", mono: true, p: 1 },
+    { id: "closed", name: "closed", mono: true, p: 1 },
+    { id: "cleaned", name: "cleaned", mono: true, p: 2 },
+  ],
+  edges: [
+    // ev: specs/tla/JobConform.tla:Start
+    { from: "queued", to: "running", label: act("Start"), mono: true, straight: true, part: "workers/start", trip: 1 },
+    // ev: specs/tla/JobConform.tla:RunEnd
+    { from: "running", to: "result", label: act("RunEnd"), mono: true, straight: true, part: "workers/run-end", trip: 2 },
+    // ev: specs/tla/JobConform.tla:Land
+    { from: "result", to: "landed", label: act("Land"), mono: true, straight: true, part: "workers/land", trip: 3 },
+    // ev: specs/tla/JobConform.tla:Wait
+    { from: "running", to: "waiting", label: act("Wait"), mono: true, aside: true, part: "workers/wait" },
+    // ev: specs/tla/JobConform.tla:WaitOver
+    { from: "waiting", to: "result", label: act("WaitOver"), mono: true, aside: true, part: "workers/wait-over" },
+    // ev: specs/tla/JobConform.tla:WaitOver
+    { from: "waiting", to: "queued", label: act("WaitOver"), mono: true, loop: true, part: "workers/wait-over" },
+    // ev: specs/tla/JobConform.tla:Close
+    { from: "open", to: "closed", label: act("Close"), mono: true, part: "workers/close", trip: 4 },
+    // ev: specs/tla/JobConform.tla:Clean, specs/tla/JobConform.tla:CleanSkipped
+    { from: "closed", to: "cleaned", label: `${act("Clean")} ·\n${act("CleanSkipped")}`, mono: true, part: "workers/clean", trip: 5 },
+  ],
+}
+
+// ---- Usage ----
+
+const usage: Graph = {
+  id: "usage",
+  label:
+    "Every thread's call writes an entry and a span in telemetry.sqlite; Claude Code's calls are indexed into cc-call; Max's taps go to use. Usage reads entries, telemetry.sqlite and cc-call, and shows Max.",
+  // Four stores in one row: a little less room between names, so the row and its labels fit the frame.
+  elk: { "elk.spacing.nodeNode": "18" },
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "usage/max", p: 0 },
+    { id: "view", name: "Usage", sees: true, part: "usage/view", p: 1 },
+    { id: "use", name: "use", mono: true, size: SIZE.small, part: "usage/use", p: 2 },
+    { id: "entries", name: "entries", mono: true, size: SIZE.small, part: "usage/entries", p: 2 },
+    { id: "telemetry", name: "telemetry.sqlite", mono: true, size: SIZE.small, part: "usage/telemetry", p: 2 },
+    { id: "cc", name: "cc-call", mono: true, size: SIZE.small, part: "usage/cc-call", p: 2 },
+    { id: "thread", name: "every thread", part: "usage/calls", p: 3 },
+    { id: "claude", name: "Claude Code", part: "usage/claude-code", p: 3 },
+  ],
+  edges: [
+    // ev: costhistory.mjs:readAll (each pi.assistant entry carries its call's usage)
+    { from: "thread", to: "entries", label: "an entry", part: "usage/each-call", trip: 1 },
+    // ev: telemetry.mjs:openTelemetry (pi.ai.request spans in telemetry.sqlite)
+    { from: "thread", to: "telemetry", label: "a span", part: "usage/each-call", trip: 1 },
+    // ev: claudecode.mjs:claudeCodeCalls (log_state cc-call)
+    { from: "claude", to: "cc", label: "indexed", part: "usage/claude-code", trip: 2 },
+    // ev: use.mjs:handleUse; web/src/lib/use.ts:sendBeacon
+    { from: "max", to: "use", label: "taps", part: "usage/use", trip: 3 },
+    // ev: costhistory.mjs:dailyCost reads entries (costhistory.mjs:readAll)
+    { from: "entries", to: "view", part: "usage/thread-reads", trip: 4 },
+    // ev: costhistory.mjs:dailyCost reads telemetry.sqlite (telemetryPath)
+    { from: "telemetry", to: "view", part: "usage/thread-reads", trip: 4 },
+    // ev: costhistory.mjs:dailyCost reads Claude Code's calls (claudeCodeCalls)
+    { from: "cc", to: "view", part: "usage/thread-reads", trip: 4 },
+    // ev: web/src/components/CostExplorer.tsx:CostModal; use taps: open cost 19
+    { from: "view", to: "max", label: "shows", part: "usage/view", trip: 5 },
+  ],
+}
+
+// ---- UI ----
+
+const ui: Graph = {
+  id: "ui",
+  label:
+    "Max says yes on a gate to the UI thread, which asked. It commits to web/ itself, which builds the one window: a Dialog on the Mac, a Drawer on the phone.",
+  // One line down the middle, from Max's yes to his two screens. Max's yes is a tap
+  // on the UI thread's gate (it reaches the thread through the Todos thread), never a word to workers or the UI thread.
+  groups: [
+    { id: "mac", name: "Mac", part: "ui/bar", style: "outline", round: 6, p: 4 },
+    { id: "phone", name: "phone", style: "outline", round: 12, p: 4 },
+  ],
+  nodes: [
+    { id: "max", name: "Max", sees: true, size: SIZE.max, part: "ui/max", p: 0 },
+    { id: "thread", name: "UI thread", part: "ui/thread", p: 1 },
+    { id: "web", name: "web/", mono: true, size: SIZE.small, part: "ui/web", p: 3 },
+    { id: "dialog", name: "Dialog", sees: true, size: SIZE.small, part: "ui/modal", in: "mac" },
+    { id: "drawer", name: "Drawer", sees: true, size: SIZE.small, part: "ui/modal", in: "phone" },
+  ],
+  edges: [
+    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); Max's log.user to the UI thread since entry 120000: 0
+    { from: "max", to: "thread", label: "yes, on a gate", straight: true, part: "todos/gate", trip: 1 },
+    // ev: log.mjs#rexcel; the UI thread's 97d6951 (12-01)
+    { from: "thread", to: "web", label: "commits", straight: true, part: "ui/web", trip: 2 },
+    // ev: web/src/components/Modal.tsx:Dialog
+    { from: "web", to: "mac", part: "ui/web", trip: 4 },
+    // ev: web/src/components/Modal.tsx:Drawer; web/src/lib/mobile.ts:useMobile
+    { from: "web", to: "phone", label: "builds", tail: true, part: "ui/web", trip: 4 },
+  ],
+}
+
+export const GRAPHS: Graph[] = [log, ref, memory, todos, todoLife, artifacts, workers, jobLife, usage, ui]
+export const GRAPH = new Map(GRAPHS.map((g) => [g.id, g]))

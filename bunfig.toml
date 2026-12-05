@@ -1,0 +1,6 @@
+# Bun is the installer only; Node runs everything (BRIEF-off-npm). Mirrors ~/.npmrc (11-17 hardening).
+[install]
+exact = true
+ignoreScripts = true
+# 3 days, in seconds
+minimumReleaseAge = 259200

@@ -1,0 +1,44 @@
+# log-worker: the image a contained job's Claude Code runs in (rexcel set --contained; workers/contained). linux/arm64.
+# No secrets: the credential comes in at `container run` as one environment variable. Repo-specific images layer on it
+# (FROM log-worker). Build: workers/container/build.sh (context: this folder).
+FROM node:22-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git ca-certificates curl jq ripgrep less procps util-linux make unzip file python3 openssh-client nftables \
+ && rm -rf /var/lib/apt/lists/*
+# A headless browser for screenshot jobs (BRIEF-chromium-in-worker-image): Debian trixie's chromium-headless-shell, pinned
+# (bump the versions together; `apt-cache policy` in node:22-trixie-slim shows the candidates), plus emoji and a base font.
+# A headless Chrome run in here reads CHROME_BIN and adds --no-sandbox: the container is the sandbox.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      chromium-headless-shell=156.0.8078.114-1~deb13u1 fonts-noto-color-emoji=2.051-0+deb13u1 fonts-dejavu-core=2.37-8 \
+ && rm -rf /var/lib/apt/lists/* \
+ && /usr/bin/chromium-headless-shell --version
+ENV CHROME_BIN=/usr/bin/chromium-headless-shell
+# Go, pinned and checked (sha256 from go.dev/dl/?mode=json; bump GO_VERSION and GO_SHA256 together). Before the Claude
+# layer so a Claude bump doesn't re-fetch it. GOTOOLCHAIN=local: never download another toolchain. The caches are under
+# /tmp because HOME inside a job is the Mac's path and holds only the job's mounts.
+ARG GO_VERSION=1.27.4
+ARG GO_SHA256=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+RUN curl -fsSLo /tmp/go.tgz https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz \
+ && echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - \
+ && tar -C /usr/local -xzf /tmp/go.tgz && rm /tmp/go.tgz && /usr/local/go/bin/go version
+ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOCACHE=/tmp/go-build GOPATH=/tmp/go GOFLAGS=-modcacherw
+# Claude Code by its native installer, pinned (the Mac's version when this was written; bump CLAUDE_VERSION to move).
+# Installed under /opt/claude and linked onto PATH; it never updates itself (DISABLE_AUTOUPDATER).
+ARG CLAUDE_VERSION=2.1.332
+RUN HOME=/opt/claude bash -c 'curl -fsSL https://claude.ai/install.sh | bash -s '"$CLAUDE_VERSION" \
+ && ln -s /opt/claude/.local/share/claude/versions/$CLAUDE_VERSION /usr/local/bin/claude \
+ && chmod -R a+rX /opt/claude && claude --version
+# The Job trailer (as the Mac's prepare-commit-msg hook adds it), from LOG_JOB: the repo's own hook runs the Mac's node
+# and isn't reachable here, so git in the container uses these hooks instead (core.hooksPath, system gitconfig).
+COPY trailer.mjs /opt/log-worker/trailer.mjs
+# The egress proxy: entry.sh runs it as logproxy, the one user the firewall lets out (README §Network).
+COPY egress.mjs /opt/log-worker/egress.mjs
+COPY prepare-commit-msg /opt/log-worker/hooks/prepare-commit-msg
+COPY entry.sh /opt/log-worker/entry.sh
+RUN chmod 755 /opt/log-worker/hooks/prepare-commit-msg /opt/log-worker/entry.sh \
+ && git config --system core.hooksPath /opt/log-worker/hooks \
+ && git config --system safe.directory '*' \
+ && mkdir -m 1777 /Users \
+ && useradd --system --uid 990 --no-create-home --shell /usr/sbin/nologin logproxy
+ENV DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1 IS_SANDBOX=1 LANG=C.UTF-8
+ENTRYPOINT ["/opt/log-worker/entry.sh"]

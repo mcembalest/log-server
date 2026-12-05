@@ -1,0 +1,46 @@
+#!/bin/sh
+# Builds ~/Applications/log.app from log.swift.
+# app/build --url https://<host>.<tailnet>.ts.net --out DIR builds a copy for another Mac (universal, showing that
+# log over Tailscale), zipped as DIR/log.zip.
+set -e
+cd "$(dirname "$0")"
+APP=$HOME/Applications/log.app
+URL=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --url) URL="$2"; shift 2 ;;
+    --out) APP="$2/log.app"; shift 2 ;;
+    *) echo "usage: build [--url URL --out DIR]" >&2; exit 2 ;;
+  esac
+done
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp ../web/public/log-mono.svg ../web/public/icon-512.png icon.icns "$APP/Contents/Resources/"
+if [ -n "$URL" ]; then
+  swiftc -O -target arm64-apple-macos14 -o /tmp/log-arm64 log.swift
+  swiftc -O -target x86_64-apple-macos14 -o /tmp/log-x86_64 log.swift
+  lipo -create /tmp/log-arm64 /tmp/log-x86_64 -output "$APP/Contents/MacOS/log"
+else
+  swiftc -O -o "$APP/Contents/MacOS/log" log.swift
+fi
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>log</string>
+  <key>CFBundleDisplayName</key><string>log</string>
+  <key>CFBundleIdentifier</key><string>local.log.rexcel.log</string>
+  <key>CFBundleExecutable</key><string>log</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>LSUIElement</key><true/>
+  <key>LogURL</key><string>${URL:-http://localhost:4747}</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict>
+</plist>
+EOF
+codesign --force -s - "$APP"
+echo "built $APP"
+if [ -n "$URL" ]; then (cd "$(dirname "$APP")" && rm -f log.zip && ditto -c -k --keepParent log.app log.zip && echo "zipped $(pwd)/log.zip"); fi

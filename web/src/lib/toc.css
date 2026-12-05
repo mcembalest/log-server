@@ -1,0 +1,19 @@
+/* Table of contents (briefs/BRIEF-md-toc.md): Tufte, no box, fill or border. Shared by the viewer (Prose.tsx) and the share
+   (share/build.mjs inlines it). toc.js sets data-toc="side" (room beside the column) or "fold" on the div; with neither
+   (no script) the fold shows. --toc-on / --toc-off: the current link's colour and the rest's, set by the page. */
+.toc { font: 12px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc ul ul { padding-left: 0.9em; }
+.toc li { margin: 0.3em 0; }
+.toc a { color: var(--toc-off, #999); text-decoration: none; overflow-wrap: anywhere; }
+.toc a:focus:not(:focus-visible) { outline: none; }
+.toc a:hover, .toc a[aria-current] { color: var(--toc-on, #222); }
+.toc summary { cursor: pointer; color: var(--toc-on, #222); padding: 0.2em 0; }
+.toc .toc-side { display: none; }
+.toc[data-toc="side"] .toc-side { display: block; }
+.toc[data-toc="side"] .toc-fold { display: none; }
+/* Top right, beside the reading column and still while the page scrolls: a float on the right whose margin box has no width
+   (so text never wraps around it), pushed 1.5rem past the column's right edge into 10rem of room. The share has that room
+   outside its column; in the viewer the document gets it as right padding while the list is beside it. */
+.toc[data-toc="side"] { float: right; position: sticky; top: 1.5rem; width: 10rem; margin: 0 -11.5rem 0 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; }
+.typeset:has(> .toc[data-toc="side"]) { padding-right: 11.5rem; }
