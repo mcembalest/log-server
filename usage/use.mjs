@@ -3,7 +3,7 @@
 // What was opened and for how long, which controls were tapped, and which were on screen but never tapped, with the
 // counts that back a proposal ("Pause/Drop/Split: 0 taps in 7 days, on screen in 14 todo opens").
 // Usage: node usage/use.mjs [days, default 7] [--now ms]   (LOG_HOME picks the home)
-import { lines } from "../state.mjs";
+import { lines } from "../server/state.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => {

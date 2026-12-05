@@ -2,7 +2,7 @@
 // GET /api/reading → { "<path>": { pos, label, t, done? } }; PUT /api/reading { path, pos, label, done? } records one
 // ("done": marked finished; left as it was when the PUT doesn't say).
 // Kept in log_state "reading" (state.mjs), newest 500.
-import { getDoc, setDoc } from "./state.mjs";
+import { getDoc, setDoc } from "../server/state.mjs";
 
 let places;
 const load = () => (places ??= getDoc("reading", {}));

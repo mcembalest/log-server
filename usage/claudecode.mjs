@@ -31,8 +31,8 @@
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { logHome } from "./places.mjs";
-import { clear, entries, setMany } from "./state.mjs";
+import { logHome } from "../server/places.mjs";
+import { clear, entries, setMany } from "../server/state.mjs";
 
 export const ROOT = join(homedir(), ".claude", "projects");
 

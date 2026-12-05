@@ -71,18 +71,39 @@ export function Dress({ wear, className, attrs, children }: { wear: Wear; classN
   const t = wear.plain ? undefined : wear.outfit?.theme
   const style = useMemo(() => {
     const s: Record<string, string> = {}
-    if (t?.background) s["--background"] = t.background
-    if (t?.foreground) s["--foreground"] = t.foreground
-    if (t?.accent) (s["--brand"] = t.accent), (s["--primary"] = t.accent)
+    // A background or ink repaints every surface from the pair (cards, bubbles, tabs, muted text, borders), so a
+    // light theme reads in the user's dark mode and a dark one in light; the missing half is black or white by contrast.
+    const ink = paper(t)
+    if (ink) {
+      const { bg, fg, dark } = ink
+      const mix = (p: number) => `color-mix(in oklab, ${fg} ${p}%, ${bg})`
+      Object.assign(s, {
+        colorScheme: dark ? "dark" : "light",
+        "--background": bg, "--card": bg, "--popover": bg, "--sidebar": bg,
+        "--foreground": fg, "--card-foreground": fg, "--popover-foreground": fg, "--secondary-foreground": fg, "--accent-foreground": fg,
+        "--muted": mix(7), "--secondary": mix(7), "--accent": mix(9),
+        "--muted-foreground": mix(62), "--border": mix(14), "--input": mix(18), "--ring": mix(40),
+        "--primary": fg, "--primary-foreground": bg, "--color-brand-text": fg,
+      })
+    }
+    if (t?.accent) (s["--brand"] = t.accent), (s["--primary"] = t.accent), (s["--color-brand"] = t.accent), (s["--color-brand-text"] = t.accent), (s["--primary-foreground"] = "#fff")
     if (t?.radius) s["--radius"] = t.radius
     if (t?.font) s.fontFamily = t.font === "serif" ? "ui-serif, Georgia, serif" : t.font === "mono" ? "ui-monospace, monospace" : t.font === "sans" ? "var(--font-sans)" : t.font
     return s as CSSProperties
   }, [t])
+  // the same paint for the window around the thread (its header, the artifact beside it), so there's no seam
+  const frame = useMemo(() => {
+    const v = Object.entries(style as Record<string, string>).filter(([k]) => k.startsWith("--"))
+    if (!v.some(([k]) => k === "--background")) return ""
+    const scheme = (style as Record<string, string>).colorScheme
+    return v.map(([k, x]) => `${k}: ${x};`).join(" ") + ` background: var(--background); color: var(--foreground);${scheme ? ` color-scheme: ${scheme};` : ""}`
+  }, [style])
   const css = !wear.plain && wear.outfit?.css
   const full = worn(wear, "full")
   return (
     <WearCtx.Provider value={wear}>
-      <div className={cn("relative", t?.background && "bg-background text-foreground", className)} style={style} data-dress={wear.thread} {...attrs}>
+      <div className={cn("relative", (t?.background || t?.foreground) && "bg-background text-foreground", className)} style={style} data-dress={wear.thread} {...attrs}>
+        {frame && <style>{`[data-modal]:has([data-dress="${wear.thread}"]) { ${frame} }`}</style>}
         {css && <style>{`[data-dress="${wear.thread}"] { ${css} }`}</style>}
         {children}
         {full.length > 0 && <Full thread={wear.thread!} garments={full} />}
@@ -233,7 +254,7 @@ function Body({ thread, g, fill }: { thread: number; g: Garment; fill?: boolean 
           </div>
         ) : null
       ) : "html" in g ? (
-        <iframe title={g.title ?? g.id} sandbox="allow-scripts" srcDoc={g.html} className="block w-full border-0 bg-transparent" style={{ height: h ?? 200 }} />
+        <HtmlFrame title={g.title ?? g.id} html={g.html} height={h} />
       ) : "svg" in g ? (
         <iframe title={g.title ?? g.id} sandbox="" srcDoc={`<!doctype html><style>html,body{margin:0;height:100%}svg{width:100%;height:100%}</style>${g.svg}`} className="block w-full border-0 bg-transparent" style={{ height: h ?? 200 }} />
       ) : "markdown" in g ? (
@@ -269,4 +290,46 @@ function MarkdownBody({ source, height }: { source: string; height?: number }) {
       </Markdown>
     </div>
   )
+}
+
+// Inline html: the thread's own type and ink by default (not the browser's serif), and, without a height, as tall
+// as its content (it posts its height; sandboxed, so only the height crosses). Links open in a new tab.
+function HtmlFrame({ title, html, height }: { title: string; html: string; height?: number | string }) {
+  const [ref, setRef] = useState<HTMLIFrameElement | null>(null)
+  const [auto, setAuto] = useState(0)
+  const base = useMemo(() => {
+    const cs = ref ? getComputedStyle(ref) : undefined
+    return `<!doctype html><meta charset=utf-8><base target=_blank><style>html,body{margin:0;background:transparent}body{padding:8px 12px;font-family:${cs?.fontFamily ?? "system-ui, sans-serif"};color:${cs?.color ?? "inherit"};font-size:14px;line-height:1.45}</style><script>new ResizeObserver(()=>parent.postMessage({logFrame:document.documentElement.scrollHeight},"*")).observe(document.documentElement)</script>`
+  }, [ref])
+  useEffect(() => {
+    if (!ref || height !== undefined) return
+    const on = (e: MessageEvent) => e.source === ref.contentWindow && typeof e.data?.logFrame === "number" && setAuto(Math.min(e.data.logFrame, 900))
+    window.addEventListener("message", on)
+    return () => window.removeEventListener("message", on)
+  }, [ref, height])
+  return <iframe ref={setRef} title={title} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={base + html} className="block w-full border-0 bg-transparent" style={{ height: height ?? (auto || 48) }} />
+}
+
+// A theme's paper and ink, the missing one chosen for contrast; undefined when it sets neither (or a colour the
+// browser can't read). Luminance through a 1×1 canvas, so any CSS colour works.
+let probe: CanvasRenderingContext2D | null | undefined
+function luminance(color: string): number | undefined {
+  probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  if (!probe) return undefined
+  probe.clearRect(0, 0, 1, 1)
+  probe.fillStyle = "#010203"
+  probe.fillStyle = color
+  if (probe.fillStyle === "#010203" && color.toLowerCase() !== "#010203") return undefined
+  probe.fillRect(0, 0, 1, 1)
+  const [r, g, b] = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+function paper(t?: Outfit["theme"]): { bg: string; fg: string; dark: boolean } | undefined {
+  if (!t?.background && !t?.foreground) return undefined
+  const lb = t.background ? luminance(t.background) : undefined
+  const lf = t.foreground ? luminance(t.foreground) : undefined
+  if (lb === undefined && lf === undefined) return undefined
+  const bg = lb !== undefined ? t.background! : lf! > 0.4 ? "#111111" : "#ffffff"
+  const fg = lf !== undefined ? t.foreground! : lb! > 0.4 ? "#111111" : "#f5f5f5"
+  return { bg, fg, dark: (lb ?? (lf! > 0.4 ? 0 : 1)) < 0.4 }
 }

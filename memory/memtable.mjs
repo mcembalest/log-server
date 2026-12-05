@@ -17,7 +17,7 @@
 // A write needs cites (entry ids) unless by is "max".
 import { DatabaseSync } from "node:sqlite";
 import { defineTool } from "@earendil-works/pi-durable";
-import { logHome } from "./places.mjs";
+import { logHome } from "../server/places.mjs";
 
 export const MAX_TEXT = 256 << 10;
 

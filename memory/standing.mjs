@@ -42,8 +42,8 @@
 //   node standing.mjs --show CID           print a ledger section as the model sees it
 //   node standing.mjs --ledger CID         print a thread's whole ledger, standing and replaced
 import { defineTool } from "@earendil-works/pi-durable";
-import { logHome } from "./places.mjs";
-import { stateDb } from "./state.mjs";
+import { logHome } from "../server/places.mjs";
+import { stateDb } from "../server/state.mjs";
 
 const USER = "log.user";
 export const SECTION_CAP = 6_000; // tokens of standing lines shown; older ones past it are named, not shown

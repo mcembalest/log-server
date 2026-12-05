@@ -55,7 +55,7 @@ import { basename, dirname, join } from "node:path";
 import { withJobTrailer } from "./container/trailer.mjs";
 import { dirtyAgainst, fresh, git as sgit, jobRef, refSha, sealed } from "./safegit.mjs";
 import { containerOf, dataChanged, git, runningContainers, short, tilde } from "./jobs-shared.mjs";
-import { byKey, set as setRecord } from "../state.mjs";
+import { byKey, set as setRecord } from "../server/state.mjs";
 export { withJobTrailer };
 
 export const ADDR = /^[01]*\.[01]*$/;

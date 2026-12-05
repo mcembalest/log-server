@@ -3,8 +3,8 @@
 // files. position orders them (the prompt takes them in order until the pin budget); `by` says who pinned.
 //   pins(path PRIMARY KEY, position, at ms, by)
 //   node ~/Code/log/pins.mjs add|rm <topic> | list     (LOG_HOME picks the home; a topic like me/preferences)
-import { logHome } from "./places.mjs";
-import { stateDb } from "./state.mjs";
+import { logHome } from "../server/places.mjs";
+import { stateDb } from "../server/state.mjs";
 
 const ready = new Set();
 const db = (home = logHome()) => {

@@ -18,8 +18,8 @@ import { delimiter, join } from "node:path";
 import { defineExtension } from "@earendil-works/pi-durable";
 import * as acp from "./acp.mjs";
 import { harnessHooks } from "./harness.mjs";
-import { appendQuota, readQuota } from "./quota.mjs";
-import { getDoc, setDoc } from "./state.mjs";
+import { appendQuota, readQuota } from "../usage/quota.mjs";
+import { getDoc, setDoc } from "../server/state.mjs";
 
 export const AGY = "agy";
 // Bytes of UTF-8, not characters: agy cuts a single user message at 192,000 bytes, end first.

@@ -10,7 +10,7 @@
 //            gives no --model (default_model). An address is never "default", so renames and rexcel set don't touch it.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { get, set } from "./state.mjs";
+import { get, set } from "../server/state.mjs";
 
 // Full names by model id; an id not listed shows as itself.
 const NAMES = { "claude-opus-5-5": "Claude Opus 5.5", "gemini-4-neon": "Gemini 4 Neon" };

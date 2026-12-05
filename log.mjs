@@ -7,8 +7,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { brotliCompressSync, constants as zlib, gzipSync } from "node:zlib";
 import { homedir } from "node:os";
-import { celCwd, LABELS, loadedLabel, logHome, placed } from "./places.mjs";
-import { causeOf, docsCheck, endRun, health, holding, markRun, notice, quarantinedId, quarantineDocs, quarantineNews, startRun, takeWriterLock, watchWriters } from "./heal.mjs";
+import { celCwd, LABELS, loadedLabel, logHome, placed } from "./server/places.mjs";
+import { causeOf, docsCheck, endRun, health, holding, markRun, notice, quarantinedId, quarantineDocs, quarantineNews, startRun, takeWriterLock, watchWriters } from "./server/heal.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { basename, extname, join, normalize } from "node:path";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
@@ -20,53 +20,53 @@ import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
-import { COMPACT_AT, CONTEXT_LIMIT, compaction, recordUsageDaily, readSnapshots, stream, usageReport } from "./cost.mjs";
-import { compactionHook, compactionText, threadTodos } from "./compaction.mjs";
-import { incidentTool } from "./incident.mjs";
-import { standingSection, standingTool } from "./standing.mjs";
-import { keysSection, keysTool, openKeys } from "./keys.mjs";
-import { memoryDb, memoryTool } from "./memtable.mjs";
+import { COMPACT_AT, CONTEXT_LIMIT, compaction, recordUsageDaily, readSnapshots, stream, usageReport } from "./usage/cost.mjs";
+import { compactionHook, compactionText, threadTodos } from "./harness/compaction.mjs";
+import { incidentTool } from "./memory/incident.mjs";
+import { standingSection, standingTool } from "./memory/standing.mjs";
+import { keysSection, keysTool, openKeys } from "./memory/keys.mjs";
+import { memoryDb, memoryTool } from "./memory/memtable.mjs";
 import { explorer, explorerNode } from "./explorer/api.mjs";
 import { keepFresh, semantic } from "./explorer/semantic.mjs";
-import { openRecall, withRecall } from "./recall.mjs";
-import { readTopic, stringOf } from "./memtable.mjs";
-import { repeated } from "./nonce.mjs";
-import { historyTool } from "./history.mjs";
-import { cuttable, interrupt } from "./steer.mjs";
-import { alertNote, BACKUP_DIR } from "./backup.mjs";
+import { openRecall, withRecall } from "./memory/recall.mjs";
+import { readTopic, stringOf } from "./memory/memtable.mjs";
+import { repeated } from "./server/nonce.mjs";
+import { historyTool } from "./memory/history.mjs";
+import { cuttable, interrupt } from "./server/steer.mjs";
+import { alertNote, BACKUP_DIR } from "./server/backup.mjs";
 import { startEvents } from "./workers/events.mjs";
 import { handleJobs, handleWhy, openStore } from "./workers/jobs.mjs";
-import { handleFiles } from "./files.mjs";
-import { freshPrompt, handleMemory, pinnedSection, pinSections } from "./memory.mjs";
-import { makeMentions } from "./mentions.mjs";
-import { filesFor, handleUpload, imagesFor, withFiles, withImages } from "./media.mjs";
+import { handleFiles } from "./ref/files.mjs";
+import { freshPrompt, handleMemory, pinnedSection, pinSections } from "./memory/memory.mjs";
+import { makeMentions } from "./ref/mentions.mjs";
+import { filesFor, handleUpload, imagesFor, withFiles, withImages } from "./artifacts/media.mjs";
 import { startSheet } from "./workers/sheet.mjs";
-import { watchRex } from "./rexhealth.mjs";
-import { openTelemetry } from "./telemetry.mjs";
-import { handleUse } from "./use.mjs";
-import { handleView } from "./view.mjs";
-import { costHistory } from "./costhistory.mjs";
-import { claudeCodeCalls } from "./claudecode.mjs";
-import { costGates, ORGAN_THREADS, WORKERS_THREAD } from "./cost-items.mjs";
-import { instanceScript, localDay, MAIN, ORGANS } from "./organs.mjs";
-import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, merge, openGates, ownerId, PENDING_MS, sharedList, sweepGates, todoLine, Todos, todoTool, todoView, withError, withPending, withPriority } from "./todos.mjs";
-import { startPush } from "./push.mjs";
-import { secrets } from "./secrets.mjs";
-import { createPluginRegistry } from "./plugins.mjs";
+import { watchRex } from "./server/rexhealth.mjs";
+import { openTelemetry } from "./usage/telemetry.mjs";
+import { handleUse } from "./usage/use-api.mjs";
+import { handleView } from "./server/view.mjs";
+import { costHistory } from "./usage/costhistory.mjs";
+import { claudeCodeCalls } from "./usage/claudecode.mjs";
+import { costGates, ORGAN_THREADS, WORKERS_THREAD } from "./usage/cost-items.mjs";
+import { instanceScript, localDay, MAIN, ORGANS } from "./server/organs.mjs";
+import { closedPerDay, expirePending, overdueOf, gateConfig, gateCount, merge, openGates, ownerId, PENDING_MS, sharedList, sweepGates, todoLine, Todos, todoTool, todoView, withError, withPending, withPriority } from "./todos/todos.mjs";
+import { startPush } from "./server/push.mjs";
+import { secrets } from "./server/secrets.mjs";
+import { createPluginRegistry } from "./server/plugins.mjs";
 import { personalPlugins } from "./plugins/personal.mjs";
-import { LISTENER_TOOL, listenerOp, openListenerStore, dailySource, softwareSource, startListeners } from "./listeners.mjs";
-import { rawView } from "./raw.mjs";
-import { contextView } from "./context.mjs";
-import { CLI as TAILSCALE, startTailnet } from "./tailnet.mjs";
-import { artifactExtension, artifactStep, startArtifacts, THIRD, thirdInput } from "./artifacts.mjs";
-import { get as getState } from "./state.mjs";
-import { shareLine } from "./sharing.mjs";
-import { configureOrigins, embedOrigin, embedPort, embedServe, ensureToken, frontDoor, readOriginsFile, rendersAsPage, tailnetOrigin, toEmbed, tokenFile, webOrigins } from "./origin.mjs";
-import { drivers, setWorkerModel, WORKER_MODELS } from "./drivers.mjs";
-import { agyAdapter, NEON, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./agy.mjs";
-import { quotaReport, recordQuota } from "./quota.mjs";
+import { LISTENER_TOOL, listenerOp, openListenerStore, dailySource, softwareSource, startListeners } from "./server/listeners.mjs";
+import { rawView } from "./artifacts/raw.mjs";
+import { contextView } from "./harness/context.mjs";
+import { CLI as TAILSCALE, startTailnet } from "./server/tailnet.mjs";
+import { artifactExtension, artifactStep, startArtifacts, THIRD, thirdInput } from "./artifacts/artifacts.mjs";
+import { get as getState } from "./server/state.mjs";
+import { shareLine } from "./server/sharing.mjs";
+import { configureOrigins, embedOrigin, embedPort, embedServe, ensureToken, frontDoor, readOriginsFile, rendersAsPage, tailnetOrigin, toEmbed, tokenFile, webOrigins } from "./server/origin.mjs";
+import { drivers, setWorkerModel, WORKER_MODELS } from "./harness/drivers.mjs";
+import { agyAdapter, NEON, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./harness/agy.mjs";
+import { quotaReport, recordQuota } from "./usage/quota.mjs";
 import { migrate as migrateSideFiles } from "./scripts/one-record.mjs";
-import { createHarnessRegistry, piAiAdapter } from "./harness.mjs";
+import { createHarnessRegistry, piAiAdapter } from "./harness/harness.mjs";
 
 const PORT = Number(process.env.REXCEL_PORT) || 4747;
 // The Rex session that holds the sheet (REXCEL_SESSION, default rexcel).
@@ -392,10 +392,10 @@ registry.install(
 					"interest, decision, or fact about themselves, write the right small topic and cite their entry id. " +
 					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; the user's messages are kind log.user ` +
 					"with data.text/at/from; compaction markers are kind pi.compaction). Look things up there rather than guessing. " +
-					`Backups (daily, ~/Code/log/backup.mjs): ${BACKUP_DIR}, mirrored to a Cloudflare R2 bucket (backup.mjs R2_BUCKET). ` +
+					`Backups (daily, ~/Code/log/server/backup.mjs): ${BACKUP_DIR}, mirrored to a Cloudflare R2 bucket (server/backup.mjs R2_BUCKET). ` +
 					"Rex updates (the app build, the CLI and the docs) come from the Rex thread's `software` listener, as [event · listener …] notes; never install updates. " +
 					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite their message), " +
-					"and if the fix must hold, pin it with `node ~/Code/log/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
+					"and if the fix must hold, pin it with `node ~/Code/log/memory/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
 					"If, after a compaction, you notice you asked the user something already answered, redid finished work, or broke a standing ask, record it with tools.incident({ what, entries }) citing the entry ids involved."),
 			),
 			// Latent messages: in every thread (the registry is shared), notes and drop-ins fold out
@@ -926,7 +926,7 @@ recordUsageDaily(home, lifetime);
 // Daily snapshots of log.sqlite (memory included) and this repo, kept locally and in R2 (backup.mjs). It runs in a child so
 // the server never blocks: at startup, then hourly (a day already snapshotted and uploaded is skipped).
 const runBackup = () =>
-	execFile(process.execPath, [join(dir, "backup.mjs")], { timeout: 1_800_000 }, (e, out, err) => {
+	execFile(process.execPath, [join(dir, "server", "backup.mjs")], { timeout: 1_800_000 }, (e, out, err) => {
 		if (out.trim()) console.log(out.trim());
 		if (e) console.log("log: backup failed", err.trim() || e.message);
 		// One note a day to the main chat on a failure or a stale restic day (backup.mjs alertNote); a success sends nothing.

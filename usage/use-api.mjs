@@ -10,7 +10,7 @@
 //
 // An event is { t, ev, target?, where?, id?, ms?, seen? } and nothing more: no text. The whole batch is refused (400,
 // nothing written) if any event has another key, a wrong type or a value over its cap, or the body is over 64 KB.
-import { appendAll, lastKey } from "./state.mjs";
+import { appendAll, lastKey } from "../server/state.mjs";
 
 const BODY_MAX = 64 * 1024;
 const LINE_MAX = 4096;

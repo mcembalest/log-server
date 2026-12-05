@@ -22,12 +22,12 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { logHome } from "./places.mjs";
+import { logHome } from "../server/places.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { defineDoc, defineTool } from "@earendil-works/pi-durable";
-import { MAIN, ORGANS } from "./organs.mjs";
-import { taskTitle } from "./workers/sheet.mjs";
-import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, stagedGitAsync } from "./workers/safegit.mjs";
+import { MAIN, ORGANS } from "../server/organs.mjs";
+import { taskTitle } from "../workers/sheet.mjs";
+import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, stagedGitAsync } from "../workers/safegit.mjs";
 
 export const Todos = defineDoc({
 	kind: "log.todos",

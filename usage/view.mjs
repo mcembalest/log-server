@@ -3,9 +3,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
-import { price } from "../claudecode.mjs";
-import { readJobs, inherit } from "../cost-items.mjs";
-import { dayStartMs, localDay } from "../organs.mjs";
+import { price } from "./claudecode.mjs";
+import { readJobs, inherit } from "./cost-items.mjs";
+import { dayStartMs, localDay } from "../server/organs.mjs";
 
 const src = readFileSync(new URL("./views.sql", import.meta.url), "utf8");
 export const views = {};

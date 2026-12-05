@@ -42,13 +42,13 @@
 // over $100 go into it untold (how: "backlog"). With no `tell` given, an alert waits in it (how: "pending")
 // and goes out on the first check that has one.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { getDoc, setDoc } from "./state.mjs";
+import { getDoc, setDoc } from "../server/state.mjs";
 import { homedir } from "node:os";
-import { logHome } from "./places.mjs";
+import { logHome } from "../server/places.mjs";
 import { basename } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { claudeCodeCalls, price, readSession, ROOT as CLAUDE_ROOT, sessionsSince, stamp as claudeStamp } from "./claudecode.mjs";
-import { MAIN, ORGANS, ORGAN_THREADS } from "./organs.mjs";
+import { MAIN, ORGANS, ORGAN_THREADS } from "../server/organs.mjs";
 import { ackReturnsAt, dailyCost, jobRuns, readAll, REARM_BELOW, sourceOf } from "./costhistory.mjs";
 
 export const ALERT_USD = 100;

@@ -1,7 +1,7 @@
 // What log costs to run, and how to keep it down: when to compact (the band), prompt-cache retention, and daily usage
 // snapshots. What a compaction keeps, and the hook that applies it, are compaction.mjs. Kept apart from log.mjs so it can
 // be tested against a throwaway harness.
-import { append, lines } from "./state.mjs";
+import { append, lines } from "../server/state.mjs";
 
 // Every model call re-reads the whole context. The user chose 400k (the fix-log-band gate; 120k before): fewer
 // compactions for about 2.5x the reread cost. Generation blocks to compact above contextWindow - reserveTokens (430k);

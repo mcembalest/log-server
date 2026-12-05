@@ -165,7 +165,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { logHome, worktreeRoot } from "../places.mjs";
+import { logHome, worktreeRoot } from "../server/places.mjs";
 
 // The environment of every call: replace refs and grafts off, no system config, never a prompt; and none of the GIT_*
 // variables that redirect a repo, its objects or its config (GIT_DIR, GIT_OBJECT_DIRECTORY, GIT_CONFIG_PARAMETERS…)

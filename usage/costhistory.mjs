@@ -56,12 +56,12 @@
 // included. Cached until log.sqlite, telemetry.sqlite, the moments or a Claude Code session changes
 // (checked at most every 30s). A window's ledger, reconciled and lifetime are the lifetime ones.
 import { existsSync, readdirSync, realpathSync, readFileSync, statSync } from "node:fs";
-import { entries, getDoc, setDoc, stateDb } from "./state.mjs";
+import { entries, getDoc, setDoc, stateDb } from "../server/state.mjs";
 import { homedir, tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { claudeCodeCalls, ROOT as CLAUDE_ROOT, stamp as claudeStamp } from "./claudecode.mjs";
 import { costItems } from "./cost-items.mjs";
-import { logHome } from "./places.mjs";
+import { logHome } from "../server/places.mjs";
 
 const SHOCK = 2.5;
 const WINDOW_DAYS = 14;

@@ -28,8 +28,13 @@ A personal agent you talk to through many threads: a main chat, plus one thread 
 
 ## Code
 
-- `web/src/`: the UI (React, Vite, [shadcn/ui](https://ui.shadcn.com)).
-- `log.mjs`: the server and agent, built on [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable). Every thread is stored in one SQLite file, so a restart picks up mid-turn.
-- `artifacts.mjs`: artifacts, rooms and their threads.
+One folder per part of Log:
+
+- `log.mjs`: the server and the main chat, built on [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable). Every thread is stored in one SQLite file, so a restart picks up mid-turn.
+- `web/`: the UI (React, Vite, [shadcn/ui](https://ui.shadcn.com)).
+- `server/`: what keeps it running: health, secrets, push, the nightly routine, listeners.
+- `harness/`: what runs a thread's model turns, and how its context compacts.
+- `memory/`, `todos/`, `artifacts/`, `ref/`: the four organs.
+- `usage/`: cost and use.
 - `workers/`: jobs, run in [Rex](https://www.superlogical.com/rex/docs/what-is-rex). Swap this folder out to use plain Claude Code instead.
 - `docs/Log.md`: the design.

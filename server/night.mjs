@@ -15,8 +15,8 @@ import { getDoc, setDoc } from "./state.mjs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { logHome, placePath } from "./places.mjs";
-import { git as sgit, readIn } from "./workers/safegit.mjs";
-import { memoryDb, readTopic, stringOf } from "./memtable.mjs";
+import { git as sgit, readIn } from "../workers/safegit.mjs";
+import { memoryDb, readTopic, stringOf } from "../memory/memtable.mjs";
 
 // The routine. A job with `brief` is set as `> Read /vetdb/brief.md and do it.` (or `formula`) in a cel beside
 // `beside`. `todo` is the job's todo, whose owner hears its report.
@@ -321,7 +321,7 @@ export const startNight = ({
 	cels = () => listCels(home),
 	now = Date.now,
 	every = 20_000,
-	repo = import.meta.dirname,
+	repo = join(import.meta.dirname, ".."),
 	digest = (night, t) => digestOf({ repo, night, since: t - 86_400_000 }),
 	snapshot = (to) => snapshotDb(`${home}/log.sqlite`, to),
 }) => {

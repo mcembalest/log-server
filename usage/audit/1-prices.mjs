@@ -2,8 +2,8 @@
 // node usage/audit/1-prices.mjs
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { LONG_PRICES, PRICES, claudeCodeCalls } from "../../claudecode.mjs";
-import { NEON_KEY_PRICES } from "../../agy.mjs";
+import { LONG_PRICES, PRICES, claudeCodeCalls } from "../claudecode.mjs";
+import { NEON_KEY_PRICES } from "../../harness/agy.mjs";
 import { assistants, isQuota, PUBLISHED, PRICING_URL, verdict } from "./lib.mjs";
 
 const require = createRequire(import.meta.url);

@@ -5,7 +5,7 @@
 // holds. Local embeddings (nomic-embed-text v1.5 on llama.cpp, free), kept in <home>/recall.sqlite. A recall that
 // can't finish in RECALL_MS adds nothing. Which threads get it: <home>/recall.json {"threads": [ids]} or "all".
 // Every recall is measured in <home>/recall.jsonl (thread, entry, ms, hits) for the report.
-import { TZ } from "./organs.mjs";
+import { TZ } from "../server/organs.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -19,7 +19,7 @@ const MODEL = `${homedir()}/.cache/huggingface/hub/models--nomic-ai--nomic-embed
 const ARGS = ["-m", MODEL, "--embedding", "--pooling", "mean", "-np", "1", "-c", "2048", "-b", "2048", "-ub", "2048", "--port", String(PORT), "--host", "127.0.0.1"];
 const RECALL_MS = 2500;
 const IDLE = 30 * 60e3; // the server (about 250 MB) stops after 30 idle minutes; it starts again in about 0.2 s
-const MIN_SCORE = { memory: 0.62, max: 0.66 }; // cosine floors, set from test queries (related ≥ ~0.62/0.66, noise below)
+const MIN_SCORE = { memory: 0.66, max: 0.68 }; // cosine floors; raised 12-05 after 30 real recalls: hits below these were mostly noise
 const TOP = { memory: 3, max: 3 };
 const CHARS = 280; // per hit
 

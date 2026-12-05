@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { addPin, pinPaths, removePin } from "./pins.mjs";
-import { logHome, placed } from "./places.mjs";
+import { logHome, placed } from "../server/places.mjs";
 import { hasRows, liveTopics, memoryDb, readTopic, recent, stringOf, topicOf, writeTopic } from "./memtable.mjs";
 
 const home = homedir();

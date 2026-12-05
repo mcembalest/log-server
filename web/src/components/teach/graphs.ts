@@ -98,15 +98,15 @@ const log: Graph = {
   edges: [
     // ev: log.mjs:userInput; most of the user's messages go to the main chat (a count of log.user entries per thread)
     { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
-    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (usage/cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "ref", plain: true },
-    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (usage/cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "memory", plain: true },
     // ev: log.mjs#rexcel (a thread sets its own job, only for long or parallel work, and lands it); job notes back to the setter: log.mjs:deliver
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
-    // ev: todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
+    // ev: todos/todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
-    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts.mjs:flagUp)
+    // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts/artifacts.mjs:flagUp)
     { from: "main", to: "artifacts", plain: true },
   ],
 }
@@ -136,11 +136,11 @@ const ref: Graph = {
     { from: "log", to: "catalog", label: "sets", part: "ref/sets", trip: 3 },
     // ev: scripts/ref-catalog.mjs:render
     { from: "catalog", to: "readme", label: "renders", dotted: true, part: "ref/renders", trip: 4 },
-    // ev: files.mjs:handleFiles serves GET /api/dir; web/src/components/Library.tsx:fromReadme reads ~/Ref
+    // ev: ref/files.mjs:handleFiles serves GET /api/dir; web/src/components/Library.tsx:fromReadme reads ~/Ref
     { from: "files", to: "view", label: "opens", part: "ref/files", trip: 5 },
     // ev: web/src/components/Library.tsx:SECTIONS; use taps: open library 41
     { from: "view", to: "max", label: "a page", part: "ref/view", trip: 6 },
-    // ev: reading.mjs:handleReading
+    // ev: ref/reading.mjs:handleReading
     { from: "view", to: "reading", label: "keeps", both: true, part: "ref/place", trip: 7 },
   ],
 }
@@ -172,27 +172,27 @@ const memory: Graph = {
     { id: "m-recall", name: "recall", part: "memory/recall", p: 3 },
   ],
   edges: [
-    // ev: memory.mjs:pinnedSection (log.mjs section "pinned")
+    // ev: memory/memory.mjs:pinnedSection (log.mjs section "pinned")
     { from: "memory", to: "m-topics", trip: 1 },
-    // ev: memory.mjs:pinnedSection reads pins (pins.mjs:pinRows)
+    // ev: memory/memory.mjs:pinnedSection reads pins (memory/pins.mjs:pinRows)
     { from: "pins", to: "m-topics", part: "memory/pins-arrow", trip: 1 },
-    // ev: standing.mjs:standingSection (log.mjs section "standing")
+    // ev: memory/standing.mjs:standingSection (log.mjs section "standing")
     { from: "standing", to: "m-asks", trip: 2 },
-    // ev: compaction.mjs:compactionText (the compaction, an entry in entries)
+    // ev: harness/compaction.mjs:compactionText (the compaction, an entry in entries)
     { from: "entries", to: "m-compaction", trip: 3 },
     // ev: log.mjs:compactionText (pi's context: the entries after the last compaction)
     { from: "entries", to: "m-entries", trip: 4 },
     // ev: every thread's turn writes its entries to log.sqlite: log.mjs:commit
     { from: "thread", to: "entries", part: "memory/facts", trip: 5 },
-    // ev: recall.mjs:openRecall indexes unpinned topics by paragraph; log.mjs:recalled adds them to the user's message
+    // ev: memory/recall.mjs:openRecall indexes unpinned topics by paragraph; log.mjs:recalled adds them to the user's message
     { from: "memory", to: "m-recall", part: "memory/recall", trip: 4 },
-    // ev: recall.mjs:openRecall indexes the user's own log.user entries from before the thread's last compaction
+    // ev: memory/recall.mjs:openRecall indexes the user's own log.user entries from before the thread's last compaction
     { from: "entries", to: "m-recall", part: "memory/recall", trip: 4 },
     // ev: use taps: open memory 18
     { from: "max", to: "view", part: "memory/max", trip: 6 },
-    // ev: memory.mjs:handleMemory
+    // ev: memory/memory.mjs:handleMemory
     { from: "view", to: "memory", part: "memory/edits", trip: 7 },
-    // ev: pins.mjs:addPin, memory.mjs:handleMemory
+    // ev: memory/pins.mjs:addPin, memory/memory.mjs:handleMemory
     { from: "view", to: "pins", part: "memory/pins-arrow", trip: 7 },
   ],
 }
@@ -213,17 +213,17 @@ const todos: Graph = {
     { id: "workers", name: "workers", part: "todos/workers", p: 4 },
   ],
   edges: [
-    // ev: todos.mjs:todoTool; todo tool calls: main chat 107
+    // ev: todos/todos.mjs:todoTool; todo tool calls: main chat 107
     { from: "main", to: "doc", label: "adds", part: "todos/tool", trip: 1 },
-    // ev: todos.mjs:GATES
+    // ev: todos/todos.mjs:GATES
     { from: "doc", to: "view", label: "a gate", part: "todos/gate", trip: 2 },
-    // ev: push.mjs:gatePushes; use taps: open todos 253, "Todos: n waiting on you" 165
+    // ev: server/push.mjs:gatePushes; use taps: open todos 253, "Todos: n waiting on you" 165
     { from: "view", to: "max", label: "pushed", part: "todos/gate", trip: 3 },
     // ev: log.mjs:todoWord sends a tap to the Todos thread (TODOS_THREAD); use taps: (todo row) 358, Approve 161
     { from: "max", to: "thread", label: "taps", part: "todos/tap", trip: 4 },
-    // ev: todos.mjs:todoTool; todo tool calls: Todos thread 345
+    // ev: todos/todos.mjs:todoTool; todo tool calls: Todos thread 345
     { from: "thread", to: "doc", label: "closes", part: "todos/tool", trip: 6 },
-    // ev: todos.mjs:declared (Todo: trailers; 843 in ~/Code/log's history)
+    // ev: todos/todos.mjs:declared (Todo: trailers; 843 in ~/Code/log's history)
     { from: "workers", to: "doc", label: "Todo: <id>", mono: true, part: "todos/commits", trip: 5 },
   ],
 }
@@ -276,17 +276,17 @@ const artifacts: Graph = {
   edges: [
     // ev: the user's log.user messages in artifact threads
     { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
-    // ev: artifacts.mjs:version
+    // ev: artifacts/artifacts.mjs:version
     { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
-    // ev: artifacts.mjs:ArtifactIndex
+    // ev: artifacts/artifacts.mjs:ArtifactIndex
     { from: "artifact", to: "versions", label: "keeps", part: "artifacts/doc", trip: 3 },
-    // ev: artifacts.mjs:writeThrough, artifacts.mjs:fileInfo
+    // ev: artifacts/artifacts.mjs:writeThrough, artifacts/artifacts.mjs:fileInfo
     { from: "versions", to: "file", label: "a file", dotted: true, both: true, part: "artifacts/file-backed", trip: 4 },
-    // ev: artifacts.mjs:flagUp
+    // ev: artifacts/artifacts.mjs:flagUp
     { from: "artifact", to: "room", label: "flags", part: "artifacts/tell", trip: 5 },
-    // ev: artifacts.mjs:roomOf (every room's home climbs to the main chat)
+    // ev: artifacts/artifacts.mjs:roomOf (every room's home climbs to the main chat)
     { from: "room", to: "main", label: "home", part: "artifacts/view", trip: 6 },
-    // ev: artifacts.mjs:roomOf
+    // ev: artifacts/artifacts.mjs:roomOf
     { from: "room2", to: "main", part: "artifacts/view" },
   ],
 }
@@ -385,19 +385,19 @@ const usage: Graph = {
     { id: "claude", name: "Claude Code", part: "usage/claude-code", p: 3 },
   ],
   edges: [
-    // ev: costhistory.mjs:readAll (each pi.assistant entry carries its call's usage)
+    // ev: usage/costhistory.mjs:readAll (each pi.assistant entry carries its call's usage)
     { from: "thread", to: "entries", label: "an entry", part: "usage/each-call", trip: 1 },
-    // ev: telemetry.mjs:openTelemetry (pi.ai.request spans in telemetry.sqlite)
+    // ev: usage/telemetry.mjs:openTelemetry (pi.ai.request spans in telemetry.sqlite)
     { from: "thread", to: "telemetry", label: "a span", part: "usage/each-call", trip: 1 },
-    // ev: claudecode.mjs:claudeCodeCalls (log_state cc-call)
+    // ev: usage/claudecode.mjs:claudeCodeCalls (log_state cc-call)
     { from: "claude", to: "cc", label: "indexed", part: "usage/claude-code", trip: 2 },
-    // ev: use.mjs:handleUse; web/src/lib/use.ts:sendBeacon
+    // ev: usage/use-api.mjs:handleUse; web/src/lib/use.ts:sendBeacon
     { from: "max", to: "use", label: "taps", part: "usage/use", trip: 3 },
-    // ev: costhistory.mjs:dailyCost reads entries (costhistory.mjs:readAll)
+    // ev: usage/costhistory.mjs:dailyCost reads entries (usage/costhistory.mjs:readAll)
     { from: "entries", to: "view", part: "usage/thread-reads", trip: 4 },
-    // ev: costhistory.mjs:dailyCost reads telemetry.sqlite (telemetryPath)
+    // ev: usage/costhistory.mjs:dailyCost reads telemetry.sqlite (telemetryPath)
     { from: "telemetry", to: "view", part: "usage/thread-reads", trip: 4 },
-    // ev: costhistory.mjs:dailyCost reads Claude Code's calls (claudeCodeCalls)
+    // ev: usage/costhistory.mjs:dailyCost reads Claude Code's calls (claudeCodeCalls)
     { from: "cc", to: "view", part: "usage/thread-reads", trip: 4 },
     // ev: web/src/components/CostExplorer.tsx:CostModal; use taps: open cost 19
     { from: "view", to: "max", label: "shows", part: "usage/view", trip: 5 },

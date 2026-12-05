@@ -4,10 +4,10 @@
 // - Gemini AI Pro (agy): an `Individual quota reached` / 429 answer, and each pro/key plan switch, is a row of
 //   log_state "quota" (one record per line). agy.mjs parses the text; this file appends and reports.
 // - quotaReport() is GET /api/usage/quota: the latest state, the last exhaustion, and turns/tokens since the reset.
-import { TZ } from "./organs.mjs";
+import { TZ } from "../server/organs.mjs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { append, lines } from "./state.mjs";
+import { append, lines } from "../server/state.mjs";
 
 const WEEK = 7 * 86_400_000;
 

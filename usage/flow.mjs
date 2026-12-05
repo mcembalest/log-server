@@ -12,9 +12,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAIN, ORGAN_NAMES, ORGAN_THREADS as ORGAN_SET, dayStartMs, localDay } from "../organs.mjs";
-import { logHome } from "../places.mjs";
-import { set } from "../state.mjs";
+import { MAIN, ORGAN_NAMES, ORGAN_THREADS as ORGAN_SET, dayStartMs, localDay } from "../server/organs.mjs";
+import { logHome } from "../server/places.mjs";
+import { set } from "../server/state.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DAY = 86_400_000; // days are the instance's local days (organs.mjs TZ)

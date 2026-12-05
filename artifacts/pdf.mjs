@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { getDoc } from "./state.mjs";
+import { getDoc } from "../server/state.mjs";
 
 const run = promisify(execFile);
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";

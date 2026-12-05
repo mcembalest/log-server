@@ -5,8 +5,8 @@ import { constants, createReadStream } from "node:fs";
 import { lstat, open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join, resolve, sep } from "node:path";
-import { cachedPdfTail } from "./pdftail.mjs";
-import { roots as placeRoots } from "./places.mjs";
+import { cachedPdfTail } from "../artifacts/pdftail.mjs";
+import { roots as placeRoots } from "../server/places.mjs";
 
 const home = homedir();
 const ROOTS = placeRoots(home); // places.mjs: .log, Ref, Artifacts, Code

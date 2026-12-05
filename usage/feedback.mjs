@@ -7,7 +7,7 @@
 // the share's `pending`) until a sync clears it; the stack is not re-told. Names: a share may carry names {email: "Full Name"}; else the address stands alone.
 // A note left through a key link has {from: <label>, via: "key"} and no email; line() shows the label.
 import { execFile } from "node:child_process";
-import { appendAll, getDoc } from "./state.mjs";
+import { appendAll, getDoc } from "../server/state.mjs";
 import { promisify } from "node:util";
 
 const ACC = "1e3b5ee960fd520d0dc33dac07133878";

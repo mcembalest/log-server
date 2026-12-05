@@ -25,7 +25,7 @@
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { logHome, worktreeRoot } from "../places.mjs";
+import { logHome, worktreeRoot } from "../server/places.mjs";
 
 // The physical path (every symlink resolved), or undefined when it doesn't exist.
 export const realOf = (p) => {

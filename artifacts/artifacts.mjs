@@ -13,30 +13,30 @@
 // web/ by vite.artifact.config.ts): React, ReactDOM, lucide-react, @xyflow/react and elkjs, no CDN. React/TSX
 // sources are compiled here with esbuild, and their Tailwind classes compiled with web/'s Tailwind, per version.
 import { rawView } from "./raw.mjs";
-import { contextView } from "./context.mjs";
-import { COMPACT_AT, CONTEXT_LIMIT } from "./cost.mjs";
-import { TZ } from "./organs.mjs";
+import { contextView } from "../harness/context.mjs";
+import { COMPACT_AT, CONTEXT_LIMIT } from "../usage/cost.mjs";
+import { TZ } from "../server/organs.mjs";
 import { execFileSync } from "node:child_process";
 import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, normalize } from "node:path";
-import { ROOT as CLAUDE_PROJECTS, readSession, sessionsSince } from "./claudecode.mjs";
-import { locate } from "./files.mjs";
-import { sameOrigin, tokenFile } from "./origin.mjs";
+import { ROOT as CLAUDE_PROJECTS, readSession, sessionsSince } from "../usage/claudecode.mjs";
+import { locate } from "../ref/files.mjs";
+import { sameOrigin, tokenFile } from "../server/origin.mjs";
 import { artifactPdf, fileName as pdfName } from "./pdf.mjs";
-import { heldDataDirs, openStore } from "./workers/jobs.mjs";
-import { interrupt } from "./steer.mjs";
-import { repeated } from "./nonce.mjs";
-import { ORGAN_THREADS } from "./cost-items.mjs";
-import { namedTodos, ownerId, todoLine, Todos } from "./todos.mjs";
+import { heldDataDirs, openStore } from "../workers/jobs.mjs";
+import { interrupt } from "../server/steer.mjs";
+import { repeated } from "../server/nonce.mjs";
+import { ORGAN_THREADS } from "../usage/cost-items.mjs";
+import { namedTodos, ownerId, todoLine, Todos } from "../todos/todos.mjs";
 import { configure, defineDoc, defineExtension, defineTool, LiveDoc } from "@earendil-works/pi-durable";
-import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit, stagedGitAsync } from "./workers/safegit.mjs";
-import { logHome, placePath } from "./places.mjs";
-import { shareLine } from "./sharing.mjs";
+import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit, stagedGitAsync } from "../workers/safegit.mjs";
+import { logHome, placePath } from "../server/places.mjs";
+import { shareLine } from "../server/sharing.mjs";
 import { Clothes, describe, dress, onClothes, told } from "./clothes.mjs";
-import { del as stateDel, entries as stateEntries } from "./state.mjs";
+import { del as stateDel, entries as stateEntries } from "../server/state.mjs";
 
 const TYPES = ["react", "html", "markdown", "svg", "code"];
 const USER = "log.user";
@@ -862,13 +862,14 @@ export const artifactTool = defineTool({
 		"or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
 		"beside the chat), behind (a layer under the messages, e.g. a quiet animation), instead (in place of the chat; the user " +
 		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
-		"sans|serif|mono, radius} takes CSS values; css is any CSS, scoped to your view. thread: dress another thread's " +
+		"sans|serif|mono, radius} takes CSS values; css is nested in your view's root (bare declarations style the root, rules like h1 {…} its insides; :scope does nothing). thread: dress another thread's " +
 		"view, only when the user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
 		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work. " +
 		"Dress beautifully and as yourself: one idea drawn from what your thread is and does, so no two threads look " +
 		"alike; restraint over decoration (no stock gradients or starfields, one accent, readable contrast, the chat " +
-		"stays the hero); look before you keep it (node ~/Workers/tests/clothes-shot.mjs /tmp/me <your artifact id>, " +
-		"then read the png) and beat Plain or stay plain.",
+		"stays the hero); look before you keep it, in dark (the user's) and light (node ~/Workers/tests/clothes-shot.mjs <your " +
+		"artifact id>, then read ~/Workers/shots/clothes-<id>-phone-dark.png and -light.png) and beat Plain or stay plain. A " +
+		"background or foreground repaints every surface from that pair, so pick the two with strong contrast.",
 	parameters: {
 		type: "object",
 		required: ["action"],

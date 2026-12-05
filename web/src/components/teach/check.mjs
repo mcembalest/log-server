@@ -62,6 +62,7 @@ const ORIGIN = process.env.LOG_ORIGIN ?? "http://localhost:4747"; // read-only G
 // Modules log.mjs runs that no picture or part names on purpose, and why (the phrases "drawn as", "box" and "in the
 // words" date from the old Where it runs picture: each is now a thing in a part modal, or deliberately left out).
 const NOT_DRAWN = {
+	"context.mjs": "the Context modal's numbers: a view of what fills a thread, nothing moves through it",
 	"cost.mjs": "the compaction band and cache settings: inside pi-durable's box",
 	"organs.mjs": "the instance's names (organs, owner threads, local day): configuration, not a mover",
 	"clothes.mjs": "a thread's look (its garments): view state each thread writes for itself, not a mover",
@@ -235,7 +236,7 @@ each(/(?<![\w./-])((?:log|pi)\.[a-z][\w-]*)\b(?!\.)/g, (m, f) => {
 	if (kinds && !kinds.has(m[1])) fail(`${f}: names entry or document kind ${m[1]}, not in log.sqlite (${[...kinds].join(" ")})`);
 });
 // API routes, against the server's code.
-const serverCode = gitFiles.filter((g) => /^(workers\/)?[^/]+\.mjs$/.test(g)).map((g) => { try { return committed(join(ROOT, g)); } catch { return ""; } }).join("\n");
+const serverCode = gitFiles.filter((g) => /^((workers|server|harness|memory|artifacts|ref|todos|usage)\/)?[^/]+\.mjs$/.test(g)).map((g) => { try { return committed(join(ROOT, g)); } catch { return ""; } }).join("\n");
 each(/\/api\/[\w/-]*\w/g, (m, f) => {
 	names++;
 	if (!serverCode.includes(m[0])) fail(`${f}: names ${m[0]}, which no server file serves`);
