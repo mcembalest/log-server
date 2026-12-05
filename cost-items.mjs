@@ -14,7 +14,7 @@
 // unattributed. The earlier job's own may be inherited in turn, so a continue of a continue reaches the brief. Only the
 // attribution moves: the cost is the job's own, counted once. explain=1 marks it (inherited: "<job id>").
 // - artifact: its thread's log calls (conversation id = artifact id; /api/cost/daily's lifetime threads, so compaction
-//   calls and pings too), plus the jobs whose brief names it: "artifact 16103", the bare id (ids of 100 and up), or its
+//   calls and pings too), plus the jobs whose brief names it: "the Usage thread", the bare id (ids of 100 and up), or its
 //   file's path (absolute or ~/…) when it is file-backed. A job whose brief names several artifacts is given in full to
 //   each, and they are listed in `shared` (a pill shows what that work cost the thing; splitting would make every
 //   artifact's pill depend on how many others one brief happened to mention, and the room above them still counts the

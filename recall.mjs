@@ -1,4 +1,4 @@
-// Recall (Memory 29753, todo memory-recall; main's audit 12-04 21:29: "reads barely happen", "no recall"): when the user
+// Recall (Memory, todo memory-recall; main's audit 12-04 21:29: "reads barely happen", "no recall"): when the user
 // writes in a thread, the few memory paragraphs and past messages of their that are nearest in meaning ride along with
 // his message, as a small <recall> block with their sources (topic, entry id), so a thread meets what Memory holds
 // without having to think of reading it. It goes into the message itself, not the system prompt, so the prompt cache

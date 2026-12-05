@@ -409,7 +409,7 @@ export const repoGuard = (cwd, home = homedir()) => {
 // 20261124-111148-.110) flipped sub/.git into the old memory repo between the check and the git, staged a gitlink to the log shell's
 // own repo (2 tries in the old memory repo, 7 into ~/Code/log main), and a later plain `git status` ran that repo's clean filter on
 // the Mac. So no check: a copy. Git on the Mac never has a container-writable folder as its work tree, its git dir or
-// any path it reads (Log 17437). stagedGit is the one way the Mac runs git over ~/Artifacts (and the doc
+// any path it reads (Log). stagedGit() is the one way the Mac runs git over ~/Artifacts (and the doc
 // commits to ~/Code/log, whose briefs/ the log shell wrote):
 //   - Node copies the files git needs from the data tree into a staging tree of the Mac's own, stageRoot()/<repo>/tree
 //     (~/.log/gitstage: no container mounts it; stageGuard() refuses to run if any container mount writes it), then runs
@@ -1272,7 +1272,7 @@ export const stagedForm = (repo, f) => {
 // The checker of safegit-8 (contained Opus, job 20261124-140006-.0) found the last one: a job whose --cwd was in
 // ~/Artifacts got a worktree of ~/Artifacts, and its land fast-forwarded the real ~/Artifacts (fromClean's merge
 // --ff-only), a tree the log shell writes; a subfolder swapped for a symlink during that checkout sent the landed files
-// anywhere. Log 17437's choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
+// anywhere. Log's choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
 // them don't land at all. A data-repo job (its --cwd in ~/Artifacts: workers/jobs.mjs makeDataJob) gets no
 // worktree and no git dir; its container mounts its --cwd read-write and the rest of that repo's top folders read-only,
 // never the repo's .git (workers/contained); it writes the files in place, so the mount decides, as for the log shell.

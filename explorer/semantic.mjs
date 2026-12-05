@@ -1,4 +1,4 @@
-// GET /api/explorer/semantic?thread=ID: one thread's path through meaning, for the explorer's Meaning view (UI 25243).
+// GET /api/explorer/semantic?thread=ID: one thread's path through meaning, for the explorer's Meaning view (UI).
 // The work runs in a worker thread (./semantic-work.mjs); this keeps the local
 // embedding model up only while it is needed, caches each thread's result until a new turn arrives, and every 15
 // minutes embeds new turns of the threads already seen, so a view opens on fresh data.

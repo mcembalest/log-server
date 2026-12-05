@@ -1,4 +1,4 @@
-// GET /api/explorer?since=ms: Log's inner movements, read-only from log.sqlite, for the explorer view (UI 25243).
+// GET /api/explorer?since=ms: Log's inner movements, read-only from log.sqlite, for the explorer view (UI).
 // nodes: the user, every thread (artifact or room) and the stores, each {id, name, kind: mind|thing, home, top}; top is the
 // room under the main chat that a thread rolls up to. moves: [{at, from, to, kind, e, cel?}], one per message that
 // started a turn (the user, a tell, an event) and per tool call that reached a store (a commit, a job, a memory write,

@@ -15,7 +15,7 @@
 // - What to tell the user (notice()) and GET /api/health (health()).
 //
 // Added 11-18 evening, after a debug copy on old code wrote one bad delta into doc 16686
-//  at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
+// (the Workers thread's pi.live) at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
 // the 14:11 restart, and from 17:11 every warm tick (60.4 s in) failed it, four restarts the brake let through:
 // - Quarantine (quarantineDocs()). A document that won't replay no longer fails the Session. A pi.live one is served
 //   without the deltas that don't apply (it is run state, rebuilt as tasks go on); any other fails that one read only,

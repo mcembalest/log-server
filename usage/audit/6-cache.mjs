@@ -45,7 +45,7 @@ for (const r of all) {
 		w.ctx += ctx;
 	}
 	// A system change since the previous call; or, when the previous call also sent its history uncached, the change
-	// that call followed (the run goes on sending it uncached, e.g. thread 17437).
+	// that call followed (the run goes on sending it uncached, e.g. The Log thread).
 	const sys = p ? systems.filter((s) => s.thread === r.thread && s.id > p.id && s.id < r.id) : [];
 	if (!sys.length && p && sysOf.has(p.id)) sys.push(...sysOf.get(p.id));
 	if (u.input > 5_000 && sys.length) sysOf.set(r.id, sys);
@@ -60,7 +60,7 @@ for (const r of all) {
 	// A new turn (the previous call ended with stop "stop") after a compaction that landed mid-turn (the call before it
 	// ended with toolUse, and the turn went on to its end after it): the first call reads under 35% of the prefix the
 	// previous call left (its cacheRead + cacheWrite) and rewrites the rest. Usage memo, "Not yet known"
-	//  and 88130.
+	// (the Workers thread) and 88130.
 	let midTurnComp = false;
 	if (p && p.stop === "stop" && sinceComp && sinceComp.id < p.id && u.cacheWrite > BIG) {
 		const before = all.findLast((x) => x.thread === r.thread && x.id < sinceComp.id);

@@ -984,7 +984,7 @@ const setError = (id, error) =>
 		if ((doc.items ?? []).some((t) => t.id === id)) doc.items = withError(doc.items, id, error);
 	}, ctx);
 const jobStore = openStore(home);
-// The Workers memo thread (in the Log room) orchestrates the sheet: job notes and restarts are its.
+// The Workers memo thread (the Workers thread, in the Log room) orchestrates the sheet: job notes and restarts are its.
 const WORKERS_ROLE =
 	"(You are the Workers thread: [job] notes come to you. Keep the sheet showing only work in flight (`rexcel rm` cels " +
 	"whose work is reported); a job's own thread follows and lands it, and threads restart what they change themselves. " +
@@ -1072,7 +1072,7 @@ const todoDetail = todoView({ todos: () => todos, messages: () => messages, thre
 const jobsView = handleJobs(jobStore);
 // The job behind a commit (its Job trailer): GET /api/why/<repo>/<commit>, what `rexcel why` prints, as JSON.
 const whyView = handleWhy(home);
-// The Todos memo thread (in the Log room) keeps the user's one list and gets the daily todo notes.
+// The Todos memo thread (the Todos thread, in the Log room) keeps the user's one list and gets the daily todo notes.
 const TODOS_THREAD = ORGANS.todos ?? MAIN;
 sharedList.root = root.id;
 for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads and the Log room write the same shared list
