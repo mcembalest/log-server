@@ -1,6 +1,6 @@
 # log-server
 
-A personal agent you talk to through many threads: a main chat, plus one thread for each document and room. The screenshots are from a demo with made-up content.
+A personal log you talk to. One SQLite file holds every message, memory, todo and document; an agent reads and writes it, through a main chat plus one thread for each document and room. The screenshots are from a demo with made-up content.
 
 **Threads.** You talk to the agent here; replies can carry cards, buttons and small live views.
 
@@ -30,11 +30,14 @@ A personal agent you talk to through many threads: a main chat, plus one thread 
 
 One folder per part of Log:
 
-- `log.mjs`: the server and the main chat, built on [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable). Every thread is stored in one SQLite file, so a restart picks up mid-turn.
+- `log.mjs`: the server and the main chat, built on [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable). Every thread is stored in the one SQLite file, so a restart picks up mid-turn.
 - `web/`: the UI (React, Vite, [shadcn/ui](https://ui.shadcn.com)).
 - `server/`: what keeps it running: health, secrets, push, the nightly routine, listeners.
 - `harness/`: what runs a thread's model turns, and how its context compacts.
-- `memory/`, `todos/`, `artifacts/`, `ref/`: the four organs.
+- `memory/`, `todos/`, `artifacts/`, `ref/`: what you keep: memory, todos, documents, and reading.
 - `usage/`: cost and use.
-- `workers/`: jobs, run in [Rex](https://www.superlogical.com/rex/docs/what-is-rex). Swap this folder out to use plain Claude Code instead.
+- `workers/` and `rexcel`: jobs, run in [Rex](https://www.superlogical.com/rex/docs/what-is-rex). Swap these out to use plain Claude Code instead.
+- `explorer/`: the data behind the explorer view.
+- `app/`: a small macOS menu bar app that shows the UI.
+- `specs/`: TLA+ models of how jobs and workers coordinate.
 - `docs/Log.md`: the design.

@@ -17,5 +17,17 @@ export const OWNER = { memory: organ("memory"), library: organ("ref") } as const
 
 // The thread a modal streams beside it, besides an artifact's own: a file opened in the shell (its owner), and with the
 // flag on the Library's shelf (the Library thread). ArtifactCard's follow streams it; Modals draws only the topmost.
+// Preview (?preview=todothread): a todo opens in its owner's thread, the todo pinned on top, instead of its modal.
+export const todoThreadOn = (() => {
+  try {
+    // eslint-disable-next-line no-restricted-properties -- a developer switch (lib/preview.ts), per device
+    return localStorage.getItem("todothread") === "1"
+  } catch {
+    return false
+  }
+})()
+// Each todo's owner thread, kept by Modals from the list it has (a todo owned by the main chat stays a modal).
+export const todoOwners = new Map<string, number>()
+
 export const threadOf = (m: Modal): number | undefined =>
-  m.kind === "artifact" ? m.id : m.kind === "file" ? (m.owner ?? (navOn && m.path === LIBRARY && !m.line ? OWNER.library : undefined)) : undefined
+  m.kind === "todo" ? (todoThreadOn ? todoOwners.get(m.id) : undefined) : m.kind === "artifact" ? m.id : m.kind === "file" ? (m.owner ?? (navOn && m.path === LIBRARY && !m.line ? OWNER.library : undefined)) : undefined

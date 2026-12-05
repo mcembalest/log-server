@@ -2,16 +2,17 @@
 // Every entry stays mounted under the ones above it, so closing the top returns to the one below as it was left.
 // One exception: only the topmost artifact is drawn, since the view follows one artifact's thread at a time (a doc,
 // which shows its organ's owner thread, counts as one).
-import { lazy, Suspense, useMemo } from "react"
+import { lazy, Suspense, useEffect, useMemo } from "react"
 import { CostModal } from "@/components/CostExplorer"
 import type { MarkdownSetup } from "@/components/FileViewer"
 import { MemoryModal } from "@/components/MemoryModal"
 import { SecretsModal } from "@/components/SecretsModal"
 import { ArtifactsNav } from "@/components/nav/ArtifactsNav"
-import { navOn, threadOf } from "@/components/nav/flag"
+import { navOn, threadOf, todoOwners, todoThreadOn } from "@/components/nav/flag"
+import { refollow } from "@/components/ArtifactCard"
 import { MemoryNav } from "@/components/nav/MemoryNav"
 import { Lesson } from "@/components/teach/Host"
-import { type Todo, TodoModal, TodosModal } from "@/components/TodoModal"
+import { type Todo, TodoModal, TodoPin, TodosModal } from "@/components/TodoModal"
 import { closeEntry, type Entry, LIBRARY, useModals } from "@/lib/modals"
 
 const FileViewer = lazy(() => import("@/components/FileViewer"))
@@ -32,6 +33,13 @@ type Props = { md: MarkdownSetup; todos: Todo[]; send: (text: string) => Promise
 
 export function ModalStack(props: Props) {
   const stack = useModals()
+  // a todo opens in its owner's thread under the preview: keep the owners threadOf reads current
+  useEffect(() => {
+    if (!todoThreadOn) return
+    todoOwners.clear()
+    for (const t of props.todos) if (typeof t.owner === "number") todoOwners.set(t.id, t.owner)
+    refollow()
+  }, [props.todos])
   const artifact = [...stack].reverse().find((e) => isThread(e))?.key
   return <Layer stack={stack} i={0} artifact={artifact} {...props} />
 }
@@ -71,8 +79,11 @@ function One({ e, md, todos, send, jump }: Props & { e: Entry }) {
       return <ArtifactView id={m.id} onClose={close} />
     case "todos":
       return <TodosModal todos={todos} onClose={close} />
-    case "todo":
+    case "todo": {
+      const owner = todoThreadOn ? todoOwners.get(m.id) : undefined
+      if (owner) return <ArtifactView id={owner} onClose={close} pin={<TodoPin id={m.id} todos={todos} md={md} send={send} jump={jump} />} />
       return <TodoModal id={m.id} todos={todos} md={md} send={send} jump={jump} onClose={close} />
+    }
     case "teach":
       return <Lesson topic={m.topic} onClose={close} />
     case "part":

@@ -13,7 +13,7 @@
 // counted); its row shows a spinner in place of its mark and "✓ X · time · being handled", the same line the
 // modal shows. Left 30 min, it turns into `unhandled` ("not handled") and the gate waits on him again.
 import { lazy, Suspense, useEffect, useState } from "react"
-import { Check, Info, LoaderCircle, SendHorizontal, Star, User } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, Info, LoaderCircle, SendHorizontal, Star, User } from "lucide-react"
 import Markdown from "react-markdown"
 import type { MarkdownSetup } from "@/components/FileViewer"
 import { Fold } from "@/components/Fold"
@@ -329,7 +329,8 @@ function useOwnerName(owner: Todo["owner"]) {
   return name
 }
 
-function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo; todos: Todo[]; live?: Live; md: MarkdownSetup; mobile: boolean; send: (text: string) => Promise<unknown>; jump: (id: number) => void; close: () => void }) {
+// inThread: pinned above its owner's thread (TodoPin), whose composer is how the user talks about it, so no field of its own.
+function Body({ todo, todos, live, md, mobile, send, jump, close, inThread }: { todo: Todo; todos: Todo[]; live?: Live; md: MarkdownSetup; mobile: boolean; send: (text: string) => Promise<unknown>; jump: (id: number) => void; close: () => void; inThread?: boolean }) {
   const [detail, setDetail] = useState<Detail>()
   const [text, setText] = useState("")
   // Refetched when the todo changes (log's tool rewrote it), and every 15s while open for the time and cost.
@@ -405,7 +406,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
     <div className="flex flex-col gap-5 px-4 pt-3 pb-5">
       {todo.outcome && <div className="text-chat leading-snug">{todo.outcome}</div>}
       {todo.outcome && <Work todo={todo} detail={detail} />}
-      {owner && <div className="-mt-3 text-note text-muted-foreground">Owner: {owner}</div>}
+      {owner && !inThread && <div className="-mt-3 text-note text-muted-foreground">Owner: {owner}</div>}
       {todo.status === "done" && todo.done && (
         <div className="-mt-3 text-note text-muted-foreground">
           {todo.text} · done {dayName(todo.done)}, {clock(todo.done)}
@@ -469,7 +470,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
       {todo.status !== "done" && <Now todo={todo} live={live} />}
       {!todo.outcome && <Work todo={todo} detail={detail} />}
       {!todo.gate && <Tapped t={todo} className="-mt-2" />}
-      <form
+      {!inThread && <form
         className="flex items-center gap-2"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -483,7 +484,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
         <Button type="submit" size="icon" aria-label="Send" className="shrink-0 rounded-full bg-brand text-white hover:bg-brand/90">
           <SendHorizontal />
         </Button>
-      </form>
+      </form>}
       {children.length > 0 && (
         <Part label="Parts">
           <div className="-mx-1.5 flex flex-col">
@@ -913,5 +914,33 @@ export function TodoModal({ id, todos, md, send, jump, onClose }: { id: string; 
     >
       <Body key={todo.id} todo={todo} todos={todos} live={live[todo.id]} md={md} mobile={mobile} send={send} jump={jump} close={closeAll} />
     </Modal>
+  )
+}
+
+// A todo held above its owner's thread (preview todothread, components/Modals): the same body as its modal, folded to
+// its title line on demand and capped in height, so the conversation under it stays the main thing.
+export function TodoPin({ id, todos, md, send, jump }: { id: string; todos: Todo[]; md: MarkdownSetup; send: (text: string) => Promise<unknown>; jump: (id: number) => void }) {
+  const mobile = useMobile()
+  const todo = todos.find((t) => t.id === id)
+  const live = useTodosLive(id)
+  // open while it waits on the user (a gate), folded to its title otherwise
+  const [open, setOpen] = useState<boolean>()
+  if (!todo) return null
+  const shown = open ?? !!todo.gate
+  return (
+    <div className="mx-3 mb-2 shrink-0 overflow-hidden rounded-xl border bg-card" data-todo-pin={todo.id}>
+      <button className="flex w-full items-start gap-2 px-3 py-2 text-left" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+        <span className="pt-0.5"><TodoMark t={todo} /></span>
+        <span className="min-w-0 flex-1 text-note font-medium">
+          {todo.text} <span className="font-mono text-xs font-normal text-muted-foreground">{todo.id}</span>
+        </span>
+        {shown ? <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+      </button>
+      {shown && (
+        <div className="max-h-[45dvh] overflow-y-auto overscroll-contain border-t px-3 pb-3 [&>*:first-child]:pt-3">
+          <Body todo={todo} todos={todos} live={live[todo.id]} md={md} mobile={mobile} send={send} jump={jump} close={closeAll} inThread />
+        </div>
+      )}
+    </div>
   )
 }

@@ -2,7 +2,7 @@
 // overall: log's own calls plus Claude Code's) over its whole life, per week, day or hour, as single-colour bars, with the
 // moments that explain it (the user's life, big builds, tool switches) as thin vertical rules, like supply-chain shocks on a
 // price chart. Where it went (log and Claude Code apart, log's parts and models, cost per model call, the ledger) waits in
-// "What it was spent on" (CostToday SpentOn), collapsed. Opened from the contact card's Usage (lib/cost): a wide modal
+// "What it was spent on" (CostToday SpentOn), collapsed. Opened from the Usage icon in the top bar (lib/cost): a wide modal
 // (components/Modal) at #cost.
 //
 // Data: GET /api/cost/daily[?by=hour] (costhistory.mjs): every model call in log.sqlite, reconciled with the usage snapshots

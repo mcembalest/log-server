@@ -7,7 +7,7 @@
 //   root     the file viewer may open files under it (files.mjs)
 //   backup   the key of its bundle in backup.mjs when it is a git repo it bundles (the key stays [a-z]+: prune groups by it)
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -41,8 +41,19 @@ export const placed = (text) =>
 const abs = (p, home) => join(home, p);
 export const placePath = (key, home = homedir()) => abs(PLACES[key].path, home);
 export const roots = (home = homedir()) => Object.values(PLACES).filter((p) => p.root).map((p) => abs(p.path, home));
-export const repos = (home = homedir()) =>
-	Object.fromEntries(Object.values(PLACES).filter((p) => p.backup).map((p) => [p.backup, abs(p.path, home)]));
+// The git repos backup.mjs bundles: the places marked backup, and every other repo directly under the code place, keyed
+// by its folder name's letters.
+export const repos = (home = homedir()) => {
+	const out = Object.fromEntries(Object.values(PLACES).filter((p) => p.backup).map((p) => [p.backup, abs(p.path, home)]));
+	const code = abs(PLACES.code.path, home), named = new Set(Object.values(out));
+	let dirs = [];
+	try { dirs = readdirSync(code); } catch {}
+	for (const d of dirs) {
+		const p = join(code, d), key = d.toLowerCase().replace(/[^a-z]/g, "");
+		if (key && !named.has(p) && !(key in out) && existsSync(join(p, ".git"))) out[key] = p;
+	}
+	return out;
+};
 // An old path (absolute or ~/…) → where it is now, or undefined when it is no alias.
 export const resolveAlias = (path, home = homedir()) => {
 	const rel = path.startsWith("~/") ? path.slice(2) : path.startsWith(home + "/") ? path.slice(home.length + 1) : undefined;

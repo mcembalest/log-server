@@ -9,8 +9,6 @@ import { cn } from "@/lib/utils"
 import { Toaster } from "@/components/ui/sonner"
 import { openAbout } from "@/lib/about"
 import { MainHelp } from "@/components/Dispatch"
-import { UsageLine } from "@/components/Telemetry"
-import { MemoryLine } from "@/components/MemoryModal"
 import { gatesOf, overdueOf, type Todo } from "@/components/TodoModal"
 import { Notifications } from "@/components/Notifications"
 import { eventsUrl } from "@/lib/push"
@@ -626,8 +624,8 @@ function CardMore({ connected, step }: { connected: boolean; step?: Step }) {
 }
 
 // Like the contact at the top of an iMessage thread: the mark, its name beneath, presence on the avatar. Tapping it
-// opens log's card, which is about log itself: what its threads and its workers run on (two compact selects), notifications, the server, a line each for today's cost
-// (#cost) and Memory (#memory: what steers log). The systems log drives have their own icons in the top bar. A stock
+// opens log's card, which is about log itself: what its threads and its workers run on (two compact selects), notifications and the server. The systems log drives,
+// Usage and Memory among them, have their own icons in the top bar. A stock
 // Popover in the panel, a stock Drawer (drag down to close) on a phone. Compact (a short phone screen, e.g. on its
 // side), it is one small row: the avatar beside the name.
 function Contact({ connected, model, neonPlan, compact, busy, step }: { connected: boolean; model: string; neonPlan: string; compact?: boolean; busy: boolean; step?: Step }) {
@@ -647,12 +645,6 @@ function Contact({ connected, model, neonPlan, compact, busy, step }: { connecte
       </Section>
       <Section label="Server" detail={<span className="normal-case">{connected ? (busy ? "working" : "idle") : "down"}</span>}>
         <ServerRow busy={busy} step={step} />
-      </Section>
-      <Section label="Usage">
-        <UsageLine onExplore={() => setOpen(false)} />
-      </Section>
-      <Section label="Memory">
-        <MemoryLine onOpen={() => setOpen(false)} />
       </Section>
       <CardMore connected={connected} step={step} />
     </div>
@@ -711,6 +703,8 @@ export default function App() {
   useKeyboard(mobile)
   const short = useShort()
   const compact = mobile && short
+  const tabBar = mobile && !short
+  const rail = !mobile
   const inWindow = useInWindow()
   const input = useRef<HTMLTextAreaElement>(null)
   const t = useTranscript({ messages, live, queue, more, earlier })
@@ -768,23 +762,45 @@ export default function App() {
             compact && "pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1",
           )}
         >
-          {/* The four systems, two each side of log, in order; in the window, level with the traffic lights. */}
-          <div className={cn("absolute top-[env(safe-area-inset-top)] bottom-0 left-2 flex items-center", inWindow && "bottom-auto left-20 h-10")}>
-            <SystemButton name="Workers" todos={todos} />
-            <SystemButton name="Ref" todos={todos} />
-          </div>
+          {/* The six systems, three each side of log, in order; in the window, level with the traffic lights. A phone
+              held upright has them in a tab bar under the composer instead (thumb reach), hidden while typing; a
+              desktop, in a labeled rail down the left. */}
+          {!tabBar && !rail && (
+            <div className={cn("absolute top-[env(safe-area-inset-top)] bottom-0 left-2 flex items-center", inWindow && "bottom-auto left-20 h-10")}>
+              <SystemButton name="Workers" todos={todos} />
+              <SystemButton name="Ref" todos={todos} />
+              <SystemButton name="Memory" todos={todos} />
+            </div>
+          )}
           <Contact connected={connected} model={model} neonPlan={neonPlan} compact={compact} busy={live.busy} step={live.busy ? currentStep(messages) : undefined} />
           <Offline connected={connected} />
           <UpdatePill />
           <div className={cn("absolute top-[env(safe-area-inset-top)] right-2 bottom-0 flex items-center", inWindow && "bottom-auto h-10")}>
-            <SystemButton name="Artifacts" todos={todos} />
-            <SystemButton name="Todos" todos={todos} />
+            {!tabBar && !rail && (
+              <>
+                <SystemButton name="Artifacts" todos={todos} />
+                <SystemButton name="Todos" todos={todos} />
+                <SystemButton name="Usage" todos={todos} />
+              </>
+            )}
             {/* How log works and Something's wrong… (components/Dispatch); ⌘⇧E with no window open. */}
             <MainHelp onAbout={openAbout} />
             {!mobile && !inWindow && app && <WindowButton />}
             {!mobile && !inWindow && <ExpandButton />}
           </div>
         </header>
+        <div className="flex min-h-0 flex-1">
+        {rail && (
+          <nav aria-label="Systems" className="flex w-19 shrink-0 flex-col items-center gap-3 border-r pt-4">
+            {SYSTEMS.map((x) => (
+              <div key={x.name} className="flex flex-col items-center text-[11px] text-muted-foreground">
+                <SystemButton name={x.name} todos={todos} />
+                {x.name}
+              </div>
+            ))}
+          </nav>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
         <RawBar before={<PlainToggle />} context="/api/context" />
         {rawOn && <RawLog base="/api/raw" />}
         {!rawOn && <Region where="top" className={column} />}
@@ -802,14 +818,22 @@ export default function App() {
         <footer
           className={cn(
             column,
-            "relative pb-4",
+            "group/foot relative pb-4",
             mobile && "px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]",
+            tabBar && "has-[textarea:focus]:pb-2 pb-0",
           )}
         >
           <NewMessagePill t={t} />
           {!rawOn && <Region where="bottom" />}
           <Composer input={input} busy={live.busy} replying={replying} onCancelReply={cancelReply} />
+          {tabBar && (
+            <nav aria-label="Systems" className="mt-1 flex justify-around pb-[max(env(safe-area-inset-bottom),0.25rem)] group-has-[textarea:focus]/foot:hidden">
+              {SYSTEMS.map((x) => <SystemButton key={x.name} name={x.name} todos={todos} />)}
+            </nav>
+          )}
         </footer>
+        </div>
+        </div>
       </Dress>
       <InfoHost target={info} turns={turns} onClose={() => setInfo(undefined)} />
     </Replies.Provider>

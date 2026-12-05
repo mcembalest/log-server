@@ -145,10 +145,10 @@ export const PARTS: Part[] = [
   {
     id: "log/sqlite",
     name: "log.sqlite",
-    sub: "the one record",
+    sub: "the SQLite file everything is kept in",
     lines: ["One SQLite file holds every thread's entries, the documents (the Todos list, each artifact and room), and the state code keeps: log_state, keys, pins, listeners.", "Writing people author stays in their own files."],
     links: [
-      { file: "server/state.mjs", sym: "stateDb", does: "log_state, the side files' one system of record" },
+      { file: "server/state.mjs", sym: "stateDb", does: "log_state: the state that used to sit in side files" },
       { part: "log/entries" },
       { part: "log/files" },
       { part: "log/backup" },

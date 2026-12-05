@@ -122,6 +122,15 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 		// if the agent did work on the message after all (its own record of the delivery). Message formulas only: a shell
 		// formula set again takes the job as before (sameFormula), so its command is never typed a second time.
 		const { fresh, same } = sameFormula(refuse, job);
+		// A shell formula set again after its run ended: the engine never runs a command twice (resend is for messages), so
+		// the record would sit queued for good (Math 12-05, cel .00). Refused, saying how to run it again.
+		if (!same && !fresh && job.kind === "shell") {
+			const last = store.all().filter((x) => x.addr === addr).at(-1);
+			if (last?.closed && last.kind === "shell" && last.formula === formula) {
+				console.error(`? cel(${addr}) already ran this command (job ${last.id}, ${last.outcome}); a command isn't run twice. To run it again: rexcel rm ${addr}, then set it`);
+				process.exit(1);
+			}
+		}
 		if (fresh) job.events.push({ at, kind: "replaced", text: `set again with the same formula; job ${fresh.id} never started, so its message is typed again` });
 		if (same) {
 			for (const k of ["block", "agent", "start", "cwdAt", "warning", "cwdWanted", "model", "modelWanted", "modelWarning"]) if (same[k] !== undefined) job[k] = same[k];

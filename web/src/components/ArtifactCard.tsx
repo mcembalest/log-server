@@ -99,6 +99,8 @@ const follow = () => {
 }
 onModals(follow)
 follow()
+// Something threadOf reads changed (a todo's owner arrived): follow again.
+export const refollow = follow
 export const openArtifact = (id: number) => openModal({ kind: "artifact", id })
 // ---- Rooms ----
 // The main chat is the room with no home. A member is homed in a room.

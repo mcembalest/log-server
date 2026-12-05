@@ -666,6 +666,15 @@ set_() {
       *) echo "? cel($t): couldn't read what runs there; nothing set. --take to set it anyway" >&2; return 1 ;;
     esac
   fi
+  # A cel whose latest job closed on "lease expired" (48 h) while its agent still has background work (a long run that
+  # checks in hourly) is refused even with --replace (APlang 12-05: E23 over a live 22 h pilot in .01); rm it first.
+  local le
+  le=$({ cat "$H"/jobs/*.json 2>/dev/null; } | jq -sr --arg a "$t" --argjson now "$(date +%s)000" \
+    '[.[] | select(.addr == $a)] | max_by(.set // 0) // {} | select(.outcome == "lease expired" and ($now - (.closed // 0)) < 172800000) | .id' 2>/dev/null)
+  if [ -n "$le" ] && rex capture -b "$t" --trim 2>/dev/null | tail -6 | grep -Eq '[0-9]+ (background tasks?|shells?)'; then
+    echo "? cel($t): job $le's lease expired but its agent still runs background work; nothing set. rexcel rm $t first if you mean to end it" >&2
+    return 1
+  fi
   # --block: what unqueue puts back if the block moves before the write: the cel's open records and resend record.
   local snap=""
   if [ -n "$blk" ]; then

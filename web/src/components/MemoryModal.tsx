@@ -5,7 +5,6 @@
 // (POST /api/memory/pin), Edit it (MemoryTopic's Edit, POST /api/memory/topic: a new version by the user), Correct the
 // context (a message to log). Recent changes, the newest memory rows, sit quietly at the bottom. Server: memory.mjs;
 // topics are rows of log.sqlite's memory table (memtable.mjs), not files.
-// Also here: the contact card's one-line Memory row (MemoryLine).
 import { useCallback, useEffect, useState } from "react"
 import Markdown from "react-markdown"
 import { ArrowUp, Pin, PinOff } from "lucide-react"
@@ -15,7 +14,6 @@ import type { MarkdownSetup } from "@/components/FileViewer"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { openFile } from "@/lib/files"
-import { openModal } from "@/lib/modals"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Item } from "@/components/ui/item"
@@ -350,33 +348,5 @@ export function MemoryModal({ md, send, onClose }: { md: MarkdownSetup; send: (t
         </div>
       )}
     </Modal>
-  )
-}
-
-// The contact card's Memory line: "N topics · M pinned · compacted 2h ago", opening #memory.
-export function MemoryLine({ onOpen }: { onOpen: () => void }) {
-  const [data] = useMemory()
-  if (data === undefined) return <Skeleton className="h-5 rounded bg-muted/60" />
-  if (data === null) return <div className="text-note text-muted-foreground">Memory isn't readable right now.</div>
-  const pinned = data.inMind.filter((p) => p.pinned).length + data.pinBudget.skipped.length
-  const files = data.inMind.filter((p) => p.pinned).length + data.onDisk.filter(memoryFile).length
-  const summary = data.inMind.find((p) => p.id === "summary")
-  return (
-    <Item asChild className="-mx-1 w-auto min-w-0 flex-nowrap items-baseline gap-1 rounded-md border-0 px-1 py-0 text-note leading-[inherit] text-muted-foreground transition-none hover:bg-muted">
-    <button
-      onClick={() => {
-        onOpen()
-        openModal({ kind: "memory" })
-      }}
-      data-memory-line
-      data-use="Open memory"
-      className="text-left"
-    >
-      <span className="truncate">
-        <span className="font-medium text-foreground tabular-nums underline decoration-muted-foreground/40 underline-offset-2">{files} topics</span> · {pinned} pinned
-        {summary?.at ? ` · compacted ${sinceNow(summary.at)}` : ""}
-      </span>
-    </button>
-    </Item>
   )
 }

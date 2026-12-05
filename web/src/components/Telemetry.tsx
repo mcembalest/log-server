@@ -1,14 +1,10 @@
-// What log's telemetry shows (server: telemetry.mjs): one answer's trace as a small timeline in its Info, and the
-// Usage line of the contact card. Both are fetched only when opened.
+// What log's telemetry shows (server: telemetry.mjs): one answer's trace as a small timeline in its Info, fetched only
+// when opened.
 //
 // Hand-rolled: shadcn's chart is Recharts, which has no timeline (Gantt) form, and a 30-bar sparkline doesn't need it.
 import { useEffect, useMemo, useState } from "react"
-import { ChartColumn } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { openCost, cents } from "@/lib/cost"
-import { useDayTotal } from "@/components/CostToday"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Item } from "@/components/ui/item"
 
 type Bar = {
   kind: "model" | "tool" | "phase"
@@ -172,32 +168,5 @@ export function TraceTimeline({ entries, onModels }: { entries: number[]; onMode
         )}
       </div>
     </div>
-  )
-}
-
-// ---- Usage ----
-
-// The contact card's Usage: one line, today's cost from the same view as the Usage header (cost-today, usage/views.sql:
-// log's threads plus Claude Code), so the two never differ; it opens the Cost explorer on today.
-export function UsageLine({ onExplore }: { onExplore?: () => void } = {}) {
-  const [midnight] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)).getTime())
-  const today = useDayTotal(midnight)?.usd
-  if (today === undefined) return <Skeleton className="h-5 rounded bg-muted/60" />
-  return (
-    <Item asChild className="group -mx-1 w-auto min-w-0 flex-nowrap gap-1.5 rounded-md border-0 px-1 py-0 text-note leading-[inherit] transition-none hover:bg-muted">
-    <button
-      onClick={() => {
-        onExplore?.()
-        openCost()
-      }}
-      title="Cost explorer: today by hour"
-      data-usage-line
-      className="text-left"
-    >
-      <ChartColumn className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-      <span className="font-medium tabular-nums underline decoration-muted-foreground/40 underline-offset-2">{today != null ? cents(today) : "–"}</span>
-      <span className="truncate text-muted-foreground">today</span>
-    </button>
-    </Item>
   )
 }

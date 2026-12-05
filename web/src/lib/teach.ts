@@ -5,7 +5,7 @@
 // tabs' bodies are a lazy chunk. The labels live here so the tab bar shows at once.
 export const LESSONS = [
   { topic: "explorer", short: "Explorer", title: "Log explorer", description: "The whole system this week, live: every thread and store on one line, and every real move between them." },
-  { topic: "log", short: "Log", title: "Log", description: "The whole: the user, the main chat, four organs, the message bus and Workers, with UI and Usage across all, kept in one record." },
+  { topic: "log", short: "Log", title: "Log", description: "The whole: the user, the main chat, four organs, the message bus and Workers, with UI and Usage across all, all kept in log.sqlite." },
   { topic: "ref", short: "Ref", title: "Ref", description: "What the work reads and cites: the user's files in ~/Ref, the catalog records the README is drawn from, and their place in each thing." },
   { topic: "memory", short: "Memory", title: "Memory", description: "What log knows and what it has in mind: the memory table, every thread's verbatim history, its standing asks and its keys." },
   { topic: "todos", short: "Todos", title: "Todos", description: "The user's one list: written by the main chat and the Todos thread, answered by the user, and a todo's life from its TLA+ spec." },

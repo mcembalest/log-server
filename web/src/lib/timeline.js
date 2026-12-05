@@ -59,6 +59,7 @@ const CSS = `
 .tl-name { font-size: 13px; color: ${SOFT}; }
 .tl-name.tl-on { color: ${INK}; }
 .tl-tick { font-size: 11px; color: ${SOFT}; font-variant-numeric: oldstyle-nums; }
+.tl-tick.tl-now { color: ${INK}; }
 `
 
 // "1854", "~1677", "c. 1500", "1936–1937", "1936-37", "-300". Returns { start, end, approx } or null.
@@ -182,6 +183,7 @@ function lineage(rows, r) {
 }
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c])
 let measurer
 const measure = (s, font) => {
   measurer ??= document.createElement("canvas").getContext("2d")
@@ -451,6 +453,13 @@ export function mountTimeline(host) {
     const tickUsed = []
     const tickFont = `11px ${SERIF}`
     let tickHtml = ""
+    // The selected row's own date, dark on the axis under it (a reader asked: "nice if the highlighted entry had a year").
+    const sm = marks[sel], sd = rows[sel]?.dateText
+    if (sm && sd) {
+      const w = measure(sd, tickFont), l = clamp(sm.ax - w / 2, 0, W - w)
+      tickUsed.push([l, l + w])
+      tickHtml += `<div class="tl-tick tl-now" style="transform:translate(${l}px,${axisY + 6}px)">${esc(sd)}</div>`
+    }
     for (const t of [...ticks].sort((p, q) => Math.abs(p.x - fx) - Math.abs(q.x - fx))) {
       const w = measure(String(t.y), tickFont)
       const l = t.x - w / 2

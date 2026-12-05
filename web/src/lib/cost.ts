@@ -1,4 +1,4 @@
-// Opening the Cost explorer (components/CostExplorer) from the contact card's Usage: a modal at #cost (lib/modals).
+// Opening the Cost explorer (components/CostExplorer) from the Usage icon in the top bar: a modal at #cost (lib/modals).
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { openModal } from "@/lib/modals"
 export const openCost = () => openModal({ kind: "cost" })

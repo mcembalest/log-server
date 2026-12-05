@@ -22,7 +22,7 @@ import { Split } from "@/components/nav/Thread"
 export type Organ = "artifacts" | "memory" | "library"
 const ORGANS: { organ: Organ; title: string; icon: ReactNode; modal: ModalKind }[] = [
   { organ: "artifacts", title: "Artifacts", icon: <SystemIcon name="Artifacts" />, modal: { kind: "artifacts" } },
-  // Memory has no top-bar icon (the contact card opens it); Brain stands for it here.
+  // Memory has its own top-bar icon (components/systems).
   { organ: "memory", title: "Memory", icon: <Brain className="size-4" />, modal: { kind: "memory" } },
   { organ: "library", title: "Ref", icon: <SystemIcon name="Ref" />, modal: { kind: "file", path: LIBRARY } },
 ]

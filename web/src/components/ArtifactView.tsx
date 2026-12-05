@@ -83,7 +83,8 @@ const fileName = (a: ArtifactMeta) =>
 
 // A wide modal (components/Modal) at #artifact/<id>: the home path as its title, the file it writes to under it, the
 // artifact's or the room's lesson. Esc in the composer leaves the composer; the full-screen preview takes Esc first.
-export default function ArtifactView({ id, onClose }: { id: number; onClose: () => void }) {
+// pin: something held above the thread's chat (a todo opened in its owner's thread); the thread side opens first.
+export default function ArtifactView({ id, onClose, pin }: { id: number; onClose: () => void; pin?: ReactNode }) {
   const { thread, list, rooms } = useArtifacts();
   const item = list.find((i) => i.id === id);
   const room = isRoom(rooms, id) ? rooms.find((r) => r.id === id) : undefined;
@@ -128,18 +129,20 @@ export default function ArtifactView({ id, onClose }: { id: number; onClose: () 
       data-modal="artifact"
       data-artifact-modal
     >
-      <ArtifactBody id={id} />
+      <ArtifactBody id={id} pin={pin} />
     </Modal>
   );
 }
 
-function ArtifactBody({ id }: { id: number }) {
+function ArtifactBody({ id, pin }: { id: number; pin?: ReactNode }) {
   const { thread, rooms } = useArtifacts();
   const mobile = useMobile();
   const room = isRoom(rooms, id);
   const artifact = thread.artifact;
   // Kept (lib/view), so a reload after an update returns to the same side.
-  const [tab, setTab] = useView<"thread" | "artifact">(`artifact.${id}.tab`, "artifact");
+  const [kept, setKept] = useView<"thread" | "artifact">(`artifact.${id}.tab`, "artifact");
+  const [pinTab, setPinTab] = useState<"thread" | "artifact">("thread");
+  const [tab, setTab] = pin ? [pinTab, setPinTab] : [kept, setKept];
 
   if (thread.missing)
     return (
@@ -150,7 +153,7 @@ function ArtifactBody({ id }: { id: number }) {
       </div>
     );
 
-  const threadPane = <Thread key={id} id={id} room={!!room} />;
+  const threadPane = <Thread key={id} id={id} room={!!room} pin={pin} />;
   const panel = room ? (
     <RoomPanel id={id} />
   ) : artifact ? (
@@ -265,7 +268,7 @@ function RoomPanel({ id }: { id: number }) {
   );
 }
 
-function Thread({ id, room }: { id: number; room?: boolean }) {
+function Thread({ id, room, pin }: { id: number; room?: boolean; pin?: ReactNode }) {
   const { thread } = useArtifacts()
   const mobile = useMobile()
   const { messages, live, queue } = thread
@@ -315,6 +318,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
         <Dress wear={wear} className="flex h-full min-h-0 flex-col" attrs={{ "data-artifact-thread": "" }}>
           <RawBar before={<PlainToggle />} context={`/api/artifacts/${id}/context`} />
           {rawOn && <RawLog base={`/api/artifacts/${id}/raw`} />}
+          {!rawOn && pin}
           {!rawOn && <Region where="top" />}
           <ChatArea>
           <div
