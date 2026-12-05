@@ -158,7 +158,7 @@ export const artifactTool = defineTool({
 		"on it. create {title, type, source} makes one (version 1) and opens its thread; the chat shows a card, so don't " +
 		"repeat the source in your answer. update {id, source | edits[]} makes a new version (edits: exact-text " +
 		"replacements, like the edit tool); update {id, title} renames it; update {id, path} moves a file-backed artifact's file, or makes one with no file file-backed there (same id, thread and versions); delete {id} takes it off the list (the user asks first); tell {id, text} drops a message from you into its thread, shown as third person (not the user's). read {id, version?} returns the source. Types: react (TSX module whose " +
-		"default export is a component; may import react, lucide-react, @xyflow/react, elkjs; Tailwind classes work), " +
+		"default export is a component; may import react, lucide-react, @xyflow/react, elkjs, and shadcn/ui as in web/src: @/components/ui/<name> and cn from @/lib/utils, with log's theme in light and dark; Tailwind classes work), " +
 		"html (a whole page; Tailwind classes work), markdown, svg, code. No network: everything an artifact uses comes " +
 		"from that list or is inline. A file can be an artifact: create {path} opens it (type from its extension; the same " +
 		"path opens the same artifact), each version is written to the file, edits made outside become versions, and an " +

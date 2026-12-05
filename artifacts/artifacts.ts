@@ -10,7 +10,7 @@
 // The model's `artifact` tool (create, update, read) works in log's root conversation and in every thread. The view
 // talks to /api/artifacts (list, get, versions, send, stop, frame, and one event stream for the list and the open
 // artifact's thread), and artifacts render in a sandboxed frame from our own bundle at /artifact-runtime/ (built from
-// web/ by vite.artifact.config.ts): React, ReactDOM, lucide-react, @xyflow/react and elkjs, no CDN. React/TSX
+// web/ by vite.artifact.config.ts): React, ReactDOM, lucide-react, @xyflow/react, elkjs and shadcn/ui (ui.ts), no CDN. React/TSX
 // sources are compiled here with esbuild, and their Tailwind classes compiled with web/'s Tailwind, per version.
 import { rawView } from "./raw.ts";
 import { contextView } from "../harness/context.ts";
