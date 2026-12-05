@@ -56,7 +56,7 @@ export function pieces(raw: { text?: string; display_text_range?: [number, numbe
   return out
 }
 
-// "25 Nov 2026", in UTC so a card reads the same wherever it is rendered.
+// "2 Jan 2030", in UTC so a card reads the same wherever it is rendered.
 export const cardDate = (created_at: string): string => {
   const d = new Date(created_at)
   if (Number.isNaN(d.getTime())) return ""

@@ -1,4 +1,4 @@
-// The safegit mount lint (the one part of the old safegit bench BRIEF-bench-delete kept): no Mac
+// The safegit mount lint: no Mac
 // git checkout, merge, reset, read-tree -u or checkout-index
 // (nor any other git that writes a work tree) targets a tree a container can write. Both sides are read from the code:
 //   - what containers write: the rw mounts of every container kind, from the code that builds them, not restated here:
@@ -24,9 +24,8 @@
 // worker image's build context, from workers/container/build.sh run against the same fake CLI), is walked up to /: no
 // folder on its way may be inside or equal to any container's rw mount (one that could swap it for a symlink between
 // the check and the run), and every source must be in workers/mountlist.mjs's fixed list (mountlist check, the one
-// workers/contained and build.sh run before theirs). BRIEF-cleanup-plumbing removed log's own contained shell (logsh)
-// and its kind. bench-rot-12 added a worktree job's and a checker's node_modules (~/Code/log/node_modules, read-only):
-// the fixture home has one, so the walk covers it.
+// workers/contained and build.sh run before theirs). A worktree job's and a checker's node_modules (~/Code/log/node_modules,
+// read-only) are walked too: the fixture home has one, so the walk covers it.
 // Usage:
 //   node workers/mountlint-check.mjs fixture DIR [--extra-rw PATH]... [--extra-ro PATH]... [--job-in DIR] [--code FILE]...
 //                                       build a fixture home in DIR (HOME must be DIR/home: ~/Code/log and

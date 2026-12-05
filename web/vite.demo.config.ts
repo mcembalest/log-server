@@ -1,6 +1,5 @@
 // The demo build: the real view, with a scripted log behind it (demo/), as a static folder for mondaymeet.ing
-// `bun run build:demo` writes it to ../../mondaymeeting/public/meetings/2026-11-09/log/
-// (or DEMO_OUT). The live build (vite.config.ts, web/dist) never sees demo/: the shim exists only here.
+// `bun run build:demo` writes it to DEMO_OUT (default: a folder of that site's repo). The live build (vite.config.ts, web/dist) never sees demo/: the shim exists only here.
 import { copyFileSync } from "fs"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"

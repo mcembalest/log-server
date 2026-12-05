@@ -9,7 +9,7 @@
 export const cuttable = (models) => {
 	const streams = new Set();
 	const streamSimple = models.streamSimple.bind(models);
-	models.completeSimple = (model, context, options) => streamSimple(model, context, options).result(); // summaries are never cut (a cut truncated summary 18529)
+	models.completeSimple = (model, context, options) => streamSimple(model, context, options).result(); // summaries are never cut (a cut would truncate one)
 	models.streamSimple = (model, context, options) => {
 		const cut = new AbortController();
 		const signal = options?.signal ? AbortSignal.any([options.signal, cut.signal]) : cut.signal;

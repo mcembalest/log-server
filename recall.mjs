@@ -1,4 +1,4 @@
-// Recall (Memory, todo memory-recall; main's audit 12-04 21:29: "reads barely happen", "no recall"): when the user
+// Recall (Memory reads otherwise barely happen): when the user
 // writes in a thread, the few memory paragraphs and past messages of their that are nearest in meaning ride along with
 // his message, as a small <recall> block with their sources (topic, entry id), so a thread meets what Memory holds
 // without having to think of reading it. It goes into the message itself, not the system prompt, so the prompt cache
@@ -19,7 +19,7 @@ const MODEL = `${homedir()}/.cache/huggingface/hub/models--nomic-ai--nomic-embed
 const ARGS = ["-m", MODEL, "--embedding", "--pooling", "mean", "-np", "1", "-c", "2048", "-b", "2048", "-ub", "2048", "--port", String(PORT), "--host", "127.0.0.1"];
 const RECALL_MS = 2500;
 const IDLE = 30 * 60e3; // the server (about 250 MB) stops after 30 idle minutes; it starts again in about 0.2 s
-const MIN_SCORE = { memory: 0.62, max: 0.66 }; // cosine floors, set 12-04 from test queries (related ≥ ~0.62/0.66, noise below)
+const MIN_SCORE = { memory: 0.62, max: 0.66 }; // cosine floors, set from test queries (related ≥ ~0.62/0.66, noise below)
 const TOP = { memory: 3, max: 3 };
 const CHARS = 280; // per hit
 

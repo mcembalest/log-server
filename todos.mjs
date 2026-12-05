@@ -1,6 +1,6 @@
 // log's todo list: the Todos doc, the todo tool, GET /api/todos/<id> for a todo's modal in the view, and GET /api/todos
-// for every open item's live line (liveLines). Whose move (who), due, someday, reviewed and a review gate's review ids:
-// briefs/BRIEF-todo-design.md; touched (when it last changed) is server-held like created.
+// for every open item's live line (liveLines). Whose move (who), due, someday, reviewed and a review gate's review ids;
+// touched (when it last changed) is server-held like created.
 // The model sends the list; the server keeps each item's times itself, carried over by id: `created`, `done`, and
 // `spans` ([startMs, endMs|null] for each stretch it was active), and a `detail` (markdown, carried; dropped with its gate when the gate goes, kept without a gate). A todo's work is declared: its `outcome` (one sentence,
 // carried by id like spans), commits with a `Todo: <id>` trailer in any repo, and the user's [todo <id>] messages. What
@@ -324,8 +324,7 @@ export const closedPerDay = (dbPath, now = Date.now()) => {
 export const sharedList = { root: undefined, threads: new Set(), ids: () => new Set() };
 export const listOwner = (id) => (sharedList.root !== undefined && sharedList.threads.has(id) ? sharedList.root : id);
 // Any other thread's todo tool keeps that thread's own small plan. A write from such a thread that carries the user's list
-// (3 or more of its ids) went to a private copy no one sees (UI thread, 11-14 19:09: a "restored" gate landed in its own
-// list at revision 2); refuse it and point at the Todos thread instead.
+// (3 or more of its ids) would go to a private copy no one sees; refuse it and point at the Todos thread instead.
 const privatePlan = (conversationId) => sharedList.root !== undefined && conversationId !== sharedList.root && !sharedList.threads.has(conversationId);
 export const strayCopy = (conversationId, items) => {
 	if (!privatePlan(conversationId)) return [];

@@ -55,12 +55,6 @@ export const appendQuota = (home, row) => {
 };
 export const readQuota = (home) => lines("quota", home);
 
-// The known 29 Nov exhaustion (AI Pro 429 at about 11:03 EST, reset Fri 4 Dec about 05:17 EST), written once.
-export const backfill = (home) => {
-	if (readQuota(home).some((r) => r.backfill)) return;
-	appendQuota(home, { at: Date.UTC(2026, 10, 29, 16, 3), provider: "agy", plan: "pro", kind: "exhausted", resetsAt: Date.UTC(2026, 11, 4, 10, 17), raw: "Individual quota reached (backfilled by hand: 429 at ~11:03 EST 29 Nov, reset ~Fri 4 Dec 05:17 EST)", backfill: true });
-};
-
 const SPANS = `SELECT started_us / 1000.0 AS at, attributes AS a FROM telemetry_spans WHERE name = 'pi.ai.request' AND started_us / 1000.0 >= ? ORDER BY started_us`;
 // A turn is on the paid key by its own tag, not by the plan now: billed (cost > 0) or a model id ending "@key".
 export const isKeyTurn = (a) => (a["cost.total"] ?? 0) > 0 || [a.model, a["response.model"], a.responseModel].some((m) => String(m ?? "").endsWith("@key"));

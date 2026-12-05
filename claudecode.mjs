@@ -51,7 +51,7 @@ export const PRICES = {
 	"claude-haiku-5-5": [0.1, 0.125, 0.2, 0.01, 0.5],
 };
 // Haiku 5.5 only: a call whose prompt (input + cacheRead + cacheWrite) is over 100,000 tokens is charged this row in full
-// (pricing page, read 2026-11-16): "Claude Haiku 5.5 (for prompts over 100,000 tokens) | $0.50 / MTok | $0.625 / MTok | $1 / MTok | $0.05 / MTok | $2.50 / MTok"
+// (pricing page): "Claude Haiku 5.5 (for prompts over 100,000 tokens) | $0.50 / MTok | $0.625 / MTok | $1 / MTok | $0.05 / MTok | $2.50 / MTok"
 export const LONG_PROMPT = 100_000;
 export const LONG_PRICES = { "claude-haiku-5-5": [0.5, 0.625, 1, 0.05, 2.5] };
 export const price = (model, u) => {

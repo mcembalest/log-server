@@ -22,7 +22,7 @@ export const PATHS = { log: `${HOME}/log.sqlite`, telemetry: `${HOME}/telemetry.
 export const open = (path) => new DatabaseSync(path, { readOnly: true });
 
 // Anthropic's published prices, $ per million tokens, copied by hand from the primary page:
-//   https://platform.claude.com/docs/en/about-claude/pricing (fetched 2026-11-10)
+//   https://platform.claude.com/docs/en/about-claude/pricing
 //   "Claude Opus 5.5 | $4 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok | $20 / MTok"
 //   "Claude Fable 5.1 | $10 / MTok | $12.50 / MTok | $20 / MTok | $0.25 / MTok | $50 / MTok"
 //   "Claude Opus 4.8 | $5 / MTok | $6.25 / MTok | $10 / MTok | $0.50 / MTok | $25 / MTok"
@@ -33,12 +33,12 @@ export const PRICING_URL = "https://platform.claude.com/docs/en/about-claude/pri
 export const PUBLISHED = {
 	"claude-opus-5-5": { input: 4, write5m: 5, write1h: 8, read: 0.2, output: 20 },
 	"claude-fable-5-1": { input: 10, write5m: 12.5, write1h: 20, read: 0.25, output: 50 },
-	// "Claude Fable 5.2 | $8 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok | $40 / MTok" (read 2026-11-27)
+	// "Claude Fable 5.2 | $8 / MTok | $10 / MTok | $16 / MTok | $0.20 / MTok | $40 / MTok"
 	"claude-fable-5-2": { input: 8, write5m: 10, write1h: 16, read: 0.2, output: 40 },
 	"claude-opus-4-8": { input: 5, write5m: 6.25, write1h: 10, read: 0.5, output: 25 },
 	// "Claude Sonnet 5.5 | $2 / MTok | $2.50 / MTok | $4 / MTok | $0.10 / MTok | $10 / MTok" (Claude Code sessions only)
 	"claude-sonnet-5-5": { input: 2, write5m: 2.5, write1h: 4, read: 0.1, output: 10 },
-	// Read 2026-11-16, same columns:
+	// Same page, same columns:
 	//   "Claude Haiku 5.5 (for prompts up to 100,000 tokens) | $0.10 / MTok | $0.125 / MTok | $0.20 / MTok | $0.01 / MTok | $0.50 / MTok"
 	//   "Claude Haiku 5.5 (for prompts over 100,000 tokens) | $0.50 / MTok | $0.625 / MTok | $1 / MTok | $0.05 / MTok | $2.50 / MTok"
 	// `long` is the row for a call whose prompt (input + cacheRead + cacheWrite) is over 100,000 tokens, charged in full.
@@ -46,7 +46,7 @@ export const PUBLISHED = {
 	"claude-haiku-5-5": { input: 0.1, write5m: 0.125, write1h: 0.2, read: 0.01, output: 0.5, long: { over: 100_000, input: 0.5, write5m: 0.625, write1h: 1, read: 0.05, output: 2.5 } },
 };
 // Subscription-quota providers: $0 per token, no Anthropic price row (kept here, not imported from cost.mjs QUOTA, so this
-// file stays independent). Neon (agy/gemini-4-neon) usage semantics changed at commit 0d97cf41:
+// file stays independent). Neon (agy/gemini-4-neon) usage semantics changed at NEON_STEP_USAGE_AT:
 //   before NEON_STEP_USAGE_AT each answer carried agy's cumulative conversation usage (input/output/cacheRead/totalTokens
 //   summed over every earlier turn), so summing answers double-counts; from it, input/output/cacheRead are the sums of that
 //   response's own agent_response steps and add up, while totalTokens is the context of the response's LAST model call

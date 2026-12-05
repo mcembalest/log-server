@@ -1,5 +1,5 @@
-// Saving a file from the reader without ever navigating log away from itself (the user's iPhone, 11-17 08:57: a plain
-// download link opened the PDF in place in the home-screen app, with no way back and no file saved).
+// Saving a file from the reader without ever navigating log away from itself (on an iPhone a plain
+// download link opens the PDF in place in the home-screen app, with no way back and no file saved).
 // - Where the share sheet takes files (iOS, Android): navigator.share({ files }), whose sheet has Save to Files. The
 //   share needs the tap's user activation, so the file is fetched ahead (prepare(), when the button shows) and shared
 //   synchronously on the tap; if it isn't ready yet, the tap opens it in a new browser tab instead.

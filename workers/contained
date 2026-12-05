@@ -22,9 +22,9 @@
 #     refused. A data-repo job doesn't get it;
 #   a scratch folder, /scratch (<home>/contained/<id>/scratch, removed by rexcel tidy once the job closed);
 #   a night routine job's folder, read-only at /vetdb (<home>/vetdb/<night>/<name>; night.mjs, below).
-# A data-repo job has no worktree and no git
+# A data-repo job (its record has data, its --cwd in ~/Artifacts) has no worktree and no git
 # dir: instead of those two, the data repo's root, whole, read-write, with its .git covered by an empty folder read-only
-# (jobs.mjs dataMounts; BRIEF-safegit-10, as the log shell has it); its --cwd is only its working folder. The rest as
+# (jobs.mjs dataMounts, as the Mac's threads have it); its --cwd is only its working folder. The rest as
 # below. The Mac commits what it changed under its --cwd when it ends (jobs.mjs landData).
 # Every mount source is in the fixed list (workers/mountlist.mjs), checked by realpath just before
 # `container run`, and no folder on any source's way is one a container writes (the mount lint, workers/mountlint-check.mjs), so none

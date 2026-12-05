@@ -72,8 +72,8 @@ export const makeWorktree = (job, root = worktreeRoot(), { contained = false, ho
 const JOB_BRANCH = /\bjob\/(\d{8}-\d{6}-[01]*\.[01_]*\+*)/g;
 const FROM_BRANCH = /\bfrom branch job\/(\d{8}-\d{6}-[01]*\.[01_]*\+*)/i;
 const SHA_HEX = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
-// A formula without the note worktreeFormula appended to an earlier job's (APlang 12-03: a re-set copied from a record's
-// formula carried "[Contained: … branch job/<old id> …]", read as a sibling branch, so every set in that repo was refused).
+// A formula without the note worktreeFormula appended to an earlier job's (a re-set copied from a record's
+// formula carries "[Contained: … branch job/<old id> …]", which would read as a sibling branch and refuse the set).
 export const ownFormula = (formula) => String(formula ?? "").replace(/^(>\s*)\/clear\s*\|\s*/, "$1").replace(/\s*\[(Contained|Worktree): you (run|work) in [\s\S]*\]\s*$/, "");
 // A named job branch's sha in the repo: refs/heads/<name> there, else (X landed: its branch went) X's tip as landed,
 // or the commit it landed as, if the repo has it. { sha } | { wait } (X open, or its commits not in the repo) | {} (no
@@ -418,10 +418,9 @@ export const makeDataJob = (job, { home = logHome() } = {}) => {
 	return { data: { repo: d.root, rel: d.rel, cwd: d.cwd, ids: d.ids, base, files: h.files.size } };
 };
 // What workers/contained mounts for a data-repo job (jobs.mjs data-mounts): { mounts: [[mode, source, target]] } or
-// { why }. The data repo's root, whole, read-write (as the log shell has it), and its .git covered by
-// the job's empty folder (<log home>/contained/<id>/empty) read-only. Never a subfolder: a subfolder's parent is the log
-// shell's to write, so it could be swapped for a symlink after any check and before the run (the checker's race, job
-// 20261124-150057-.0). The --cwd is only the container's working folder. workers/contained checks every source against
+// { why }. The data repo's root, whole, read-write (as the Mac's threads have it), and its .git covered by
+// the job's empty folder (<log home>/contained/<id>/empty) read-only. Never a subfolder: a subfolder's parent is the threads'
+// to write, so it could be swapped for a symlink after any check and before the run. The --cwd is only the container's working folder. workers/contained checks every source against
 // the fixed list (workers/mountlist.mjs) just before the run.
 export const dataMounts = (job, home = homedir(), lh = logHome()) => {
 	const d = job?.data;

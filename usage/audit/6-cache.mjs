@@ -131,18 +131,16 @@ console.log([...show(/const ttl = retention === "long"/), ...show(/cacheControl:
 const after = all.filter((r) => r.at >= week && r.u.cacheWrite > 0);
 const all1h = after.every((r) => r.u.cacheWrite1h === r.u.cacheWrite);
 console.log(`API-reported 1h share of cache writes in the window: ${after.filter((r) => r.u.cacheWrite1h === r.u.cacheWrite).length}/${after.length} calls wholly 1h`);
-// Second calls after a compaction that read only the system prefix: 4 of 125 (8250 idle 82 min
-// 45 min, 22454 7.8 min, 29501 27 min). Each read about the system prompt's size (7k, 19k, 24k at the time) and rewrote
-// the summary + first reply that the first call had just written with a 1h ttl. Request bodies are not stored, so a
+// Second calls after a compaction that read only the system prefix: rare, after an idle gap. Each reads about the
+// system prompt's size and rewrites the summary + first reply that the first call has just written with a 1h ttl. Request bodies are not stored, so a
 // lost cache entry and a differing request cannot be told apart; at ~$0.3-0.7 each they are counted and listed, not
-// failed on (Usage thread). A new pattern (cause "unexplained") still fails.
+// failed on. A new pattern (cause "unexplained") still fails.
 const KNOWN = {};
 const second = big.filter((b) => b.cause === "2nd call after compaction");
 if (second.length) console.log(`  2nd call after compaction, prefix lost: ${second.length}, ${usd(second.reduce((n, b) => n + b.writeCost, 0))} (${second.map((b) => b.r.id).join(", ")})`);
 for (const b of odd.filter((b) => KNOWN[b.r.id])) console.log(`  known: entry ${b.r.id}: ${KNOWN[b.r.id]}`);
-// A call right after an aborted one read only part of the prefix the aborted call had written (main, 18 Nov 17:41:52Z
-// and 17:41:58Z: read 29,973 of 109,836, both after aborted calls during the server-heal restarts; the call after that
-// read it all). Counted and listed as their own cause, not failed on; why the write didn't hold is unknown.
+// A call right after an aborted one read only part of the prefix the aborted call had written (e.g. a
+// third of it, after aborted calls during restarts; the call after that reads it all). Counted and listed as their own cause, not failed on; why the write didn't hold is unknown.
 const abortedPrev = big.filter((b) => b.cause === "after an aborted call");
 if (abortedPrev.length) console.log(`  after an aborted call, prefix lost: ${abortedPrev.length}, ${usd(abortedPrev.reduce((n, b) => n + b.writeCost, 0))} (${abortedPrev.map((b) => b.r.id).join(", ")})`);
 // Counted and listed like the others: the turn's first call after a compaction that landed mid-turn, 3 of 15
@@ -151,8 +149,8 @@ const midTurn = big.filter((b) => b.cause === "new turn after a mid-turn compact
 if (midTurn.length) console.log(`  new turn after a mid-turn compaction, prefix lost: ${midTurn.length}, ${usd(midTurn.reduce((n, b) => n + b.writeCost, 0))} (${midTurn.map((b) => b.r.id).join(", ")})`);
 const broke = odd.filter((b) => !KNOWN[b.r.id] && b.cause !== "2nd call after compaction" && b.cause !== "after an aborted call").length;
 // Uncached sends after a system change are accepted: counted and priced, not failed on.
-// So is one right after a log restart, as for big writes (Todos, 16 Nov 16:33:48Z: the call 21 s after the
-// home re-layout's restart sent 77k uncached; the next call read its cache again).
+// So is one right after a log restart, as for big writes (the first call after a restart
+// may send its prefix uncached; the next call reads its cache again).
 const afterRestart = uncached.filter((x) => x.sys === "-" && x.restarted).length;
 const strayUncached = uncached.filter((x) => x.sys === "-" && !x.restarted).length;
 verdict("cache health", all1h && broke === 0 && strayUncached === 0, `${w.ctx ? ((100 * w.read) / w.ctx).toFixed(1) : "-"}% read share, ${big.length} big writes (${broke} broke the prefix without idle/compaction/restart/model switch; ${second.length} 2nd calls after compaction lost it, ${abortedPrev.length} calls after an aborted call, ${midTurn.length} new turns after a mid-turn compaction, counted), ${uncached.length} calls sent their history uncached (${uncached.length - strayUncached - afterRestart} after a system change, ${afterRestart} after a restart, accepted; ${strayUncached} other), 1h ttl on every write: ${all1h}`);

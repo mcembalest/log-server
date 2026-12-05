@@ -1,7 +1,7 @@
 // CDP checks for the history timeline (lib/timeline.js), in headless Chrome at 1280 and
 // 390 px. The share: scripts/fixtures/timeline.md and two variants (a "~1677" row with no picture plus an extra column; only
 // two rows) are built with share/build.mjs against a stub server and served locally. The viewer (when a vite dev server is
-// given, e.g. http://localhost:5199 proxying a live log): artifact 107736 is opened with its History table wrapped in
+// given, e.g. http://localhost:5199 proxying a live log): the test artifact (LOG_TEST_ARTIFACT) is opened with its History table wrapped in
 // <div class="timeline"> on the way in (the artifact itself is not changed). Shots go to ~/Workers/shots/timeline-what/.
 // Usage: node scripts/timeline-view.mjs [viewer url]
 import { execFile, spawn } from "node:child_process"
@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url"
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, "../..")
 const viewer = process.argv[2]
+const TEST_ARTIFACT = Number(process.env.LOG_TEST_ARTIFACT) // the viewer checks need one; the share checks don't
 const shots = join(homedir(), "Workers/shots/timeline-what")
 mkdirSync(shots, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -325,8 +326,9 @@ try {
   }
 
   if (viewer) {
-    // The viewer: artifact 107736 with its History table wrapped on the way in (read-only; nothing is written).
-    await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/*", requestStage: "Request" }, { urlPattern: "*/api/artifacts/107736*", requestStage: "Response" }] })
+    if (!TEST_ARTIFACT) throw new Error("the viewer checks need LOG_TEST_ARTIFACT=<artifact id>")
+    // The viewer: the test artifact with its History table wrapped on the way in (read-only; nothing is written).
+    await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/*", requestStage: "Request" }, { urlPattern: `*/api/artifacts/${TEST_ARTIFACT}*`, requestStage: "Response" }] })
     const origin = new URL(process.env.LOG_ORIGIN ?? "http://localhost:4747").origin
     listeners.push(async (d) => {
       if (d.method !== "Fetch.requestPaused") return
@@ -349,7 +351,7 @@ try {
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: w < 500 ? 2 : 1, mobile: w < 500 })
       await send("Page.navigate", { url: viewer })
       await sleep(2500)
-      await ev(`import("/src/components/ArtifactCard.tsx").then((m) => m.openArtifact(107736))`)
+      await ev(`import("/src/components/ArtifactCard.tsx").then((m) => m.openArtifact(${TEST_ARTIFACT}))`)
       await sleep(1000)
       if (w < 500) await ev(`[...document.querySelectorAll("button,[role=tab]")].find((b) => /^artifact$/i.test(b.textContent.trim()))?.click()`)
       for (let i = 0; i < 60 && !(await ev(`!!window.__T`)); i++) await sleep(500)

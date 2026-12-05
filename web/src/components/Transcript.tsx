@@ -189,7 +189,7 @@ const TURNS = 60
 // A message sent while log is busy, waiting to be placed. A follow-up waits for the answer; Steer makes it
 // join the running work after the current tool round instead.
 // A note from the cel event watcher (events.mjs), not from the user: a small grey centered line per event or job report
-// ("[job · 23:41:05 · cel(1.0) · BRIEF-x · todo x] done: DONE: …"), its screen excerpt and records hidden until tapped.
+// ("[job · 23:41:05 · cel(1.0) · brief.md · todo x] done: DONE: …"), its screen excerpt and records hidden until tapped.
 // Open or folded is kept by the message's id (lib/fold).
 export const EventLine = memo(function EventLine({ id, text, queued }: { id: string; text: string; queued?: boolean }) {
   const [open, setOpen] = useFold(id)

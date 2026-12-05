@@ -81,7 +81,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 		}
 		if (opt.model) job.model = String(opt.model);
 		if (opt.from) job.from = String(opt.from);
-		// BRIEF-workers-tla-followups 1 (BuilderCheckerLease.tla, AtMostOneBuilderForTodo): todoGuard and the record's
+		// BuilderCheckerLease.tla, AtMostOneBuilderForTodo: todoGuard and the record's
 		// write are one step for a todo. Two `rexcel set --todo T` at once both passed the guard and both queued; now each
 		// holds <home>/locks/todo-<id>.lock (an owned dir lock, acquireDirLock) from before the guard (and the id's "+")
 		// until its record is written, so the second sees the first's record and is refused. A busy lock is waited on
@@ -112,11 +112,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 			const repo = repoOf(job.brief);
 			console.error(`! ${briefName(job)} shares files with ${j.name} in cel(${j.addr}) (job ${j.id}): ${shared.map((p) => relTo(repo, p)).join(", ")}`);
 		}
-		// The very same line set again (R1-R3; 23:01, cel(1.0010)): the macros file doesn't change, so the
+		// The very same line set again: the macros file doesn't change, so the
 		// engine runs nothing new and the run going on is the new record's. It takes that run (and the old set time, where
 		// its result in the transcript starts), and the old record closes "replaced" now, so the two never both stay open.
 		// Only a run that started is taken, though: a job whose message was typed and never sent (no working event, no
-		// run; 21 Nov 19:53, cel(.0) held texts-data-2's text unsent and the set again typed nothing) gets the fresh set
+		// run, where a set again would type nothing) gets the fresh set
 		// instead: the old record closes "replaced", and the "resend" record (address -> { formula, job, at }) tells the engine
 		// to deliver the formula again as for a new job (Ctrl-U, the text, Enter, the Enter checked). The engine skips it
 		// if the agent did work on the message after all (its own record of the delivery). Message formulas only: a shell

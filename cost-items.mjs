@@ -1,6 +1,6 @@
 // One cost per item, for the cost pills (web/src/components/CostPill.tsx; web/UI.md §Rules 7): every job, todo, artifact
 // and room, in dollars at API list price, the same price as /api/cost/daily (costhistory.mjs). Read-only, apart from
-// log_state "cost-alerts" (state.mjs). Brief: briefs/BRIEF-cost-items.md.
+// log_state "cost-alerts" (state.mjs).
 //
 // What each item holds (its parts; a container's parts are the union of what it holds, so nothing is counted twice):
 // - job: its record's usage.cost ($REXCEL_HOME/jobs/<id>.json; a running job, what it has used so far, else 0). When one
@@ -21,8 +21,8 @@
 //   job once).
 // - room: its own thread (and the jobs that name it, as for an artifact), plus everything homed in it, recursively;
 //   references don't count. The main chat is the outermost room, and its thread counts once; it is artifacts["1"] too.
-//   One-off runs count on a room too (TEMP_ROOMS: temp:reorder and temp:probe, the ReOrdering benchmark's runs, on room
-//   60868), as a `temp:<word>` part: the Claude Code calls costhistory.mjs's sourceOf keys temp:<word>.
+//   One-off runs count on a room too (TEMP_ROOMS: temp:reorder and temp:probe, a benchmark's runs, on
+//   its room), as a `temp:<word>` part: the Claude Code calls costhistory.mjs's sourceOf keys temp:<word>.
 // Artifacts and rooms go on, so they carry two figures (UI.md §Rules 7): lifetime, and week, the rolling 7 days before
 // `at` (a log call by its time, a job by its start). Their thread part is web/src/lib/threadCost.ts's daily figure, so an
 // artifact minus its jobs equals what that file showed from /api/cost/daily.

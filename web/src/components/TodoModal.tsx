@@ -1,10 +1,10 @@
 // The Todos system: the list (its top-bar icon, #todos), grouped by whose move it is (Your move, Log's move with
 // each item's live line, Someday folded; done folded into Done today and a Logbook), and one todo's own modal (#todo/<id>): what
-// was done (log's outcome line) first, then the gate (the question; the buttons from the gate's record; then, under a quiet "written by a thread" rule, the thread's why and options, folded, with no live blocks: briefs/BRIEF-origin-split-3.md), its status and next step, its sub-todos (each a modal stacked on it), its
+// was done (log's outcome line) first, then the gate (the question; the buttons from the gate's record; then, under a quiet "written by a thread" rule, the thread's why and options, folded, with no live blocks), its status and next step, its sub-todos (each a modal stacked on it), its
 // worker's cel live, the user's [todo <id>] messages, and "Work done": a row per job (cel, brief, when, its result line), then
 // the commits whose Todo: trailer names it (unlanded ones folded). Steering never edits the list: a gate's answer
 // or the text box sends an ordinary chat message as the user, tagged "[todo <id>] …", and log updates the list with its todo
-// tool. (The Do this next / Pause / Drop / Split / Edit row is gone)
+// tool. (No Do this next / Pause / Drop / Split / Edit row: the user, "Remove them".)
 // Safety (todos.mjs, events.mjs): a todo whose worker kept failing shows a quiet #ERR in its row and modal, with the why
 // and the attempts in the modal. Gates parked after
 // parkDays are listed under Parked, after the others, still answerable, and not counted.
@@ -60,7 +60,7 @@ export type Todo = {
   error?: { why: string; at: number; attempts: { at: number; cel: string; result: "ok" | "fail"; why: string }[] } // #ERR
   pending?: Tap // the user's word, sent and not yet acted on by the Todos thread
   unhandled?: Tap // a pending tap left 30 min with no change
-  // briefs/BRIEF-todo-design.md; all optional, so an older server's list still reads
+  // all optional, so an older server's list still reads
   who?: "max" | "log" // whose move it is; an open gate is the user's anyway
   due?: string // YYYY-MM-DD
   someday?: boolean // kept, folded under Quiet
@@ -639,13 +639,13 @@ export function ago(ms: number) {
   const h = Math.round(m / 60)
   return h < 48 ? `${h}h` : `${Math.round(h / 24)}d`
 }
-// "Sun Nov 15"
+// "Wed Jan 2"
 const dayName = (ms: number) => {
   const d = new Date(ms)
   return `${d.toLocaleDateString([], { weekday: "short" })} ${d.toLocaleDateString([], { month: "short" })} ${d.getDate()}`
 }
 
-// The due chip: "by Sun Nov 15 · 2 days", "· today", "· 1 day late" (red once passed).
+// The due chip: "by Wed Jan 2 · 2 days", "· today", "· 1 day late" (red once passed).
 export function Due({ due, now = Date.now() }: { due?: string; now?: number }) {
   if (!due || !/^\d{4}-\d{2}-\d{2}/.test(due)) return null
   const at = localDate(due)

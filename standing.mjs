@@ -9,8 +9,8 @@
 //
 //   standing(id, cid, key, at, how, topic, quote, replaces, state, by, ts, history)
 //     cid       the thread (conversation id)
-//     key       the id of the user's entry that set it (a second ask from the same message is 48821.2)
-//     at        that message's local date ("2026-11-16"), as the ledger line shows it
+//     key       the id of the user's entry that set it (a second ask from the same message is 12345.2)
+//     at        that message's local date ("2030-01-02"), as the ledger line shows it
 //     how       one of HOWS: said (the user said it outright), confirmed (the user confirmed it when asked), relayed (confirmed
 //               by the thread it came from)
 //     topic     a few words added here (not his), or null

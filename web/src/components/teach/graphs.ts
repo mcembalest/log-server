@@ -1,10 +1,11 @@
 // How Log works' pictures as graphs: names, the real flows between them, and the order things travel them. No
 // coordinates: ELK lays every picture out (./layout.mjs writes ./layout.json, check.mjs fails if it is stale or if a
-// picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes
-// briefs/BRIEF-organ-diagrams-elk.md; UI.md: "ELK computes positions and edge routes").
+// picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes (the user: "it
+// seems we are hand-rolling sloppy stuff manually instead of reaching for proper diagram software"; UI.md: "ELK
+// computes positions and edge routes").
 //
-// Show, don't describe
-// A picture is names, plain verbs on its edges, and the
+// Show, don't describe (the user: "remove the optional claudey text from the diagrams, i want them to show
+// rather than describe"): a picture is names, plain verbs on its edges, and the
 // motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
 // result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
 // sense, fix its names and edges. Up is purpose: the user is the first partition, on top. An edge is a real flow, in its
@@ -103,7 +104,7 @@ const log: Graph = {
     { from: "main", to: "ref", plain: true },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "memory", plain: true },
-    // ev: log.mjs#rexcel; job notes back to the setter: log.mjs:deliver
+    // ev: log.mjs#rexcel (the user: a thread sets its own job, only for long or parallel work, and lands it); job notes back to the setter: log.mjs:deliver
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
     // ev: todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
@@ -270,7 +271,7 @@ const artifacts: Graph = {
     { id: "file", name: "~/Artifacts", mono: true, size: SIZE.small, part: "artifacts/files", p: 4 },
   ],
   edges: [
-    // ev: the user's log.user messages in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
+    // ev: the user's log.user messages in artifact threads
     { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
     // ev: artifacts.mjs:version
     { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
@@ -296,7 +297,7 @@ const workers: Graph = {
   // The fewest true lines, none round the outside: down the middle the ask becomes a commit on main; log beside the
   // cel it follows, its record under it.
   // The user isn't here: the job comes from a thread, and its results reach them through that thread. The Workers thread,
-  // which only tidies the sheet since the user's 11-30 22:18 call, is one tap away (workers/notes), not drawn.
+  // which only tidies the sheet since the user's call that threads set their own jobs, is one tap away (workers/notes), not drawn.
   nodes: [
     { id: "asker", name: "a thread", part: "workers/asker", p: 0 },
     { id: "macros", name: "~/.log/macros", mono: true, size: SIZE.small, part: "workers/macros", p: 2 },
@@ -307,7 +308,7 @@ const workers: Graph = {
     { id: "main", name: "main", mono: true, size: SIZE.small, part: "workers/land", p: 5 },
   ],
   edges: [
-    // ev: rexcel:set_formula; log.mjs#rexcel
+    // ev: rexcel:set_formula; log.mjs#rexcel (the user: the thread holding the context sets its own job)
     { from: "asker", to: "macros", label: "sets", straight: true, part: "workers/set", trip: 2 },
     // ev: workers/engine.lua:settled
     { from: "macros", to: "cel", label: "runs", straight: true, part: "workers/runs", trip: 3 },
@@ -420,9 +421,9 @@ const ui: Graph = {
     { id: "drawer", name: "Drawer", sees: true, size: SIZE.small, part: "ui/modal", in: "phone" },
   ],
   edges: [
-    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user's log.user to the UI thread: 0
+    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user writes to the UI thread directly rarely, if ever
     { from: "max", to: "thread", label: "yes, on a gate", straight: true, part: "todos/gate", trip: 1 },
-    // ev: log.mjs#rexcel; the UI thread's 97d6951
+    // ev: log.mjs#rexcel (the user: threads edit, test and commit their own work); the UI thread's own commits
     { from: "thread", to: "web", label: "commits", straight: true, part: "ui/web", trip: 2 },
     // ev: web/src/components/Modal.tsx:Dialog
     { from: "web", to: "mac", part: "ui/web", trip: 4 },

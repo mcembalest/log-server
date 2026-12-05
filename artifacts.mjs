@@ -269,7 +269,7 @@ const ownerRoute = (ix, as, text, items, explicit) => {
 // A flag goes up one room: from a thread to its home room's thread, as a third-person message. Answers where it went.
 // A flag naming a todo that another thread owns goes to that owner alone, not up the tree. todos(): the list now.
 // main: a flag that is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change)
-// skips the rooms and goes straight to the main chat (Log room 12-04: rooms passed 12 of 15 such flags up unchanged).
+// skips the rooms and goes straight to the main chat (rooms would only pass such flags up unchanged).
 export const flagUp = async (ix, as, text, conversation, context, { todos = async () => [], todo, main = false } = {}) => {
 	const items = (await todos()) ?? [];
 	const routed = ownerRoute(ix, as, text, items, todo);
@@ -292,7 +292,7 @@ export const flagUp = async (ix, as, text, conversation, context, { todos = asyn
 	return nameOf(ix, to);
 };
 
-// A flag lost to a failed run (notify-hop-2026-11-11.md §3.1): when the run that took it
+// A flag lost to a failed run: when the run that took it
 // ends in an error (a 529, an overload, a credential error: the submission ends unanswered), it is submitted once more
 // FLAG_RETRY_MS later; if that run fails too, one third-person line goes to the main chat. In memory only: a restart
 // in between drops the retry. The model still decides what the flag means. flagEnv is set by startArtifacts.
@@ -663,7 +663,7 @@ export const jobWriter = (path, mtime, { home, projects = process.env.REXCEL_CLA
 	return hits.length === 1 ? { kind: "job", id: hits[0].id, cel: hits[0].addr } : undefined;
 };
 // Never in a folder a container writes (a contained job's worktree or git dir: safegit.mjs sealed), and hardened
-// (HARD_FLAGS) elsewhere: BRIEF-safegit-3. A file in ~/Artifacts (the log shell writes
+// (HARD_FLAGS) elsewhere. A file in ~/Artifacts (a container may write
 // it) is looked up through safegit.mjs stagedGit (the data repo's own .git over a Mac-only staging tree; nothing of
 // the tree read, so a nested repo there is never found); a file in any other folder a container writes gets no git at
 // all (a repo found there would be the container's); elsewhere git runs in the file's folder past repoGuard.

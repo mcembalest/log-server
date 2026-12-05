@@ -1,10 +1,10 @@
 // One thread's path through meaning, computed off the server's event loop (a worker thread of ./semantic.mjs).
 // Turns: what came in (the user, third-person notes) and what the thread said, in order (as ~/Workers/explorer/semantic/turns.mjs).
-// Each is embedded once by nomic-embed-text v1.5 on the local llama-server and kept in
-// $LOG_HOME/semantic.sqlite, a cache that can be rebuilt. Then, in the thread's top 6 principal directions (where the
-// test with Math 69711 found its structure): nested regions, each region's turns split by spherical k-means inside
+// Each is embedded once by nomic-embed-text v1.5 on the local llama-server (local, free) and kept in
+// $LOG_HOME/semantic.sqlite, a cache that can be rebuilt. Then, in the thread's top 6 principal directions (where tests
+// found a thread's structure): nested regions, each region's turns split by spherical k-means inside
 // their parent only, so the partition nests by construction; and for each region its own chart, the top two principal
-// directions of its turns (an atlas: zooming in re-reads the axes; Math 18:06). Results in ~/Workers/explorer/semantic/README.md.
+// directions of its turns (an atlas: zooming in re-reads the axes). Results in ~/Workers/explorer/semantic/README.md.
 import { parentPort, workerData } from "node:worker_threads";
 import { DatabaseSync } from "node:sqlite";
 

@@ -9,7 +9,7 @@
 // several times while its job runs (start, each turn, the checker's verdict, the token join minutes later) by two
 // writers (`rexcel set` creates it queued, events.mjs fills it in): a file per job is replaced atomically (write, then
 // rename) without rewriting or locking the others, and `ls -t jobs | head` or `cat jobs/<id>.json` is all log needs.
-// id: <set time, local, YYYYMMDD-HHMMSS>-<address>, e.g. 20261110-230034-1.0 (an address alone repeats; with the second
+// id: <set time, local, YYYYMMDD-HHMMSS>-<address>, e.g. 20300102-140500-1.0 (an address alone repeats; with the second
 // it was set it doesn't, and it sorts by time).
 //
 // A record: { id, formula, kind: agent|shell, addr, block, cwd, brief, todo, name, checks (the address a checker's
@@ -73,11 +73,11 @@ export const parseMacros = (text) => {
 	return m;
 };
 // The addresses a formula reads with -b (a checker reads its builder).
-// "-b ADDR" only as a word of its own: a file name like BRIEF-x-b.md is not a reference to cel ".".
+// "-b ADDR" only as a word of its own: a file name like notes-b.md is not a reference to cel ".".
 export const refsOf = (formula) => [...String(formula).matchAll(/(?:^|\s)-b[\s=]*([01]*\.[01]*)/g)].map((m) => m[1]);
 // The first *.md a formula names: its brief.
-// A brief the formula names: a .md in a briefs/ folder or named BRIEF-*, not any .md it mentions (APlang 12-03: an output
-// file, REPORT.md, was told to the job as "Your brief"). Any other file is a brief only by --task.
+// A brief the formula names: a .md in a briefs/ folder or named BRIEF-*, not any .md it mentions (an output
+// file like REPORT.md is no brief). Any other file is a brief only by --task.
 export const briefIn = (formula) => [...String(formula).matchAll(/[A-Za-z0-9_./~-]+\.md/g)].map((m) => m[0]).find((p) => /(^|\/)briefs\/|(^|\/)BRIEF[-_][^/]*$/.test(p));
 const expand = (p, cwd) => {
 	if (!p) return undefined;

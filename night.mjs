@@ -84,7 +84,7 @@ export const readConfig = (home) => {
 	return out;
 };
 
-// The night now belongs to: the date of the latest routine time that has come ("2026-11-23" from 23:30 that evening
+// The night now belongs to: the date of the latest routine time that has come ("2030-01-02" from 23:30 that evening
 // until 23:30 the next).
 export const nightOf = (cfg, now) => {
 	const today = dateOf(now);

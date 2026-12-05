@@ -6,7 +6,7 @@
 // or read-only. It gets a git dir of its own (jobGitDir: <home>/contained/<id>/git), a bare repo the Mac makes at set
 // time, before any container exists, by fetching the repo's HEAD sha into an empty repo (fresh(): the pack protocol, so
 // no hardlink, alternate or shared object), with job/<id>, the repo's checked-out branch and any sibling job/ branch the
-// brief names, its commits fetched from the repo only, never from the sibling's git dir (BRIEF-safegit-6: a sibling
+// brief names, its commits fetched from the repo only, never from the sibling's git dir (a sibling
 // still working, or whose commits the repo hasn't got, refuses the set) (workers/jobs.mjs makeJobRepo); its worktree
 // is a `git worktree add` of that git dir, at the usual path.
 // The container mounts that git dir and the worktree read-write, and nothing of any repo (workers/contained). So
@@ -117,7 +117,7 @@
 //                                           GIT_OBJECT_DIRECTORY is the job's                           objects only, pack protocol, hashed;
 //                                           objects/                                                    its own job's (land, gates, tidy,
 //                                                                                                       dirty), never at set time
-//   safegit worktreeDirty, dirtyAgainst     a temp clean repo (ls-tree,       none: Node reads the      BRIEF-safegit-3's fix
+//   safegit worktreeDirty, dirtyAgainst     a temp clean repo (ls-tree,       none: Node reads the      the hardened flags
 //                                           rev-parse)                        worktree
 //   safegit commonDir, refSha, mainBranch,  the repo (main checkout, Mac's)   its own                   refs and .git reads
 //     poison
@@ -204,7 +204,7 @@ export const SAFE_FLAGS = Object.freeze([
 	"-c", "core.attributesFile=/dev/null",
 	"-c", "advice.graftFileDeprecated=false",
 ]);
-// The defence-in-depth flags of BRIEF-safegit-3 for git the Mac runs outside this file (memory.mjs, artifacts.mjs,
+// The defence-in-depth flags for git the Mac runs outside this file (memory.mjs, artifacts.mjs,
 // todos.mjs, events.mjs, backup.mjs, log.mjs): the same, less the ones only
 // a fetch needs. Callers add --no-ext-diff and --ignore-submodules=all on the commands that take them (status, diff,
 // diff-files, log -p, show); hardEnv() is their environment (no system attributes; global config kept, for identity).
@@ -224,8 +224,8 @@ export const hardEnv = (env = process.env) => ({ ...env, GIT_ATTR_NOSYSTEM: "1",
 
 // ---- Trees a container writes ----
 // Data-repo jobs write ~/Artifacts (everything but their top .git, an empty read-only mount), and the Mac
-// runs git over them (memory.mjs and artifacts.mjs commits, todos.mjs and backup.mjs history). (Log's own contained
-// shell, since removed, wrote them too.) Its checker (job 20261124-095301-.00) found the hole: a nested repo the shell made there
+// runs git over them (memory.mjs and artifacts.mjs commits, todos.mjs and backup.mjs history). The hole: a nested repo
+// a container makes there
 // (sub/.git, a folder or a gitdir file) has a config of its own, and a status or diff that looks inside it (git -C <data repo>
 // add sub, then status --ignore-submodules=none, or a .gitmodules with ignore = none, either of which beats
 // diff.ignoreSubmodules=all) runs a git there whose config names a clean filter: run on the Mac. The class: no Mac git
@@ -240,7 +240,7 @@ export const hardEnv = (env = process.env) => ({ ...env, GIT_ATTR_NOSYSTEM: "1",
 // Drivers (filter.<n>.clean/smudge/process, diff.<n>.textconv/command, merge.<n>.driver) and every other program a git
 // config can name come only from Mac files: the top repo's .git/config, the -c flags and (-5, staged git) the stage's own
 // global config, which holds identity and excludesFile only. The top .git of ~/Artifacts is covered by an
-// empty read-only folder in a data-repo job (BRIEF-safegit-10: jobs.mjs
+// empty read-only folder in a data-repo job (jobs.mjs
 // dataMounts), and no container mounts the home folder itself. The staging
 // tree never holds a .git, .gitmodules or .gitattributes, so no nested repo's config and no attribute of the
 // container's is ever read.
@@ -405,12 +405,11 @@ export const repoGuard = (cwd, home = homedir()) => {
 };
 
 // ---- The staging tree: the Mac's git never reads a tree a container can write ----
-// safegit-4 checked the tree (treeWhy), then let git read it: a race by construction. Its checker (contained Opus, job
-// 20261124-111148-.110) flipped sub/.git into the old memory repo between the check and the git, staged a gitlink to the log shell's
-// own repo (2 tries in the old memory repo, 7 into ~/Code/log main), and a later plain `git status` ran that repo's clean filter on
-// the Mac. So no check: a copy. Git on the Mac never has a container-writable folder as its work tree, its git dir or
-// any path it reads (Log). stagedGit() is the one way the Mac runs git over ~/Artifacts (and the doc
-// commits to ~/Code/log, whose briefs/ the log shell wrote):
+// Checking the tree (treeWhy), then letting git read it, is a race by construction: a container can flip sub/.git
+// into a repo of its own between the check and the git, stage a gitlink to it, and a later plain `git status` runs that
+// repo's clean filter on the Mac. So no check: a copy. Git on the Mac never has a container-writable folder as its work tree, its git dir or
+// any path it reads. stagedGit() is the one way the Mac runs git over ~/Artifacts (and the doc
+// commits to ~/Code/log):
 //   - Node copies the files git needs from the data tree into a staging tree of the Mac's own, stageRoot()/<repo>/tree
 //     (~/.log/gitstage: no container mounts it; stageGuard() refuses to run if any container mount writes it), then runs
 //     git --git-dir=<repo>/.git --work-tree=<stage> (-7: for a data repo, --git-dir=<stage>/git, a git dir of Node's
@@ -729,8 +728,8 @@ const pruneStage = (tree, keep) => {
 	}
 };
 // ---- The stage's own git dir: the Mac's git never reads a data repo's .git as its git dir ----
-// Its checker (contained Opus, job 20261124-123018-.00) wrote the old memory repo's .GIT/config through the log shell's write tool (a
-// Mac-side JS path check, case-sensitive, on a case-insensitive disk), and stagedGit then ran that config's gpg.program.
+// The threat: a .GIT/config written past a case-sensitive JS path check on a case-insensitive disk, whose gpg.program
+// stagedGit would then run.
 // No Mac git takes a data repo's .git (~/Artifacts/.git) as its git dir any more, so nothing written there is ever read as config, hooks, info or attributes:
 //   - A data repo's git runs with --git-dir=<stage>/git (stageRoot()/<repo>-<hash>/git, beside the staging tree: Mac
 //     only, no container mounts it, stageGuard). Its config is written here (syncConfig: format, core flags, gc.auto=0;
@@ -1269,10 +1268,10 @@ export const stagedForm = (repo, f) => {
 };
 
 // ---- Data-repo jobs: no Mac checkout, merge or reset ever writes a tree a container can write ----
-// The checker of safegit-8 (contained Opus, job 20261124-140006-.0) found the last one: a job whose --cwd was in
+// The threat: a job whose --cwd was in
 // ~/Artifacts got a worktree of ~/Artifacts, and its land fast-forwarded the real ~/Artifacts (fromClean's merge
-// --ff-only), a tree the log shell writes; a subfolder swapped for a symlink during that checkout sent the landed files
-// anywhere. Log's choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
+// --ff-only), a tree threads write; a subfolder swapped for a symlink during that checkout sent the landed files
+// anywhere. The choice: ~/Artifacts stay read-write (threads write the user's notes there), so jobs over
 // them don't land at all. A data-repo job (its --cwd in ~/Artifacts: workers/jobs.mjs makeDataJob) gets no
 // worktree and no git dir; its container mounts its --cwd read-write and the rest of that repo's top folders read-only,
 // never the repo's .git (workers/contained); it writes the files in place, so the mount decides, as for the log shell.
@@ -1477,7 +1476,7 @@ export const gitOut = (cwd, args, opts) => {
 // hashed here in Node as git blob ids (hash("blob <len>\0" + bytes), sha1 or sha256 as clean's format), by lstat, never
 // following a symlink (a link's blob is its target string; a link is never opened, never descended):
 //   - a tracked file whose blob or executable bit differs, a type change (file, link, folder), or a missing one: dirty;
-//   - a gitlink in the tip is clean when a folder is there; nothing inside it is looked at;
+//   - a gitlink (160000) in the tip is clean when a folder is there; nothing inside it is looked at;
 //   - every .git entry, at any depth, is skipped (a file or folder: never read);
 //   - an untracked file (or link, or fifo…) is dirty, except under a folder named node_modules, dist, dist-ssr,
 //     dist-runtime or .wrangler, or named .DS_Store (UNTRACKED_OK). Of the two options in the brief, this one: no

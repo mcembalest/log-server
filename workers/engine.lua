@@ -49,8 +49,8 @@ local TERM = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
 local ADDR = "[01]*%.[01]*"
 local path = rex.args.macros
--- Worker cels only: Claude Code rings the terminal bell on a permission prompt and when it waits for input (checked
--- 14 Nov, 2.1.325), which Rex reports as terminal.bell: events.mjs's catch-all for blocked, when no PermissionRequest
+-- Worker cels only: Claude Code rings the terminal bell on a permission prompt and when it waits for input,
+-- which Rex reports as terminal.bell: events.mjs's catch-all for blocked, when no PermissionRequest
 -- hook said so first. The user's own terminals keep their own setting (~/.claude/settings.json is never touched).
 -- promptSuggestionEnabled false hides the grey suggested next prompt in the input box (https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled); the box is
 -- read with its styles anyway (bottom()), since the user's own sessions show suggestions.
@@ -77,9 +77,8 @@ local HOOKS = (hooks_dir and hooks_dir:match("^/[%w/%._%-]+$")) and hook_setting
 -- AGENT passes its path: the engine types "clear; cd '<cwd>' && CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 AGENT --model M" into
 -- a cel's shell, and the tty cuts a typed line at 1024 bytes (macOS MAX_CANON; it kept 1022): with the JSON inline (~2000
 -- bytes) a worktree cwd passed that, claude got cut JSON and exited (#AGENT "the agent exited before taking its
--- message"). The typed start line must stay well under 1024 bytes (MAX_CANON): today's worst case, cwd
--- ~/.rexcel/worktrees/reordering-20261130-102253-.0011 on opus, the file at
--- ~/.rexcel/agent-settings.json, is 244 bytes (2252 with the JSON inline). A path that isn't plain (^/[%w/%._%-]+$, as hooks_dir) or a failed write keeps the JSON inline, said on stderr. A stand-in (rex.args.agent) is as given.
+-- message"). The typed start line must stay well under 1024 bytes (MAX_CANON): a long worktree cwd on opus
+-- with the file path is about 250 bytes (over 2000 with the JSON inline). A path that isn't plain (^/[%w/%._%-]+$, as hooks_dir) or a failed write keeps the JSON inline, said on stderr. A stand-in (rex.args.agent) is as given.
 -- One top-level local only (AGENT): the main chunk is at Lua's 200-local limit, so the settings helpers live in a block.
 local AGENT = rex.args.agent
 if not AGENT then
@@ -172,7 +171,7 @@ local function parse(text)
   return m
 end
 
--- "-b ADDR" only as a word of its own: a file name like BRIEF-x-b.md is not a reference to cel ".".
+-- "-b ADDR" only as a word of its own: a file name like notes-b.md is not a reference to cel ".".
 local function refs(cmd)
   local r = {}
   local i = 1
@@ -257,9 +256,8 @@ end
 -- Whether formula t follows cel a, which it reads: a checker (a message formula that names a brief) doesn't follow a cel
 -- whose formula names only other briefs (it took another job), so it neither waits on it nor reruns when it settles.
 -- A formula there that names no brief (a follow-up to its builder: "the checker FAILED you, fix ...") or one brief the
--- checker names too, or no formula at all, is followed. Comparing only each formula's first *.md left the
--- PLAN-check ("verify ~/.rexcel/replan/PLAN.md . BRIEF-replan.md") never waiting on or rerunning after its builder
--- And the explainers checker ignoring its builder's follow-up, which named no brief.
+-- checker names too, or no formula at all, is followed (comparing only each formula's first *.md
+-- would leave a checker that names a plan before its brief deaf to its builder).
 local function follows(t, a)
   local cmd = macros[t]
   if not cmd or cmd:sub(1, 1) ~= ">" then return true end
@@ -359,7 +357,7 @@ local home = path:gsub("[^/]*$", "")
 -- asks each second (never a process per tick), and a short one (rex.exec) only for rare reads and its own writes.
 --   The engine's own (OWN), kept in memory, read once at start and written whole on each change:
 --     grown (block_id -> { addr, at }), agents (undelivered), waits, cycles, gone, cwds (address -> entry), launched
---     (block_id -> { pid, addr, job, at }: the agent the engine started in that cel, BRIEF-no-takeover; rexcel set reads it)
+--     (block_id -> { pid, addr, job, at }: the agent the engine started in that cel; rexcel set reads it)
 --   Others' it reads each second (POLLED): background and settled (events.mjs; block_id -> entry), resend (jobs.mjs).
 --   models (rexcel set, which writes it before the formula): read at once, once per formula (model_entry).
 --   Others' it takes (reads and deletes, at once) when it uses them: dirs (rexcel set: address -> folder) and
@@ -987,9 +985,8 @@ local function idle_with_bg(id)
 end
 
 -- Whether the agent's input box is ready for typing: drawn, and the screen unchanged across two reads 0.5 s apart (no
--- welcome, startup notice or redraw still printing). k() then. Claude Code 2.1.326 just started swallowed an Enter
--- typed while its welcome and auto-mode notice were drawing (19:33, job 20261119-193317-.1), and lost the start of a
--- message typed while its box was redrawn. A screen
+-- welcome, startup notice or redraw still printing). k() then. A Claude Code just started can swallow an Enter
+-- typed while its welcome and notices draw, and lose the start of a message typed while its box is redrawn. A screen
 -- with no box (a stand-in agent) is ready once unchanged for 3 s; after READY_MAX s it is typed into anyway (say
 -- verifies what arrived).
 local READY_MAX = 15
@@ -1020,8 +1017,8 @@ local function box_state(id, text)
   if not b then return "gone", nil end
   local got, want = squash(b.input), squash(text)
   if got == "" then return "empty", got end
-  -- got is squashed, so the placeholder reads "[Pastedtext" (with its space the check never matched: 11-29, three
-  -- long formulas to cel .00 failed as "partial" while the box held "[Pasted text #2] ..." whole).
+  -- got is squashed, so the placeholder reads "[Pastedtext" (with its space the check never matches, and a whole
+  -- pasted message would fail as "partial").
   if got == want or got:find("[Pastedtext", 1, true) then return "whole", got end
   if #got < #want and want:sub(1, #got) == got then return "prefix", got end
   return "partial", got
@@ -1044,7 +1041,7 @@ end
 -- Text, then Enter a moment later, so an agent doesn't take it as a paste and keep the Enter. The input box must be
 -- empty first: leftover text gets a Ctrl-U and another look. With settle (the first message to an agent the engine
 -- just started, or the one after a /clear), nothing is typed until box_ready says so.
--- A message must be submitted, and whole (briefs BRIEF-set-enter.md; the failures are under box_ready): Enter is
+-- A message must be submitted, and whole (the failures are under box_ready): Enter is
 -- pressed only once the box holds all of the text; a box that holds part of it (or stays empty) gets Ctrl-U and the
 -- text again, at most RETYPES times. After Enter, submitted is the box empty, the agent working, or no agent in front
 -- (an /exit). A box that still holds the text a second later gets Enter again, at most ENTERS times, then about 2 s
@@ -1147,8 +1144,7 @@ local seq = 0
 local function stamp() seq = seq + 1; return seq end
 local began, worked_at, settle_at = {}, {}, {}
 -- block_id -> true: interrupted by `rexcel stop`. Its settle then is not a settle: its readers don't run, and they wait
--- on it (busy) until it works again or gets a new formula (the Log room, 14 Nov 23:09: the nightly vet's checker ran on
--- its stopped, unfinished builder). rexcel stop writes a "stopped" record (block_id -> when, ms) just before its keys.
+-- on it (busy) until it works again or gets a new formula (else a checker runs on its stopped, unfinished builder). rexcel stop writes a "stopped" record (block_id -> when, ms) just before its keys.
 local stopped = {}
 local STOP_WINDOW = 30 -- seconds a "stopped" record stands for the settle that follows it
 -- address -> { formula, at = stamp } when its formula was last typed. It runs again only once a cel it reads settles
@@ -1167,8 +1163,8 @@ end
 local function begin(id) began[id] = { at = stamp(), time = os.time() } end
 local first, gave_up, sending = {}, {}, {} -- address -> when a message formula was first tried, given up, being typed
 -- address -> how many deliveries in a row found the agent's input box wouldn't clear. At BOXED the formula fails
--- (give_up) instead of waiting silently forever: 14 Nov 20:11, cel(0.011) still held an old resumed claude whose box
--- never cleared, and the job sat "queued" until that process was killed.
+-- (give_up) instead of waiting silently forever (an old resumed claude whose box never clears would hold the job
+-- "queued" until killed).
 local boxed = {}
 local BOXED = tonumber(rex.args.boxed) or 3
 local exiting = {} -- address -> when /exit was typed into an agent in the wrong folder, to start one in the right one
@@ -1276,8 +1272,7 @@ local function running_model(fg)
   return (" " .. args):match("%s%-%-model[%s=]+([%w%.%-]+)") or "default"
 end
 
--- Whose agent (29 Nov: a job formula set into a cel where the user was talking to their own Claude Code
--- typed into it). launched: block_id -> { pid, addr, job, at }, the agent the engine started in that cel, recorded the
+-- Whose agent (a job formula set into a cel where the user talks to their own Claude Code must not type into it). launched: block_id -> { pid, addr, job, at }, the agent the engine started in that cel, recorded the
 -- first time it is seen in front after the engine typed its start (started, or an undelivered entry's fresh after a
 -- restart); rexcel set reads it and refuses a cel whose program is neither its idle shell nor the engine's (--take
 -- overrides). An agent is the engine's when its pid is that cel's launched pid, or (agents started before this record
@@ -1430,10 +1425,8 @@ local function clear_unsent(t, id, cmd)
   agent_write(id, "\21")
 end
 
--- The watch on a message the engine typed and saw submitted: say's own checks end within about
--- 2 s, and twice a fresh contained Haiku cel took them in (a startup notice, "Auto mode lets Claude handle
--- permission prompts…", printed over the box just then) while the text stayed in the box and the job stayed queued,
--- silently (jobs 20261121-183121-.1110, -183809-.1110). WATCH s after the send, if the agent hasn't worked since and its
+-- The watch on a message the engine typed and saw submitted: say()'s own checks end within about 2 s, and a startup
+-- notice printed over the box just then can fool them while the text stays in the box and the job stays queued. WATCH s after the send, if the agent hasn't worked since and its
 -- box holds the whole message, Enter once more; WATCH s after that, still so, it fails loudly: the box is cleared
 -- (Ctrl-U), stderr and the #AGENT line say "typed, not sent" with the enter why, and the job closes FAILED, which
 -- events.mjs tells as blocked: typed, not sent. WATCH: Claude Code's notice and box settle

@@ -1,5 +1,5 @@
 // CDP check for the Find highlight layer (components/ArtifactView FindLayer): against a running vite dev server
-// (default http://localhost:5199, proxying a live log), open artifact 107736 in edit mode, ⌘F, type "Rust", and assert a
+// (default http://localhost:5199, proxying a live log), open the test artifact (argv or LOG_TEST_ARTIFACT) in edit mode, ⌘F, type "Rust", and assert a
 // <mark> exists, sits inside the textarea's visible rect after Next, and the Find input keeps focus. Shots go to
 // ~/Workers/shots/find-highlight/. Never saves. Usage: node scripts/find-highlight.mjs [url] [artifact id]
 import { spawn } from "node:child_process"
@@ -8,7 +8,8 @@ import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 const url = process.argv[2] ?? "http://localhost:5199"
-const id = Number(process.argv[3] ?? 107736)
+const id = Number(process.argv[3] ?? process.env.LOG_TEST_ARTIFACT)
+if (!id) throw new Error("usage: node scripts/find-highlight.mjs [url] <artifact id> (or LOG_TEST_ARTIFACT)")
 const out = join(homedir(), "Workers/shots/find-highlight")
 mkdirSync(out, { recursive: true })
 const port = 9400 + Math.floor(Math.random() * 400)

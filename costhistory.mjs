@@ -80,7 +80,7 @@ const localDate = (at) => {
 	const d = new Date(at);
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-// A bucket's key, in local time: "2026-11-01", "2026-11-01T14" or "2026-11-01T14:05".
+// A bucket's key, in local time: "2030-01-02", "2030-01-02T14" or "2030-01-02T14:05".
 const keyOf = (by) => (at) => {
 	const d = new Date(at);
 	if (by === "day") return localDate(at);
@@ -333,7 +333,7 @@ const readJson = (file, fallback) => {
 	}
 };
 
-// A moment's date: "2026-11-01" (taken as noon) or "2026-11-01T14:18", in local time unless it says otherwise.
+// A moment's date: "2030-01-02" (taken as noon) or "2030-01-02T14:18", in local time unless it says otherwise.
 const momentTime = (date) => new Date(date.length === 10 ? `${date}T12:00` : date).getTime();
 
 const median = (xs) => {

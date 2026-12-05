@@ -82,7 +82,7 @@ export const modelOf = (usage) => Object.entries(usage?.models ?? {}).sort((a, b
 export const modelShown = (j) => (j.model ? (j.modelWanted && j.modelWanted !== j.model ? `${j.model} (asked ${j.modelWanted})` : j.model) : "");
 
 // ---- A job's result from its Claude Code transcript ----
-// Claude Code's last redraw can break (2.1.323, 13 Nov: a frozen spinner, the final message never drawn, its DONE:
+// Claude Code's last redraw can break (a frozen spinner, the final message never drawn, its DONE:
 // line wrapped or missing), so the screen can lose a result its transcript has. events.mjs reads an agent job's result
 // here first and falls back to the screen only when this finds no transcript.
 //
@@ -98,8 +98,8 @@ export const modelShown = (j) => (j.model ? (j.modelWanted && j.modelWanted !== 
 //   transcriptResult(job, { root, until, others }) -> undefined (no transcript) |
 //     { session, path (its .jsonl), text, mark, ended (a turn_duration entry follows the last text: Claude Code finished writing the turn),
 //       textAt, endedAt (the times of that text and that turn end) }
-// Claude Code records a long typed message wrapped in <pasted_content id="N"> tags (seen 30 Nov, 2.1.332: the 2a job's
-// formula never matched, so its result after a lease expiry went unheard); the words inside are the message.
+// Claude Code records a long typed message wrapped in <pasted_content id="N"> tags (unread, the
+// formula would never match and its result go unheard); the words inside are the message.
 const collapse = (s) =>
 	String(s ?? "")
 		.replace(/<\/?pasted_content(?:\s[^>]*)?>/g, " ")

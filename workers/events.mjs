@@ -33,13 +33,12 @@
 // starts a turn when a shell ends or is killed) is not a new run: no rerun record, nothing told, unless the news turn
 // ends on another verdict (the record is corrected, log told, and "settled" written again). A checker's turn is a
 // new run (a rerun record) only when the engine typed it a message since its last run ended ("cwds", or a /clear
-// on screen); else it is news.
+// on screen); else it is news (a killed loop's news would otherwise open a run of its own).
 //
 // Supervision (Armstrong): a job is a lease on its todo (else its name); status and screen changes are its heartbeat.
 // Stuck for leaseMin (10) minutes in a row, the lease expires: the job closes "lease expired", one note, no restart
 // (log decides). An agent idle at its prompt with background work of its own still running (monitors, background Bash,
-// a Task) is waiting, not stuck (BRIEF-reorder-v2-heldout closed "lease expired"
-// while its monitor ran, Claude Code's status "working · 1 monitor still running" and its idle bell read as blocked):
+// a Task) is waiting, not stuck (its idle bell would otherwise read as blocked and expire a job whose monitor runs):
 // no blocked note, no lease countdown. Read from its last Stop hook (the turn ended with background_tasks), else Rex's
 // status ("N monitors still running", or a background task's own record), else the screen's footer ("· 1 monitor");
 // the "waiting" event says which. Past TODO_SET_MS with no hook line, the hooks hold only while Rex's status or the
@@ -143,8 +142,8 @@ const messageOf = (formula) =>
 		.replace(/\s+/g, " ")
 		.trim();
 // The screen after the last echo of a job's message: the prompt line carrying it ("❯ " in Claude Code, "> " in a
-// stand-in) and the lines it wrapped onto, matched against the whole message, not its first words (13 Nov 15:22:
-// "Read ~/Work/log/briefs/BRIEF-s" was both BRIEF-set-guard and BRIEF-stop). Wrapped lines are joined and compared
+// stand-in) and the lines it wrapped onto, matched against the whole message, not its first words (two
+// messages can share a long first line). Wrapped lines are joined and compared
 // with all whitespace dropped, since a wrap can fall inside a word (a long path) or at a space. An echo cut off by the
 // screen's bottom counts for as much as the screen shows. undefined when no echo is on screen (the caller falls back).
 const squeeze = (s) => String(s ?? "").replace(/\s+/g, "");
@@ -394,7 +393,7 @@ export const startEvents = ({
 	// its residue went), not continued yet, an agent's, whose formula has the same shape, and whose block:
 	//   reads this address now (sure: the engine renamed it), or
 	//   is still open and still reads the old one's address, no open cel reading this one yet (the macros file changed
-	//     before rex reported the new label: the common case, 25 Nov check report), or
+	//     before rex reported the new label: the common case), or
 	//   has no label read yet (a watcher restarted).
 	// The last two are a guess, so only one to one: one such record, one such new formula (sameShape: how many of the
 	// pass's unclaimed formulas have this shape), and no open record on that block. The link is marked unsure until the
@@ -467,8 +466,7 @@ export const startEvents = ({
 		const open = store.open();
 		for (const job of open) {
 			// `rexcel set --replace` with the very same line: the engine sees no change and runs nothing new, so the run
-			// going on is the new record's. 14 Nov 23:01, cel(1.0010): the old record stayed "running" and the new one
-			// "queued", both open, both claiming the formula.
+			// going on is the new record's; else both records stay open, both claiming the formula.
 			const by = job.replacedBy && store.read(job.replacedBy.job);
 			if (by && !by.closed && by.addr === job.addr && by.formula === job.formula && formulas.get(job.addr) === job.formula) {
 				handOver(job, by);
@@ -488,8 +486,8 @@ export const startEvents = ({
 				continue;
 			}
 			// Its -b refs rewritten by the engine (a cel it reads was split or moved: 1.001 -> 1.0010): the same job, reading
-			// the new address. Not a replacement, unless `rexcel set` queued exactly the new line here. 14 Nov 19:56, cel(1.0011):
-			// the rewrite closed the running checker "replaced" and opened a record that never saw its run.
+			// the new address. Not a replacement, unless `rexcel set` queued exactly the new line here; else a rewrite
+			// would close a running checker "replaced" and open a record that never sees its run.
 			const now_ = formulas.get(job.addr);
 			if (now_ !== undefined && shape(now_) === shape(job.formula) && !open.some((j) => j.id !== job.id && j.addr === job.addr && j.formula === now_)) {
 				event(job, "renamed", `reads ${refsOf(now_).map((a) => `cel(${a})`).join(", ") || "no cel"} now (was ${refsOf(job.formula).map((a) => `cel(${a})`).join(", ")})`);
@@ -682,9 +680,8 @@ export const startEvents = ({
 	const liveFor = (block, job, { last } = { last: stateOf.get(block) }) => {
 		let l = live.get(block);
 		if (l?.job === job.id) return l;
-		// A new job starts from the cel's last known root status, not from nothing: 14 Nov 18:57, a "> /clear" job set on
-		// the same block 5 s before a builder held the block's live state, and the builder's, begun again empty, read "no
-		// program status" until its lease expired while it worked. A new job on a cel still working on the last one waits
+		// A new job starts from the cel's last known root status, not from nothing: begun again empty, a job set
+		// seconds after another on the same block would read "no program status" and expire while it worked. A new job on a cel still working on the last one waits
 		// for it to stop before its own run can start. (A shell job's runs are its formula's own statuses: it starts from none.)
 		const was = l?.state ?? (job.kind === "agent" ? last : undefined);
 		l = { job: job.id, armed: was !== "working" && was !== "blocked", spawned: job.set ?? clock(), state: was, stateAt: clock() };
@@ -907,7 +904,7 @@ export const startEvents = ({
 	};
 
 	// A checker's verdict lands on its builder: the job on the cel it reads that ended last before it (or is open). A
-	// builder still open (its end missed: 14 Nov 19:57, cel(0.010) "running" though its checker had VERIFIED it) is
+	// builder still open (its end missed, "running" though its checker has VERIFIED it) is
 	// settled from its transcript first, since a checker runs only once its builder has settled.
 	const builderOf = (checker, at) => {
 		const b = checker.checks && (blockAt(checker.checks) ?? undefined);
@@ -1361,8 +1358,8 @@ export const startEvents = ({
 				if (body.id) return; // only a program's own (root) record
 				const r = body.record ?? {};
 				// When Rex says the status changed, not when it reached this watcher: Rex can hold a session's events and
-				// send them in a burst (15 Nov: a shell formula's working and done arrived together 2.7 s after
-				// it ended, and its record said wall 0). Trusted only between the job's set and now.
+				// send them in a burst (a shell formula's working and done arriving together after it ended
+				// would give wall 0). Trusted only between the job's set and now.
 				const stamp = Date.parse(r.updated_at);
 				const at = stamp >= (job.set ?? -Infinity) && stamp <= now ? stamp : now;
 				// The engine gave up on a message formula (no agent took it; engine.lua give_up): the job fails with its line.
@@ -1650,7 +1647,7 @@ export const startEvents = ({
 				unhold(job, l, turnOf(job.hooks)?.ended === false ? "a new turn" : "its background work no longer shown");
 			else if (!job.bg && (l.state === "working" || l.belled)) await holdWaiting(job, l, now);
 			// Delivered (the engine's "cwds" record has this formula) and its cel working, yet still "queued": its start was
-			// missed (a stale status from the agent before it, 14 Nov 20:13 in cel(0.011) and 23:00 in cel(00.0010)). It is
+			// missed (a stale status from the agent before it). It is
 			// running from its delivery on.
 			if (job.outcome === "queued" && job.cwdAt && !job.runs?.length && (await celNow(job.block))?.busy) {
 				job.start ??= Math.min(job.cwdAt, now);
@@ -1663,11 +1660,10 @@ export const startEvents = ({
 				continue;
 			}
 			// Queued NOT_STARTED_MS after it was set with no run, and its cel not busy: its message may sit typed but unsent in
-			// the prompt (APlang, 12-03: 20261201-195510-.01 queued 35 h with "❯ Run two experiments…" on screen, set within a
-			// second of three siblings). Told once, with the screen, so its thread can re-set it.
+			// the prompt (seen when several jobs are set within the same second). Told once, with the screen, so its thread can re-set it.
 			if (job.outcome === "queued" && !job.checks && !job.runs?.length && job.set && now - job.set >= NOT_STARTED_MS && !job.notStartedTold && !(await celNow(job.block))?.busy) {
 				// Its own message sitting whole in the box (it ends with the note naming this job): one Enter, as a person
-				// would (APlang 12-03 07:36). Told only if that doesn't start it.
+				// would. Told only if that doesn't start it.
 				const sq = (t) => String(t ?? "").replace(/\s+/g, "");
 				const tailOf = sq(job.formula).slice(-60);
 				if (!job.nudged && tailOf && sq(await screen(job.block)).includes(tailOf)) {

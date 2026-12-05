@@ -135,8 +135,8 @@ export const embedOnly = (pathname) => {
 	}
 	return EMBED_MEDIA.test(name.replace(/[\s.]+$/, ""));
 };
-// GET /api/file?path=… of an active type (from the origin-split check, job 20261124-124220-.10):
-// the main port served a PDF with no CSP. Now a browser that would render it (a page, a frame, an <embed>/<object>, or a
+// GET /api/file?path=… of an active type (served from the main port, a PDF would
+// have no CSP): a browser that would render it (a page, a frame, an <embed>/<object>, or a
 // client that says nothing, like curl) is sent to the embed origin, which serves it with the sandbox CSP, as /media
 // does. The view's own fetches (Sec-Fetch-Dest: empty: the PDF reader's ranges, the text views of .svg/.html/.xml)
 // and an <img> (image: an SVG there can't script) stay on the main port: a cross-origin redirect would strip their

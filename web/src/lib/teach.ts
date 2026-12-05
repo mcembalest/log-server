@@ -20,8 +20,7 @@ export type Topic = Tab
 export const tabOf = (t: Topic): Tab => t
 export const lesson = (t: Topic): { title: string; description: string } => LESSONS.find((l) => l.topic === t)!
 
-// Old links still open the right tab: the topic lessons folded, the tabs renamed or merged on
-// 2026-11-29 (library is Ref, threads is Artifacts, rex is Workers, Where it runs went into Log's part modals), and
+// Old links still open the right tab: the folded topic lessons, the renamed or merged tabs (library is Ref, threads is Artifacts, rex is Workers, Where it runs went into Log's part modals), and
 // pi-durable, a part of Log.
 export const FOLDED: Record<string, Topic> = { rexcel: "workers", rex: "workers", library: "ref", threads: "artifacts", rooms: "artifacts", cost: "usage", durable: "log", system: "log" }
 

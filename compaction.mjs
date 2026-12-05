@@ -13,8 +13,7 @@ import { CompactionTask, hook } from "@earendil-works/pi-durable";
 //
 // `midTurn(conversationId)`: a turn of a harness that owns its session (harness.mjs: Neon's agy) is running in that
 // thread. A threshold compaction is declined then: the harness holds the turn's context itself, so the entry cannot
-// shrink it before the turn ends, and pi would ask again after every tool round (Workers, 11-27 12:03: three
-// compactions inside one Neon turn). The next turn's own check compacts, and that turn starts a new session from the
+// shrink it before the turn ends, and pi would ask again after every tool round. The next turn's own check compacts, and that turn starts a new session from the
 // compaction text and the kept messages (acp.mjs).
 //
 // A compaction admitted while the conversation is busy is placed at its next boundary, a tool round inside that turn
@@ -101,7 +100,7 @@ export const VERBATIM_HEADING = "The user's messages since the last compaction (
 export const VERBATIM_MAX_TOKENS = 4_000;
 const USER = "log.user";
 
-// "Sat 2026-11-14 19:26 EST", local time, as log.mjs stamps inputs.
+// "Sat 2030-01-05 19:26 EST", local time, as log.mjs stamps inputs.
 export const stamp = (at) => {
 	const p = Object.fromEntries(
 		new Intl.DateTimeFormat("en-US", {

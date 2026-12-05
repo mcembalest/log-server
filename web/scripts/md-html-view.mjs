@@ -1,5 +1,5 @@
-// CDP check for HTML inside markdown artifacts: against a running vite dev server (default
-// http://localhost:5199, proxying a live log), open artifact 107736 at 1280 and 390 px; assert every tweet card is no wider than
+// CDP check for HTML inside markdown artifacts against a running vite dev server (default
+// http://localhost:5199, proxying a live log), open the test artifact (argv or LOG_TEST_ARTIFACT) at 1280 and 390 px; assert every tweet card is no wider than
 // its column and the page doesn't scroll sideways. Shots go to ~/Workers/shots/md-html/. Usage: node scripts/md-html-view.mjs [url] [id]
 import { spawn } from "node:child_process"
 import { mkdirSync, writeFileSync, mkdtempSync } from "node:fs"
@@ -7,7 +7,8 @@ import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 const url = process.argv[2] ?? "http://localhost:5199"
-const id = Number(process.argv[3] ?? 107736)
+const id = Number(process.argv[3] ?? process.env.LOG_TEST_ARTIFACT)
+if (!id) throw new Error("usage: node scripts/md-html-view.mjs [url] <artifact id> (or LOG_TEST_ARTIFACT)")
 const out = join(homedir(), "Workers/shots/md-html")
 mkdirSync(out, { recursive: true })
 const port = 9400 + Math.floor(Math.random() * 400)

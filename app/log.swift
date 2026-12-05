@@ -534,8 +534,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
     func windowDidBecomeKey(_: Notification) { setUnread(false) }
 
-    // The Dock and ⌘-Tab icon: the contact card's avatar (the log mark in a circle, as at the top of the chat; the user
-    // 2026-11-14 17:57), on macOS's 1024 grid with an 824 circle, its soft shadow and faint ring.
+    // The Dock and ⌘-Tab icon: the contact card's avatar (the log mark in a circle, as at the top of the chat), on macOS's 1024 grid with an 824 circle, its soft shadow and faint ring.
     func setUpDockIcon() {
         guard let mark = Bundle.main.url(forResource: "icon-512", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }) else { return }
         NSApp.applicationIconImage = NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in

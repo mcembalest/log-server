@@ -29,7 +29,7 @@ chown "$uid:$gid" "$HOME/.claude/settings.json" "$HOME/.claude.json"
 # A nested `claude -p` (an experiment calling a model) gets no CLAUDE_CODE_OAUTH_TOKEN: Claude Code drops it from its
 # tools' environment. So the same token also goes in this container's own ~/.claude/.credentials.json, in the VM's disk
 # (not a mount: gone with the container), readable by the job's user only. No new exposure: the agent could already read
-# it from its parent's environment (/proc/PID/environ, checked 12-03).
+# it from its parent's environment (/proc/PID/environ).
 if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
   (umask 077; jq -n '{ claudeAiOauth: { accessToken: env.CLAUDE_CODE_OAUTH_TOKEN, refreshToken: null, expiresAt: 4102444800000, scopes: ["user:inference"], subscriptionType: null } }' > "$HOME/.claude/.credentials.json")
   chown "$uid:$gid" "$HOME/.claude/.credentials.json"

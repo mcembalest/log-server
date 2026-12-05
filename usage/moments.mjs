@@ -4,7 +4,7 @@
 //   node usage/moments.mjs set <date> <title> [--kind ...] [--note ...]                        (add or replace)
 //   node usage/moments.mjs rm <date>
 //   node usage/moments.mjs list
-// <date> is ISO (YYYY-MM-DD, or with a time: 2026-11-02T20:50) and is the record's key. LOG_HOME picks the home.
+// <date> is ISO (YYYY-MM-DD, or with a time: 2030-01-02T20:50) and is the record's key. LOG_HOME picks the home.
 import { entries, get, set, stateDb } from "../state.mjs";
 
 const KINDS = ["life", "build", "tool", "shock"];

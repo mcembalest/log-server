@@ -14,7 +14,7 @@ export const DAY = 86_400_000;
 export const git = (cwd, args, opts = {}) => sgit(cwd, args, { timeout: 60_000, ...opts });
 export const short = (sha) => String(sha ?? "").slice(0, 8);
 
-// Claude Code's trust, for the worktrees rexcel makes (log's call, BRIEF-worktrees addendum, main 21:46): a new worktree
+// Claude Code's trust, for the worktrees rexcel makes (log's call): a new worktree
 // is a git folder Claude Code hasn't trusted (no inheritance from a trusted parent), so rexcel marks exactly that path
 // trusted in ~/.claude.json (projects[<path>].hasTrustDialogAccepted) and removes the entry when the job lands or is
 // tidied. No other project's entry is touched. Running Claude Code processes rewrite the file often: the write is a temp
@@ -102,7 +102,7 @@ export const dataChanged = (job) => {
 // or network whose job is closed, not running and held by no open record, and those jobs' scratch folders).
 export const CONTAINER = process.env.CONTAINER || join(homedir(), ".local/container/bin/container");
 // Runs of anything not a letter or digit become one "-", none at the end: Apple container refuses a name ending in "-"
-// (cel(.) gives "…-."), so "20261117-183541-." is log-20261117-183541 and "…-1.000" stays log-…-1-000.
+// (cel(.) gives "…-."), so "20300102-140500-." is log-20300102-140500 and "…-1.000" stays log-…-1-000.
 export const containerName = (id) => `log-${String(id).replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "")}`;
 export const ctr = (args) => {
 	if (!existsSync(CONTAINER)) return { ok: false, out: "", err: "no container CLI" };
@@ -117,7 +117,7 @@ export const removeContainer = (job) => {
 	return { container: c.ok, network: n.ok };
 };
 // The CLI's JSON list, [] when there is no CLI (no container can exist), or null when the CLI is there but its listing
-// failed or wasn't JSON (unknown: BRIEF-cruft-jobend class 1 never reads that as "none running").
+// failed or wasn't JSON (unknown: never read as "none running").
 export const listJsonOrNull = (args) => {
 	if (!existsSync(CONTAINER)) return [];
 	const r = ctr(args);
@@ -141,7 +141,7 @@ export const containerOf = (job) => job.contained?.name ?? containerName(job.id)
 
 
 // ---- Directory locks (mkdir), shared by a repo's landings and cleanups (withLock) and a data-repo job's land ----
-// BRIEF-workers-tla-locks-cleanup (found by model checking): a lock is a folder made by mkdir, holding an "owner" file
+// Found by model checking (specs/tla): a lock is a folder made by mkdir, holding an "owner" file
 // with its holder's token. A waiter that finds it gone between its mkdir and its stat (the holder just let go) tries
 // mkdir again, never removes anything; a lock older than staleMs is broken by one breaker at a time, which checks again
 // that it is the stale one it saw and renames it aside (breakStale); its holder

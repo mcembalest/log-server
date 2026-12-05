@@ -15,7 +15,7 @@
 //    /api/ route (against the server's code); every cel address (well formed, and on the sheet now, else a warning);
 //    every "the X thread|memo|room" (an artifact or room title now, from log's read-only GET /api/rooms).
 // 3. Links open. Every #teach/<topic>, lesson="…", topic="…" and openTeach("…") in web/src names a lesson in
-//    lib/teach.ts (or, for #teach/, a FOLDED alias). (the browser shots that opened each one were cut 11-25).
+//    lib/teach.ts (or, for #teach/, a FOLDED alias).
 // 4. No line numbers in prose (log.mjs:533 drifts); cite a part's file#symbol instead.
 // 5. Nothing new left out: every module log.mjs runs (its ./ imports and children, followed) and every loaded
 //    local.log.log.* launchd job is named in the pictures or their parts, or listed below with the reason.
@@ -64,6 +64,7 @@ const ORIGIN = process.env.LOG_ORIGIN ?? "http://localhost:4747"; // read-only G
 // words" date from the old Where it runs picture: each is now a thing in a part modal, or deliberately left out).
 const NOT_DRAWN = {
 	"cost.mjs": "the compaction band and cache settings: inside pi-durable's box",
+	"organs.mjs": "the instance's names (organs, owner threads, local day): configuration, not a mover",
 	"compaction.mjs": "the compaction hook: inside pi-durable's box",
 	"incident.mjs": "the incident tool: one entry in log.sqlite per compaction incident",
 	"steer.mjs": "cuts a streaming answer short: part of the harness's model calls",

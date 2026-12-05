@@ -7,10 +7,10 @@
 //   build   the worker image's build (workers/container/build.sh): its context, ~/Code/log/workers/container
 // The image's run is the job kind (workers/contained).
 //
-// The class it closes (checker job 20261124-150057-.0): a mount source whose parent a container can
+// The class it closes: a mount source whose parent a container can
 // write. The Mac hands `container run` a path, and the runtime opens it later, following any symlink on the way. If a
 // folder on that path is writable from some container, that container can swap it for a symlink in between, and the
-// next container then mounts any Mac folder (the checker: ~/Artifacts/Log rw -> ~/Library/LaunchAgents, 20/20). So:
+// next container then mounts any Mac folder (say ~/Artifacts/Log rw -> ~/Library/LaunchAgents). So:
 //   - every source is one of these entries, at a fixed place under a folder no container writes (the Mac's home, its
 //     log home, the worktree root, <log home>/contained/<id>, ~/.claude/projects, ~/Code/log), and is checked before
 //     `container run` (check below: realpath of the source equals the entry, refused otherwise);

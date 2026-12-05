@@ -68,8 +68,8 @@ for (const r of inSpan) if (isQuota(r) && (r.u.cost?.total ?? 0) !== 0) quotaBad
 // match: they only have to cost $0.
 const missingFromTelemetry = inSpan.filter((r) => !consumed.has(r));
 // Unmatched spans: compaction calls (a pi.compaction entry within 5 s of the span's end, or a parent phase of task
-// pi.compaction: a failed attempt that was retried, e.g. 12 Nov 18:21, two "terminated" streams before the summary
-// that landed at 18:24), or something else.
+// pi.compaction: a failed attempt that was retried, e.g. two "terminated" streams before the summary
+// that landed), or something else.
 const comps = compactions();
 const near = (s) => s.task === "pi.compaction" || comps.some((c) => Math.abs(c.at - s.e) <= 5_000);
 const withCost = unmatchedSpans.filter((s) => (s.a["cost.total"] ?? 0) > 0);
@@ -106,10 +106,10 @@ console.log(`entries with no span, explained: ${missingFromTelemetry.length - mi
 const compStarts = comp.map((s) => s.s);
 const siblings = other.filter((s) => s.a.stop !== "aborted" && s.outcome !== "aborted" && compStarts.some((t) => Math.abs(t - s.s) < 1_000));
 // A generation aborted after its response arrived (Steer, a restart, server-heal's brake) keeps the request's own stop
-// reason but writes no entry; its phase says "aborted" (2: AAF 17 Nov 19:10:53Z, Workers 18 Nov 15:36:15Z).
+// reason but writes no entry; its phase says "aborted".
 const aborted = (s) => s.a.stop === "aborted" || s.outcome === "aborted";
 // A request that ended within 60 s before a restart lost its entry the same way (the entry and the spans around it were
-// not flushed: 22 Nov 02:40Z, a $0.0078 request with no parent span, 17 s before a restart).
+// not flushed: a request with no parent span, seconds before a restart).
 const lostToRestart = other.filter((s) => !aborted(s) && !siblings.includes(s) && nearRestart(s.e));
 const otherUnexplained = other.filter((s) => !aborted(s) && !siblings.includes(s) && !lostToRestart.includes(s));
 console.log(`costed spans with no entry, explained: ${pings.length} pings ${usd(sum(pings))}, ${comp.length} compaction calls ${usd(sum(comp))}, ${other.filter(aborted).length} aborted ${usd(sum(other.filter(aborted)))}, ${siblings.length} parallel compaction calls whose summary was dropped ${usd(sum(siblings))}, ${lostToRestart.length} ended < 60 s before a restart ${usd(sum(lostToRestart))}; unexplained ${otherUnexplained.length}`);

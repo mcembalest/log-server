@@ -66,7 +66,7 @@
 # "ADDR = command" runs a shell command in the cel, "ADDR = > message" types a message to the agent in it (starting
 # claude if the cel is at a shell prompt). Either reruns when a cel it reads with -b settles. A formula for an address
 # one split from an existing cel grows that cel; removing it closes the cel again. log gives workers their jobs this
-# way: `rexcel set 1.10 '> Read BRIEF-x.md and do it.'`. Cels that work together sit adjacent: a checker is set
+# way: `rexcel set 1.10 '> Read notes.md and do it.'`. Cels that work together sit adjacent: a checker is set
 # beside its builder, `rexcel set --beside 1.10 '> Check what -b 1.10 just did …'`, which picks the cel (see
 # Adjacency); a plain set whose -b input isn't next to its cel warns. A checker's formula ends with the standard words
 # (briefs/README.md): "Stop your own polling loops and background shells before you print the verdict. Print VERIFIED:
@@ -362,7 +362,7 @@ remove_formula() {
 }
 
 # is_block ADDR BLOCK_ID: whether cel ADDR is block BLOCK_ID now; if not, says which block ADDR is (and where that block
-# is now) on stderr. Addresses move (21 Nov: cel(.00) closed, cel(.01) became cel(.0), and `rexcel rm .01` hit nothing).
+# is now) on stderr. Addresses move (when cel(.00) closes, cel(.01) becomes cel(.0), and `rexcel rm .01` hits nothing).
 is_block() {
   local t=$1 want=$2 now at
   [[ $want =~ ^block:[0-9a-f-]{36}$ ]] || { echo "? --block $want: a block id (block:…)" >&2; return 1; }
@@ -514,8 +514,8 @@ untrusted() {
   [ -f "$cfg" ] || return 0
   for d in "$@"; do
     d=$(cd "$d" 2>/dev/null && pwd -P) || continue
-    # Exact folders only: Claude Code asks again in a subfolder of a trusted one (seen 2026-11-10 in ~/Code/rexcel). On
-    # 2.1.325 a plain subfolder inherits, but a git repo or worktree under a trusted folder still asks.
+    # Exact folders only: Claude Code asks again in a subfolder of a trusted one. Newer
+    # versions let a plain subfolder inherit, but a git repo or worktree under a trusted folder still asks.
     jq -e --arg d "$d" '.projects[$d].hasTrustDialogAccepted == true' "$cfg" > /dev/null || echo "$d"
   done
 }
@@ -626,7 +626,7 @@ set_() {
   if [ -n "$ct" ]; then
     # A folder outside a git repo (~/Workers, say) is refused rather than mounted: containment is a worktree the setter
     # lands after reading it, and a mounted folder would take the agent's edits live (workers/container/README.md).
-    # (Through jobs.mjs: safegit's hardened git, which never runs in a folder a container writes. BRIEF-safegit-3.)
+    # (Through jobs.mjs: safegit's hardened git, which never runs in a folder a container writes.)
     "$NODE" "$DIR/workers/jobs.mjs" toplevel "${cwd:-$PWD}" > /dev/null 2>&1 || {
       echo "? contained: ${cwd:-$PWD} is not in a git repo; a contained job works in a worktree of one. Use --cwd a repo, $ctwhy" >&2; return 1; }
     local cc=${CONTAINER:-$HOME/.local/container/bin/container}

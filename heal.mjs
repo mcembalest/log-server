@@ -3,8 +3,8 @@
 // - One writer. pi-durable's SqliteStorage reads durable_metadata.next_id once at open and mints IDs from memory after
 //   that, so a second process writing the same log.sqlite hands out IDs the first one also hands out: the first commit
 //   that reuses one is refused ("ID N already belongs to entry"), which fails that process's Session for good; and a
-//   document both write gets one's base and the other's delta (`PathError: unresolvable path: ["tools",0]`). Both
-//   happened and 11-18 10:36, when a test copy of log booted with the live LOG_HOME.
+//   document both write gets one's base and the other's delta (`PathError: unresolvable path: ["tools",0]`), as when a
+//   test copy of log boots with the live LOG_HOME.
 //   takeWriterLock() holds an exclusive SQLite lock on log.sqlite.writer for the life of the process: the kernel
 //   drops it when the process ends however it ends (kill -9 included), and a second process refuses to start.
 // - Self-heal. A failed Session never recovers (pi-durable: "close and reopen it"), so log does not keep serving it:
@@ -14,17 +14,16 @@
 //   $LOG_HOME/repair first) and records what it found.
 // - What to tell the user (notice()) and GET /api/health (health()).
 //
-// Added 11-18 evening, after a debug copy on old code wrote one bad delta into doc 16686
-// (the Workers thread's pi.live) at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
-// the 14:11 restart, and from 17:11 every warm tick (60.4 s in) failed it, four restarts the brake let through:
+// One bad delta in a thread's pi.live document (a debug copy on old code can write one) must not kill log for hours,
+// failing every Session at its first warm tick, restart after restart:
 // - Quarantine (quarantineDocs()). A document that won't replay no longer fails the Session. A pi.live one is served
 //   without the deltas that don't apply (it is run state, rebuilt as tasks go on); any other fails that one read only,
 //   as pi-durable's StorageRequestError does. Logged, kept in $LOG_HOME/quarantine.json, told once.
-// - The brake also stops a loop whose cause is the same every time, however long each run lived (those were 60.4 s,
-//   past FAST_MS); and a braked run that hits the same cause again holds (holding()) instead of exiting, so log
+// - The brake also stops a loop whose cause is the same every time, however long each run lived (a run can
+//   outlive FAST_MS); and a braked run that hits the same cause again holds (holding()) instead of exiting, so log
 //   restarts every HOLD_MS, not every minute, and says so once.
 // - notice() marks the runs it told about. It kept `noticed` at its own run's start, and the exit it should have told
-//   about started before that: in a loop it never said anything (17:11-17:15: four restarts, no notice).
+//   about started before that: in a loop it would never say anything.
 // - The second-writer watch (watchWriters()): a process on code from before the writer lock can still open the file;
 //   the live log sees durable_metadata.next_id pass its own and restarts on a fresh Session, saying so.
 //

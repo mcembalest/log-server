@@ -63,7 +63,7 @@ import { shareLine } from "./sharing.mjs";
 import { configureOrigins, embedOrigin, embedPort, embedServe, ensureToken, frontDoor, readOriginsFile, rendersAsPage, tailnetOrigin, toEmbed, tokenFile, webOrigins } from "./origin.mjs";
 import { drivers, setWorkerModel, WORKER_MODELS } from "./drivers.mjs";
 import { agyAdapter, NEON, NEON_KEY_PRICES, neonPlan, PLANS, setNeonPlan, writePlugin } from "./agy.mjs";
-import { backfill, quotaReport, recordQuota } from "./quota.mjs";
+import { quotaReport, recordQuota } from "./quota.mjs";
 import { migrate as migrateSideFiles } from "./scripts/one-record.mjs";
 import { createHarnessRegistry, piAiAdapter } from "./harness.mjs";
 
@@ -277,8 +277,8 @@ registry.install(CodingTools);
 // to the script, or the model, as interrupted. todo is replay-safe already.
 registry.install(defineExtension({ name: "replay", wraps: ["read", "write"].map((name) => wrapTool({ name }, (tool) => ({ ...tool, replay: "safe" }))) }));
 // The codemode section lists full declarations only within a small budget (the cheapest tools: read, write, bash, edit),
-// then every other callable tool by name; scripts get any declaration with describeTool (BRIEF-pins-delta.md: the
-// default 3k budget repeated declarations the model already has as tools).
+// then every other callable tool by name; scripts get any declaration with describeTool() (the
+// default 3k budget would repeat declarations the model already has as tools).
 const CODEMODE_BUDGET = 700;
 registry.install(createCodemodeExtension({ sandbox: new CodemodeSandbox({ memoryLimitBytes: 256 << 20 }), inlineBudget: CODEMODE_BUDGET }));
 registry.install(
@@ -443,7 +443,7 @@ const envFor = ({ conversationId } = {}) => {
 	return envs.get(key);
 };
 const storage = await openNodeSqliteStorage(dbPath);
-// A document that won't replay is quarantined, not a failed Session (heal.mjs; 11-18 17:11, doc 16686).
+// A document that won't replay is quarantined, not a failed Session (heal.mjs).
 quarantineDocs(storage, home);
 // Cost (cost.mjs): compaction keeps the context between about 45k and 150k tokens, and the prompt cache lives 1h.
 const settings = { compaction, stream };
@@ -489,7 +489,7 @@ const setModel = async (name) => {
 
 // ---- Inputs ----
 
-// Each input is stamped with its local send time and sending device for the model ("[Fri 2026-10-30 11:36 EDT · iPhone]
+// Each input is stamped with its local send time and sending device for the model ("[Fri 2030-01-04 11:36 EDT · iPhone]
 // text"), so the system prompt stays static and cacheable. The entry keeps the clean text, time and device for the view.
 // A reply to an earlier message says so after the stamp: (replying to log: "first line of it"). Attached images
 // (media.mjs) follow the text as image content; any other attached file is named after it by path, for
@@ -788,9 +788,9 @@ view.start(async (call) => {
 	if (call.kind === "value") await update(call.value);
 });
 
-// An empty answer (no content, 8 output tokens,
-// after the user had waited 3 hours) is retried once; a second one, or a retry that fails, says so plainly in the chat.
-// Aborted answers are not empty answers (Stop, a steer, a restart: 61757), and an error has its own Retry.
+// An empty answer (stopReason "stop", no content, a few output tokens: the user would otherwise wait for nothing) is
+// retried once; a second one, or a retry that fails, says so plainly in the chat.
+// Aborted answers are not empty answers (Stop, a steer, a restart), and an error has its own Retry.
 let emptyRetry; // the empty answer's entry id while its retry runs
 let retryPlaced = false; // the retry's input is in the chat: the next answer is the retry's
 const RETRY_NOTE = "[event · retry] Your last answer came back empty";
@@ -922,7 +922,6 @@ const compact = () => {
 // deltas. Kept beside telemetry: the snapshots hold lifetime totals from before telemetry began, which spans can't rebuild.
 const lifetime = async () => (await harness.usage(ctx)).models;
 recordUsageDaily(home, lifetime);
-backfill(home); // the known 29 Nov AI Pro exhaustion, once
 // Daily snapshots of log.sqlite (memory included) and this repo, kept locally and in R2 (backup.mjs). It runs in a child so
 // the server never blocks: at startup, then hourly (a day already snapshotted and uploaded is skipped).
 const runBackup = () =>
@@ -1554,8 +1553,8 @@ const serve = async (req, res) => {
 	}
 };
 // A request that throws answers with its error instead of taking log down: the handlers await storage reads, and a
-// quarantined document's read rejects (heal.mjs quarantineDocs; 243acd3 left GET /api/artifacts/<id> of one uncaught,
-// so every read of it exited log). A quarantined doc answers 503 with why; anything else 500.
+// quarantined document's read rejects (heal.mjs quarantineDocs; uncaught,
+// every read of one would exit log). A quarantined doc answers 503 with why; anything else 500.
 server.on("request", (req, res) =>
 	serve(req, res).catch((e) => {
 		const q = quarantinedId(e);
