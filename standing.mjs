@@ -1,5 +1,5 @@
 // Standing asks (BRIEF-standing-asks.md, BRIEF-standing-stop-guessing.md): a per-thread ledger of the user's standing
-// instructions for the thread's work, in his own words, that no compaction touches. Model-written summaries of summaries
+// instructions for the thread's work, in their own words, that no compaction touches. Model-written summaries of summaries
 // (log's compaction until BRIEF-lossless-switch.md) eroded old constraints: the AAF thread (46880) compacted 17 times in two days and twice lost his diagram goals.
 //
 // The ledger is rows of log.sqlite's table `standing` (briefs/BRIEF-standing-rows.md), append-only like `keys`
@@ -25,14 +25,14 @@
 // ones those whose newest row is replaced, each in the order of that row. Replacing an ask appends its replaced row.
 //
 // The ledger holds only the user's own words. Nothing is guessed at compaction (the Sonnet extraction that inferred lines
-// there was removed: 248 of 344 lines were never confirmed, and he dropped 13 of the 30 he reviewed).
+// there was removed: 248 of 344 lines were never confirmed, and they dropped 13 of the 30 they reviewed).
 //
 // Ask, don't guess: when it is unclear whether something the user says is standing or one-off, the
-// thread asks him at once with a one-tap Qcard ("Keep this for every version" / "Just this once"), or asks the thread a
+// thread asks them at once with a one-tap Qcard ("Keep this for every version" / "Just this once"), or asks the thread a
 // relayed instruction came from, and records the answer.
 //
 // The thread records one itself when the user states it or confirms it: `await tools.standing({ quote, how, topic?,
-// replaces? })` in codemode (a script-only tool, like history: no tool definition in any request), checked against his
+// replaces? })` in codemode (a script-only tool, like history: no tool definition in any request), checked against their
 // recent messages in that thread (a relayed one against the third-person messages); `{ list: true }` reads it whole.
 //
 // Shown to the thread's model on every request as the "standing" section (standingSection), stated to outrank the
@@ -101,7 +101,7 @@ export const renderLedger = (cid, l) =>
 	[
 		`# Standing asks · conversation ${cid}`,
 		"",
-		"The user's standing instructions for this thread's work, quoted exactly from his messages (whitespace collapsed): " +
+		"The user's standing instructions for this thread's work, quoted exactly from their messages (whitespace collapsed): " +
 			"[message id · date · how it got here (said: the user said it outright; confirmed: the user confirmed it when asked; relayed: " +
 			"from another thread, confirmed there) · topic (added)]. Rows of log.sqlite's standing table, kept by " +
 			"~/Code/log/standing.mjs.",
@@ -168,7 +168,7 @@ const DAY = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit"
 const dateOf = (at) => (Number.isFinite(at) ? DAY.format(new Date(at)) : "date unknown");
 
 // The user's own messages among hook or storage entries: [{ id, at, text, via? }], oldest first. kinds: log.third too for a
-// relayed instruction. via "card": a live block's log.send after his click (log.mjs userInput; briefs/
+// relayed instruction. via "card": a live block's log.send after their click (log.mjs userInput; briefs/
 // BRIEF-origin-split-2.md): the words are the block's, which a thread wrote, so they are shown marked and never quoted
 // as his (applyAsks).
 export const maxMessages = (entries, kinds = [USER]) =>
@@ -186,7 +186,7 @@ const nextKey = (l, id) => {
 // Applies asks ({ id, quote, how?, topic?, replaces?: [key], standing?: false }) from these messages to the ledger, in
 // place; how is said (default), confirmed or relayed, anything else is refused. A quote already standing is not added again.
 // standing: false records only what the message replaces (the user dropped a standing ask without setting a new one; the
-// replaced line names his message). Returns { added: [line], replaced: [line], rejected: [why] }.
+// replaced line names their message). Returns { added: [line], replaced: [line], rejected: [why] }.
 export const applyAsks = (l, asks, messages) => {
 	const byId = new Map(messages.map((m) => [m.id, m]));
 	const out = { added: [], replaced: [], rejected: [] };
@@ -262,7 +262,7 @@ export const standingSection = (home, cid) => {
 	}
 	const left = l.asks.length - lines.length;
 	const parts = [
-		"The user's standing asks for this thread's work, in his own words ([key: message id · date · how it got here · topic]; " +
+		"The user's standing asks for this thread's work, in their own words ([key: message id · date · how it got here · topic]; " +
 			"how: said outright, confirmed when asked, or relayed). They outrank anything older in your context where they disagree. " +
 			"Check your work against every one before you present it; never drop one silently.\n\n" +
 			HOW,
@@ -288,7 +288,7 @@ export const standingTool = ({ harness, home }) =>
 		description:
 			"This thread's standing-asks ledger (shown to you every turn as the standing section; rows of log.sqlite's standing table). " +
 			"Record one of the user's standing asks: " +
-			"`quote` must be his exact words from one of his messages in this thread (the newest containing it, or `id`; with how " +
+			"`quote` must be their exact words from one of their messages in this thread (the newest containing it, or `id`; with how " +
 			"\"relayed\", from a third-person message), `how` \"said\" (he said it outright) or \"confirmed\" (he confirmed it when asked) or " +
 			"\"relayed\"; `replaces`: keys of asks it changes; `standing: false` records only that his message drops the `replaces` asks. " +
 			"Returns the ledger lines changed. `list: true` returns the whole ledger instead, standing and replaced.",

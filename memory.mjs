@@ -8,7 +8,7 @@
 // - GET  /api/memory/summary  the latest compaction text in full, for the modal's compaction row (the path keeps its old name).
 // - GET  /api/memory/topic?topic=me/x[&raw=1]  a live topic: { topic, text, version, at, by, cites } (raw: the text alone).
 // - POST /api/memory/topic    { topic, text, base }: the user's edit in the Memory window, a new row with by "max"; base is
-//                             the version he read (null for a new topic): 409 if the topic moved on since.
+//                             the version they read (null for a new topic): 409 if the topic moved on since.
 // - POST /api/memory/pin      { path, pinned }: adds or removes a row of log.sqlite's `pins` table (pins.mjs); path is
 //                             a topic ("me/x", "memory:me/x" or "me/x.md"), stored as "<topic>.md".
 // Pins: rows of `pins` (a topic plus ".md", position). pinnedSection() is log.mjs's "pinned" prompt section: read when

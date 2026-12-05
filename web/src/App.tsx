@@ -59,24 +59,53 @@ type Event =
 
 const updated = new Set<() => void>()
 let updatePending = false
+// What holds a reload: typing (a draft in any composer, or focus in a text field), unsaved edits (data-dirty), and
+// what a reload can't bring back (a card, a popover, a confirm). Modals don't: the stack comes back from history
+// (lib/modals), drafts from localStorage, and readers' scroll from sessionStorage (saveReading), so the user stays in
+// their thread across an update.
 const busyForReload = () => {
-  const composer = document.querySelector<HTMLTextAreaElement>("textarea[data-composer]")
+  const a = document.activeElement as HTMLElement | null
   return (
     !!draftNow.text?.trim() ||
     !!draftNow.images?.length ||
-    (!!composer && document.activeElement === composer) ||
-    !!document.querySelector("[role=dialog], [data-card], [data-reading], :popover-open")
+    [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-composer]")].some((t) => t.value.trim()) ||
+    (!!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["button", "checkbox", "radio"].includes((a as HTMLInputElement).type)) || a.isContentEditable)) ||
+    !!document.querySelector("[data-card], [data-dirty], [role=alertdialog], :popover-open")
   )
 }
+// Readers' scroll positions (FileViewer and others marked data-scroll data-reading), kept for the next load.
+const READING = "log.reading"
+function reload() {
+  try {
+    const scrolls = [...document.querySelectorAll<HTMLElement>("[data-scroll][data-reading]")].map((e) => e.scrollTop)
+    if (scrolls.some((y) => y > 0)) sessionStorage.setItem(READING, JSON.stringify({ hash: location.hash, scrolls }))
+  } catch {}
+  location.reload()
+}
+;(function restoreReading() {
+  let saved: { hash: string; scrolls: number[] } | undefined
+  try {
+    saved = JSON.parse(sessionStorage.getItem(READING) ?? "null") ?? undefined
+    sessionStorage.removeItem(READING)
+  } catch {}
+  if (!saved || saved.hash !== location.hash) return
+  const until = Date.now() + 8000
+  const tick = () => {
+    const els = [...document.querySelectorAll<HTMLElement>("[data-scroll][data-reading]")]
+    const done = els.length >= saved.scrolls.length && saved.scrolls.every((y, i) => y === 0 || (els[i].scrollHeight - els[i].clientHeight >= y && ((els[i].scrollTop = y), true)))
+    if (!done && Date.now() < until) window.setTimeout(tick, 250)
+  }
+  window.setTimeout(tick, 250)
+})()
 function requestReload() {
-  if (!busyForReload()) return location.reload()
+  if (!busyForReload()) return reload()
   if (updatePending) return
   updatePending = true
   updated.forEach((fn) => fn())
   const check = window.setInterval(() => {
     if (!busyForReload()) {
       window.clearInterval(check)
-      location.reload()
+      reload()
     }
   }, 1000)
 }
@@ -89,14 +118,15 @@ function useUpdatePending() {
     () => updatePending,
   )
 }
-function UpdatePill() {
+// inline: in an artifact thread, above its composer; otherwise under the main chat's header.
+export function UpdatePill({ inline }: { inline?: boolean }) {
   const pending = useUpdatePending()
   if (!pending) return null
   return (
     <Button
       variant="outline"
-      onClick={() => location.reload()}
-      className="absolute top-full left-1/2 mt-2 h-auto -translate-x-1/2 animate-in rounded-full bg-background px-3 py-1 text-xs font-normal text-muted-foreground shadow-md fade-in hover:bg-background dark:border-border dark:bg-background dark:hover:bg-background"
+      onClick={reload}
+      className={cn(inline ? "mx-auto mb-2 flex" : "absolute top-full left-1/2 mt-2 -translate-x-1/2", "h-auto animate-in rounded-full bg-background px-3 py-1 text-xs font-normal text-muted-foreground shadow-md fade-in hover:bg-background dark:border-border dark:bg-background dark:hover:bg-background")}
     >
       Updated · tap to reload
     </Button>

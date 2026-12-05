@@ -9,7 +9,7 @@
 // and the attempts in the modal. Gates parked after
 // parkDays are listed under Parked, after the others, still answerable, and not counted.
 // A tap shows at once (briefs/BRIEF-todo-ack.md): the server writes the user's word onto the todo as `pending` the moment
-// it gets it, and the Todos thread's next write clears it. A pending gate no longer waits on him (not amber, not
+// it gets it, and the Todos thread's next write clears it. A pending gate no longer waits on them (not amber, not
 // counted); its row shows a spinner in place of its mark and "✓ X · time · being handled", the same line the
 // modal shows. Left 30 min, it turns into `unhandled` ("not handled") and the gate waits on him again.
 import { lazy, Suspense, useEffect, useState } from "react"
@@ -350,7 +350,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
   }, [todo.id, key])
   const tag = `[todo ${todo.id}]`
   const costs = useTodoCosts()
-  // The user's answer to the gate as this view knows it before the server's broadcast: set the instant he taps (optimistic),
+  // The user's answer to the gate as this view knows it before the server's broadcast: set the instant they tap (optimistic),
   // dropped if the request fails. `changing`: "Change answer" was pressed, so the buttons are back. `busy`: a request is out.
   const [local, setLocal] = useState<Tap>()
   const [changing, setChanging] = useState(false)
@@ -611,7 +611,7 @@ function Review({ gate, todos, big, send }: { gate: Todo; todos: Todo[]; big?: s
 }
 
 // Open gates: todos that wait on the user. The menu bar counts the same ones (/api/needs). Parked ones are apart.
-// Ones he has just answered (pending) don't wait on him: they sit with Log's move.
+// Ones they have just answered (pending) don't wait on them: they sit with Log's move.
 export const gatesOf = (todos: Todo[]) => todos.filter((t) => t.gate && t.status !== "done" && !t.parked && !t.pending)
 
 // ---- The list's groups (briefs/BRIEF-todo-design.md) ----

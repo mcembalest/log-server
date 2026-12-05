@@ -46,10 +46,10 @@ export const PARTS: Part[] = [
     id: "log/talks",
     name: "talks · reads · taps",
     sub: "The user and the main chat",
-    lines: ["A message goes in as POST /api/send and becomes a log.user entry; every entry log commits comes back to every open view over /api/events.", "A tap on a gate's choice goes to the Todos thread as [todo <id>]; a voice memo (POST /api/voice or the recorder's drop box) is transcribed and goes in as his message."],
+    lines: ["A message goes in as POST /api/send and becomes a log.user entry; every entry log commits comes back to every open view over /api/events.", "A tap on a gate's choice goes to the Todos thread as [todo <id>]; a voice memo (POST /api/voice or the recorder's drop box) is transcribed and goes in as their message."],
     links: [
       { file: "log.mjs", sym: "userInput", does: "The user's message and its log.user entry" },
-      { file: "voice.mjs", sym: "startVoice", does: "a voice memo, transcribed, as his message" },
+      { file: "voice.mjs", sym: "startVoice", does: "a voice memo, transcribed, as their message" },
       { file: "log.mjs", sym: "todoWord", does: "a tap on a gate, to the Todos thread" },
       { part: "log/entries" },
     ],
@@ -238,7 +238,7 @@ export const PARTS: Part[] = [
     id: "ref/scan",
     name: "Scan.app",
     sub: "The user's desk scanner",
-    lines: ["Shoots the user's pen-marked pages with the overhead scanner on his desk and saves them as annotated.pdf in the paper's own folder."],
+    lines: ["Shoots the user's pen-marked pages with the overhead scanner on their desk and saves them as annotated.pdf in the paper's own folder."],
     links: [{ file: "~/Code/scan/scan.swift", does: "the app" }, { part: "ref/hardware" }],
   },
   {
@@ -325,7 +325,7 @@ export const PARTS: Part[] = [
     id: "ref/reading",
     name: "reading",
     sub: "log_state, his place",
-    lines: ["One log_state document: the user's place in each thing he reads."],
+    lines: ["One log_state document: the user's place in each thing they read."],
     links: [{ file: "reading.mjs", sym: "handleReading", does: "reads and writes it" }],
   },
 
@@ -347,7 +347,7 @@ export const PARTS: Part[] = [
     id: "memory/topic",
     name: "a topic",
     sub: "opened, edited by the user",
-    lines: ["A memory topic opens in the window; the user's edit is a new version, written only if the topic hasn't changed since he opened it."],
+    lines: ["A memory topic opens in the window; the user's edit is a new version, written only if the topic hasn't changed since they opened it."],
     links: [{ file: "web/src/components/MemoryTopic.tsx", sym: "TopicView", does: "shows and edits it" }, { file: "memory.mjs", sym: "handleMemory", does: "POST /api/memory/topic: a row by max" }],
   },
   {
@@ -403,7 +403,7 @@ export const PARTS: Part[] = [
   {
     id: "memory/facts",
     name: "reads · writes",
-    lines: ["A thread reads the pinned topics every turn and any other topic when it needs it; it writes each durable fact the user states to the right topic, citing his message."],
+    lines: ["A thread reads the pinned topics every turn and any other topic when it needs it; it writes each durable fact the user states to the right topic, citing their message."],
     links: [{ file: "memory.mjs", sym: "pinnedSection", does: "the pinned topics, every turn" }, { file: "memtable.mjs", sym: "memoryTool", does: "tools.memory" }, { part: "memory/table" }],
   },
   {
@@ -442,7 +442,7 @@ export const PARTS: Part[] = [
     id: "memory/standing",
     name: "standing",
     sub: "rows, the user's standing asks",
-    lines: ["Rows of the standing table: the user's lasting asks for a thread's work, in his own words, only what he said or confirmed, checked against his message; replacing one appends a row."],
+    lines: ["Rows of the standing table: the user's lasting asks for a thread's work, in their own words, only what they said or confirmed, checked against their message; replacing one appends a row."],
     links: [{ file: "standing.mjs", sym: "standingTool", does: "records an ask" }, { file: "standing.mjs", sym: "readLedger", does: "a thread's ledger from its rows" }],
   },
 
@@ -471,7 +471,7 @@ export const PARTS: Part[] = [
     id: "todos/gate",
     name: "a gate",
     sub: "a decision only the user makes",
-    lines: ["A question with its choices as buttons and detail behind a tap; each new one is pushed to his phone once and counted in the menu bar.", "An open gate past 7 days is parked, silently."],
+    lines: ["A question with its choices as buttons and detail behind a tap; each new one is pushed to their phone once and counted in the menu bar.", "An open gate past 7 days is parked, silently."],
     links: [
       { file: "push.mjs", sym: "gatePushes", does: "each new gate, pushed once" },
       { file: "app/log.swift", sym: "pollNeeds", does: "the menu bar's count" },
@@ -676,7 +676,7 @@ export const PARTS: Part[] = [
     id: "artifacts/latent",
     name: "latent",
     sub: "read by the model, folded for the user",
-    lines: ["Job notes and third-person tells reach the model unchanged but fold out of the user's view; a turn with nothing for him ends with a quiet ·."],
+    lines: ["Job notes and third-person tells reach the model unchanged but fold out of the user's view; a turn with nothing for them ends with a quiet ·."],
     links: [{ file: "web/src/components/Transcript.tsx", sym: "foldLatent", does: "how the view folds them" }],
   },
   {
@@ -746,7 +746,7 @@ export const PARTS: Part[] = [
     id: "workers/sheet",
     name: "Workers",
     sub: "the top bar's grid",
-    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one he takes control of."],
+    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one they take control of."],
     links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.mjs", sym: "startSheet", does: "streams every cel" }],
   },
   {

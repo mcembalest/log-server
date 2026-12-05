@@ -37,6 +37,7 @@ import {
   useMobile,
   useTranscript,
   viewerMarkdown,
+  UpdatePill,
 } from "@/App";
 import {
   closeAll,
@@ -340,6 +341,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
             <NewMessagePill t={t} />
             {/* What the thread is doing now and whether log is reachable, as the main chat's header shows; hidden when idle and connected. */}
             <Offline connected={connected} inline />
+            <UpdatePill inline />
             <StepLine busy={live.busy} step={live.busy ? currentStep(messages) : undefined} className="mb-2" />
             {!rawOn && <Region where="bottom" className="px-0 pb-2" />}
             <Composer
@@ -484,7 +486,7 @@ function LinkPreview({ id, rec, title, onSaved }: { id: number; rec: ShareRec; t
   const dirty = pv.title !== saved.title || pv.description !== saved.description || pv.image !== saved.image;
   const imageOk = !pv.image || /^\/media\/[^/?#\s]+$/.test(pv.image.trim());
   return (
-    <div className="flex flex-col gap-1.5 border-t pt-3" data-share-preview>
+    <div className="flex flex-col gap-1.5 border-t pt-3" data-share-preview data-dirty={dirty || undefined}>
       <label className="flex items-center justify-between gap-2 text-sm">
         <span>Link preview</span>
         <Switch checked={pv.on} disabled={busy} onCheckedChange={(on) => (setPv({ ...pv, on }), post({ ...pv, on }))} aria-label="Link preview" />
@@ -1009,7 +1011,7 @@ function MoreMenu({ artifact, source }: { artifact: ArtifactMeta; source?: strin
 function Panel({ artifact }: { artifact: ArtifactMeta }) {
   const mobile = useMobile();
   const [mode, setMode] = useState<"preview" | "code">("preview");
-  // The newest version, unless the user went back to an older one; a new version brings him to it.
+  // The newest version, unless the user went back to an older one; a new version brings them to it.
   const [picked, setPicked] = useState<number>();
   useEffect(() => setPicked(undefined), [artifact.version]);
   const n = Math.min(picked ?? artifact.version, artifact.version);
@@ -1157,6 +1159,7 @@ function Panel({ artifact }: { artifact: ArtifactMeta }) {
             onClick={save}
             title="Save as a new version (⌘S)"
             data-artifact-save
+            data-dirty={dirty || undefined}
           >
             {saving ? "Saving…" : "Save"}
           </Button>

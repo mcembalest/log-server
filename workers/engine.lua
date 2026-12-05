@@ -108,7 +108,7 @@ end
 -- of AGENT, but only when ~/.claude.json says codeModeCaveatsAcceptedV1: true, read at each start (a reset or another
 -- account can clear it). Without it Claude Code shows a consent dialog at start, which a formula's message would answer
 -- ("No, start without it" is preselected), so then the agent starts without the var and stderr says why. The engine
--- never writes ~/.claude.json (the user accepts the dialog once, in a session of his own). A stand-in (rex.args.agent) is
+-- never writes ~/.claude.json (the user accepts the dialog once, in a session of their own). A stand-in (rex.args.agent) is
 -- started as given. Contained agents get the var and the keys from workers/contained and container/entry.sh.
 -- CODEMODE-BEGIN (the unit test loads from here to CODEMODE-END)
 local CODE_MODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"
@@ -1276,7 +1276,7 @@ local function running_model(fg)
   return (" " .. args):match("%s%-%-model[%s=]+([%w%.%-]+)") or "default"
 end
 
--- Whose agent (BRIEF-no-takeover, 29 Nov: a job formula set into a cel where the user was talking to his own Claude Code
+-- Whose agent (BRIEF-no-takeover, 29 Nov: a job formula set into a cel where the user was talking to their own Claude Code
 -- typed into it). launched: block_id -> { pid, addr, job, at }, the agent the engine started in that cel, recorded the
 -- first time it is seen in front after the engine typed its start (started, or an undelivered entry's fresh after a
 -- restart); rexcel set reads it and refuses a cel whose program is neither its idle shell nor the engine's (--take

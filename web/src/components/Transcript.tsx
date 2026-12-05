@@ -410,7 +410,7 @@ export function useTranscript({ messages, live, queue, more = false, earlier }: 
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // The user's own message: the newest of his, or a new one queued. The first messages to arrive are the first load.
+  // The user's own message: the newest of their, or a new one queued. The first messages to arrive are the first load.
   const mine = messages.filter((m) => m.role === "user").at(-1)?.id
   const queued = queue.map((q) => q.id).join(" ")
   const last = useRef<{ mine?: number; queued: string }>(undefined)

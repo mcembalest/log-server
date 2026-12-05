@@ -26,7 +26,7 @@ export const entryText = (e) => {
 	if (!text) return undefined;
 	const at = Number.isFinite(e.data?.at) ? e.data.at : m?.timestamp;
 	const tool = m?.role === "toolResult" ? m.toolName : undefined;
-	// via "card": a live block's text after the user's click, not his typing (log.mjs userInput).
+	// via "card": a live block's text after the user's click, not their typing (log.mjs userInput).
 	const via = e.kind === "log.user" && e.data?.via ? { via: String(e.data.via) } : {};
 	return { id: e.id, ...(at !== undefined && { at: new Date(at).toISOString() }), kind, ...via, ...(tool && { tool }), text };
 };

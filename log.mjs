@@ -319,7 +319,7 @@ registry.install(
 			section(
 				"preamble",
 				() =>
-					"You are the user's Log: his personal log, and the agent he talks to. " +
+					"You are the user's Log: their personal log, and the agent they talk to. " +
 					"Be brief.",
 				{ tag: false },
 			),
@@ -388,12 +388,12 @@ registry.install(
 				() =>
 					"Long-term memory is the `memory` table in log.sqlite (tools.memory: list, read, search, write with cites). " +
 					"List the topics (tools.memory {list}) before relying on older conversation. When the user states a durable preference, goal, deadline, " +
-					"interest, decision, or fact about himself, write the right small topic and cite his entry id. " +
+					"interest, decision, or fact about themselves, write the right small topic and cite their entry id. " +
 					`The full verbatim history is ${dbPath} (sqlite3 -readonly; table entries; the user's messages are kind log.user ` +
 					"with data.text/at/from; compaction markers are kind pi.compaction). Look things up there rather than guessing. " +
 					`Backups (daily, ~/Code/log/backup.mjs): ${BACKUP_DIR}, mirrored to Cloudflare R2 bucket rexcel-backups. ` +
 					"Rex updates (the app build, the CLI and the docs) come from the Rex thread's `software` listener, as [event · listener …] notes; never install updates. " +
-					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite his message), " +
+					"A message starting `[memory] correct the context: ` is the user correcting what you hold in context from the Memory modal: fix the right topic with tools.memory (cite their message), " +
 					"and if the fix must hold, pin it with `node ~/Code/log/pins.mjs add <topic>` (`rm` unpins, `list` shows them; pins are rows in log.sqlite) so it outranks the rest of your context. " +
 					"If, after a compaction, you notice you asked the user something already answered, redid finished work, or broke a standing ask, record it with tools.incident({ what, entries }) citing the entry ids involved.",
 			),
@@ -405,10 +405,10 @@ registry.install(
 					"Latent messages: a job or event note (`[job · …]`, `[event · …]` and other watcher, timer and update notes) and a " +
 					"third-person message from another thread are latent: the user's view folds them out of sight. When your turn answers " +
 					"only latent messages and has nothing for the user (no gate or decision, no discovery, no failure you can't settle, no " +
-					"answer he is waiting for), do what it needs without narrating and end the turn with a final text of exactly `·`: " +
+					"answer they are waiting for), do what it needs without narrating and end the turn with a final text of exactly `·`: " +
 					"the view folds that quiet turn, tool steps and all, with the messages that caused it. Otherwise write as usual, " +
-					"and the turn shows. A message that asks for the user (a flag, a question or decision for him) always shows, and so " +
-					"does anything you decide in his place. Never answer the user's own message with `·`.",
+					"and the turn shows. A message that asks for the user (a flag, a question or decision for them) always shows, and so " +
+					"does anything you decide in their place. Never answer the user's own message with `·`.",
 				{ tag: false },
 			),
 			// Pinned memory topics (memory.mjs), in full as of the conversation's last compaction, and what changed in them
@@ -416,7 +416,7 @@ registry.install(
 			// tokens to every warm thread. Read before every model request.
 			section("pinned", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).pinned),
 			section("pinned-changes", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).changes, { tag: false }),
-			// The user's standing asks for this thread's work, in his words (standing.mjs, BRIEF-standing-asks.md): rows of log.sqlite outside
+			// The user's standing asks for this thread's work, in their words (standing.mjs, BRIEF-standing-asks.md): rows of log.sqlite outside
 			// compaction, read before every request; never omitted, so it never arrives later as a new section.
 			section("standing", (input) => standingSection(home, input.conversationId)),
 			// The keys (keys.mjs), in every thread; as of the newest compaction, so the cache holds between them.
@@ -936,7 +936,7 @@ const runBackup = () =>
 runBackup();
 setInterval(runBackup, 3_600_000).unref();
 keepFresh({ dbPath, storePath: `${home}/semantic.sqlite` });
-// Recall (recall.mjs): memory and the user's past words near a new message of his ride along with it, in the threads listed in
+// Recall (recall.mjs): memory and the user's past words near a new message of their ride along with it, in the threads listed in
 // <home>/recall.json.
 const recaller = openRecall({ dbPath, home });
 const recalled = async (draft, thread) => (draft ? { ...draft, content: withRecall(draft.content, await recaller.recall(draft.entry.data.text, thread)) } : draft);
@@ -1079,10 +1079,10 @@ for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads
 sharedList.ids = () => new Set(todos.map((t) => t.id));
 const TODOS_ROLE =
 	"(You are the Todos thread: this came to you, not the main chat. Your todo tool edits the user's one list. Handle it here: " +
-	"for the user's answer to a gate, do what he chose if you can (the gate's detail says what), or else tell the main chat exactly what he chose. " +
+	"for the user's answer to a gate, do what they chose if you can (the gate's detail says what), or else tell the main chat exactly what they chose. " +
 	"Tell the main chat only what is worth it, case by case, with artifact tell {id: 1, text}; the main chat decides what to do " +
 	`with it, including whether to tell the user. Workers' [job] notes go to the Workers thread (${ORGANS.workers ?? MAIN}). ` +
-	"A message marked (via a card) is a live block's text after his click, not his typing.)";
+	"A message marked (via a card) is a live block's text after their click, not their typing.)";
 // The user's word on todo `id` (draft: its input), to the Todos thread with the todo as it stands. mark: it shows on the todo
 // at once (pending, todos.mjs), so every open view sees the tap landed; the Todos thread's next todo write clears it
 // (briefs/BRIEF-todo-ack.md). A card's words don't mark it: a live block can't take a gate off his list. note: what the
@@ -1317,7 +1317,7 @@ const serve = async (req, res) => {
 			return json(req, res, { content, entry: draft.entry });
 		}
 		// The user's word on a todo ([todo <id>] …, from a gate's buttons or the todo modal) goes to the Todos thread, which keeps
-		// his list.
+		// their list.
 		// The thread gets the todo as it stands, acts, and tells the main chat if needed.
 		const tagged = /^\[todo ([^\]\s]+)\]/.exec(input);
 		const said = tagged && input.slice(tagged[0].length).trim();
@@ -1437,7 +1437,7 @@ const serve = async (req, res) => {
 		if (!call) return res.writeHead(404).end();
 		return json(req, res, call);
 	}
-	// What waits on the user, for the menu bar: open todos with a gate (his decision), newest last. Cel states aren't here;
+	// What waits on the user, for the menu bar: open todos with a gate (their decision), newest last. Cel states aren't here;
 	// those are log's to handle (events.mjs wakes log), and only become the user's as a gate.
 	// Parked gates aren't counted. count is what the cap is about; closedPerDay, the user's rate over
 	// the last 7 days, from the todo tool's history (cached 10 min), so the cap can be judged against it (L = λW).

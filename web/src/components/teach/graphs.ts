@@ -117,7 +117,7 @@ const log: Graph = {
 const ref: Graph = {
   id: "ref",
   label:
-    "Scan.app scans into ~/Ref; log and workers add sources to it and set ref-catalog records, which render ~/Ref's README.md. Ref, the reader, opens ~/Ref and shows the user a page, and keeps his place in reading.",
+    "Scan.app scans into ~/Ref; log and workers add sources to it and set ref-catalog records, which render ~/Ref's README.md. Ref, the reader, opens ~/Ref and shows the user a page, and keeps their place in reading.",
   nodes: [
     { id: "max", name: "User", sees: true, size: SIZE.max, part: "ref/max", p: 0 },
     { id: "view", name: "Ref", sees: true, size: SIZE.big, part: "ref/view", p: 1 },
@@ -198,7 +198,7 @@ const memory: Graph = {
 const todos: Graph = {
   id: "todos",
   label:
-    "The main chat adds a todo to log.todos, the one list. A gate goes up through Todos, the window, to the user; his tap goes to the Todos thread, which closes it on the list. Workers' commits carry Todo: <id>, so the todo lists its work.",
+    "The main chat adds a todo to log.todos, the one list. A gate goes up through Todos, the window, to the user; their tap goes to the Todos thread, which closes it on the list. Workers' commits carry Todo: <id>, so the todo lists its work.",
   // The fewest true lines: two writers, the gate up, the tap down, the work in. Read top to bottom by the dot.
   nodes: [
     { id: "max", name: "User", sees: true, size: SIZE.max, part: "todos/max", p: 0 },
@@ -295,7 +295,7 @@ const workers: Graph = {
     "A thread sets a job, a line in ~/.log/macros, which runs in a cel, contained by default; the cel commits to its branch job/<id>, which the thread lands on main. Beside it, log follows the cel, writes jobs/<id>.json and sends the thread a job note.",
   // The fewest true lines, none round the outside: down the middle the ask becomes a commit on main; log beside the
   // cel it follows, its record under it.
-  // The user isn't here: the job comes from a thread, and its results reach him through that thread. The Workers thread,
+  // The user isn't here: the job comes from a thread, and its results reach them through that thread. The Workers thread,
   // which only tidies the sheet since the user's 11-30 22:18 call, is one tap away (workers/notes), not drawn.
   nodes: [
     { id: "asker", name: "a thread", part: "workers/asker", p: 0 },
@@ -406,7 +406,7 @@ const ui: Graph = {
   id: "ui",
   label:
     "The user says yes on a gate to the UI thread, which asked. It commits to web/ itself, which builds the one window: a Dialog on the Mac, a Drawer on the phone.",
-  // One line down the middle, from the user's yes to his two screens. The user's yes is a tap
+  // One line down the middle, from the user's yes to their two screens. The user's yes is a tap
   // on the UI thread's gate (it reaches the thread through the Todos thread), never a word to workers or the UI thread.
   groups: [
     { id: "mac", name: "Mac", part: "ui/bar", style: "outline", round: 6, p: 4 },

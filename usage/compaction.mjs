@@ -15,10 +15,10 @@
 //            context would have kept growing, so saved is a floor.
 //   lookups  the thread's tool calls that read its own history (log.sqlite) in the 24 h after vs the 24 h before.
 //   kept     the user's messages (40+ chars) since the thread's previous compaction and before its first kept entry (the ones
-//            the summary replaces) that leave any 6-word run verbatim in the summary: how much of his own wording survives
+//            the summary replaces) that leave any 6-word run verbatim in the summary: how much of their own wording survives
 //            into context (the rest stays in log.sqlite, off context). Messages at or after the first kept entry stay
 //            verbatim in the kept tail, so they are counted apart as tailKept, not as misses.
-//   reasks   the user's messages in the 24 h after that say he already said it ("told you", "already", "again", "forgot",
+//   reasks   the user's messages in the 24 h after that say they already said it ("told you", "already", "again", "forgot",
 //            "wrong", "remember", "propagate"), against the 24 h before: a rough loss signal, read the rows by hand.
 //   tail     tokens of the user's messages since the previous compaction (chars / 3.6, all lengths): what the verbatim tail
 //            (the user's "Both", 14 Nov 19:26) adds to the summary; once it ships, kept should be 100%.
@@ -165,7 +165,7 @@ console.log(`${cold.length} compacted before going cold (next call after ${cold.
 const pb = out.filter((o) => o.perBefore > 0 && o.perAfter > 0);
 console.log(`mean cost per call, 10 before -> 10 after (rebuild excluded): ${usd(pb.length ? sum(pb, (o) => o.perBefore) / pb.length : 0)} -> ${usd(pb.length ? sum(pb, (o) => o.perAfter) / pb.length : 0)}`);
 console.log(`history lookups (log.sqlite tool calls) 24 h before -> 24 h after: ${sum(out, (o) => o.lookBefore)} -> ${sum(out, (o) => o.lookAfter)}`);
-console.log(`The user's words: ${sum(out, (o) => o.kept)} of ${sum(out, (o) => o.his)} summarised messages (40+ chars) leave a 6-word run in the next summary; ${sum(out, (o) => o.tailKept)} more are still in the kept tail${out.some((o) => o.noCut) ? ` (${out.filter((o) => o.noCut).length} compaction(s) without head counted as all summarised)` : ""}; "already said it" messages 24 h before -> after: ${sum(out, (o) => o.reaskBefore)} -> ${sum(out, (o) => o.reaskAfter)}`);
+console.log(`The user's words: ${sum(out, (o) => o.kept)} of ${sum(out, (o) => o.their)} summarised messages (40+ chars) leave a 6-word run in the next summary; ${sum(out, (o) => o.tailKept)} more are still in the kept tail${out.some((o) => o.noCut) ? ` (${out.filter((o) => o.noCut).length} compaction(s) without head counted as all summarised)` : ""}; "already said it" messages 24 h before -> after: ${sum(out, (o) => o.reaskBefore)} -> ${sum(out, (o) => o.reaskAfter)}`);
 console.log(`verbatim tail of the user's messages: median ${fix(median(out.map((o) => o.tail)))} tokens per compaction (main ${fix(median(out.filter((o) => o.thread === 1).map((o) => o.tail)))}, max ${out.length ? Math.max(...out.map((o) => o.tail)) : "-"}); history tool calls in the window: ${historyCalls.filter((h) => h.at >= from).length}`);
 const short = out.filter((o) => o.calls < 20);
 if (quotaSkipped) console.log(`${quotaSkipped} subscription-quota (Neon) compaction(s) skipped: $0, no Anthropic context to price; their summaries run as one-shot agy calls with no thread`);

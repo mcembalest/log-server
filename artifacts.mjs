@@ -116,7 +116,7 @@ const nameOf = (ix, id) => {
 	const i = itemOf(ix, id);
 	return i ? `artifact ${id} "${i.title}"` : String(id);
 };
-// as: the conversation asking (a tool call's); undefined for the user himself (the view's HTTP calls).
+// as: the conversation asking (a tool call's); undefined for the user themselves (the view's HTTP calls).
 const mayChange = (ix, id, as) => as === undefined || as === id || (thingOf(ix, id)?.home != null && thingOf(ix, id).home === as);
 const mustChange = (ix, id, as, what) => {
 	if (!mayChange(ix, id, as))
@@ -396,7 +396,7 @@ const writerText = (v, name = String) => {
 const httpWriter = (req) => (sameOrigin(req) ? { kind: "max", via: "web" } : { kind: "unknown", via: "http" });
 
 // ---- the user's notes ----
-// In a markdown artifact, everything above the first line that is exactly `## Agent notes` (trimmed) is the user's notes (his words
+// In a markdown artifact, everything above the first line that is exactly `## Agent notes` (trimmed) is the user's notes (their words
 // on top, AI writing below). A `---` line is only a section break and means nothing here. droppedNotes(before, after, guard): what a new version took from the notes, or undefined when it
 // took nothing that flags (no heading before, only additions, edits below the heading, or changes back to the user's own text).
 //   - A line diff's hunk that deletes notes lines and inserts others pairs them in order (non-blank lines only): each
@@ -406,7 +406,7 @@ const httpWriter = (req) => (sameOrigin(req) ? { kind: "max", via: "web" } : { k
 //     (extended, or moved), and a change whose old text still occurs isn't a change (extended in place).
 //   - Every line above the heading is guarded, whatever wrote it, except guard.moved (notesGuard): AI lines a version not
 //     written by the user moved up from below the heading, and that no user-written version has in its notes.
-//   - guard.max: the trimmed lines the user had in his notes. A change to one of them doesn't flag (a change back to his
+//   - guard.max: the trimmed lines the user had in their notes. A change to one of them doesn't flag (a change back to their
 //     wording).
 // Returns { lines: [{ at (1-based in before), text }] (removals), changes: [{ at, before, after, alone }], diff (short
 // unified diff), block (the removed lines, blanks included, for a restore) }.
@@ -424,7 +424,7 @@ const belowOf = (source) => {
 	const lines = String(source ?? "").split("\n");
 	return lines.slice(lines.findIndex(isBoundary) + 1 || lines.length);
 };
-// What guards the notes, from the versions before n: max, the trimmed lines the user wrote in his notes; moved, the lines a
+// What guards the notes, from the versions before n: max, the trimmed lines the user wrote in their notes; moved, the lines a
 // version not written by the user moved up from below the heading (above it there, below it in the version before), less
 // max's. Only those are unguarded (BRIEF-authorship.md, 23:30): text any writer added above the heading stays guarded.
 export const notesGuard = (versions, n = Infinity) => {
@@ -726,7 +726,7 @@ const createIn = async (tx, { title, type, source, language, message, from, writ
 };
 // base: the version the change was made from; a file-backed artifact refuses a change made from an older one.
 // asked: the user's own message asked the artifact's own thread for this change (the tool sets it); no notes flag then, since
-// he asked for the edit and watches the artifact beside its thread.
+// they asked for the edit and watches the artifact beside its thread.
 const updateIn = async (tx, id, { source, edits, message, by, writer, base, title, path, as, asked }) => {
 	const ix = await tx.doc(ArtifactIndex);
 	if (thingOf(ix, id)) mustChange(ix, id, as, "change");

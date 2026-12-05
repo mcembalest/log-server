@@ -35,7 +35,7 @@ export const Sender = createContext<LiveSender>((text, via) => postOnce("/api/se
 
 // ---- Live blocks ----
 // A fenced code block with language `live` is HTML that runs in a sandboxed iframe in its bubble. It talks to the
-// chat by postMessage: {type: "log:send", text} sends a message for the user, only within a second of his click or key in
+// chat by postMessage: {type: "log:send", text} sends a message for the user, only within a second of their click or key in
 // that block, marked via "card" (lib/liveSend.ts; briefs/BRIEF-origin-split-2.md), {type: "log:resize", height} sizes it
 // (it sizes itself otherwise; never taller than 60% of the view, the rest scrolls inside), {type: "log:expand", on} lays
 // it over the whole view (only on the user's click in it, like a send) or puts it back. Each block also gets an expand
@@ -391,7 +391,7 @@ const components: Components = {
   },
 }
 
-// The user's own messages: same markdown, but a ```live block he types shows as code rather than running.
+// The user's own messages: same markdown, but a ```live block they type shows as code rather than running.
 const mineComponents: Components = { p: tweetParagraph, table: components.table, a: components.a, img: components.img, code: components.code }
 
 const assistantPlugins = [remarkGfm]

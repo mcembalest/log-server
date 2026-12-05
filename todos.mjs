@@ -14,8 +14,8 @@
 // says so. sweepGates silently parks a gate older than parkDays (7); the Sunday weekly review is the one
 // keep/someday/drop asker.
 //
-// The user's tap, shown at once (briefs/BRIEF-todo-ack.md): `pending` ({ text, at }) is his [todo <id>] word, written by
-// /api/send (withPending) the moment he taps, before the Todos thread acts. A todo write keeps it while the item's gate,
+// The user's tap, shown at once (briefs/BRIEF-todo-ack.md): `pending` ({ text, at }) is their [todo <id>] word, written by
+// /api/send (withPending) the moment they tap, before the Todos thread acts. A todo write keeps it while the item's gate,
 // status, next and text are unchanged, and drops it once any of them changes. Left PENDING_MS (30 min) with no change,
 // it turns into `unhandled` (same shape, expirePending), so a stuck thread shows; that lasts until the item changes or he
 // taps again. A gate with pending no longer waits on the user: out of openGates, gateCount and /api/needs.
@@ -259,7 +259,7 @@ export const expirePending = (items, now = Date.now(), ms = PENDING_MS) => {
 export const HOME = logHome();
 export const GATES = { cap: 8, parkDays: 7 };
 export const gateConfig = () => ({ ...GATES });
-// Open gates that wait on the user (the menu bar's), not parked ones, nor ones he has just answered (pending).
+// Open gates that wait on the user (the menu bar's), not parked ones, nor ones they have just answered (pending).
 export const openGates = (items) => items.filter((t) => t.gate && t.status !== "done" && !t.parked && !t.pending);
 // The count the cap is about: open gates, one each.
 export const gateCount = (items) => openGates(items).length;
@@ -363,7 +363,7 @@ export const todoTool = defineTool({
 		"With items (the whole list, in order, keeping ids) an open item you leave out is removed, but done items you leave out are kept; remove one with drop. " +
 		"A result lists the changed items and the open ones plus a count of the done ones (done: true shows them all). Mark items active while you work on them and done when finished. Optional per item: parent (id of the todo " +
 		"it is part of), next (the next step, short), worker (the worker's name when a worker cel does it), gate (what you " +
-		"wait on the user to approve), owner (the thread that answers for it: a thread id or \"main\"; a new item defaults to your own thread; others tell the owner, and flags naming the todo go to it), choices (with a gate that is a choice rather than a yes, the answers he picks between, " +
+		"wait on the user to approve), owner (the thread that answers for it: a thread id or \"main\"; a new item defaults to your own thread; others tell the owner, and flags naming the todo go to it), choices (with a gate that is a choice rather than a yes, the answers they pick between, " +
 		"e.g. [\"Keep\", \"Discard\"]; each becomes a button), detail (with every gate; also allowed without a gate, for a plan or steps the user should see on the todo: markdown the user can open for context: what is decided and why now, " +
 		"each choice in plain words and where it leads, your pick and why, where to read more; kept until you send a new one), outcome (when it is done or has made real progress: one plain " +
 		"sentence saying what was done and where, e.g. \"Gates get one button per choice; live in 3c20702.\"; kept until you " +
@@ -448,7 +448,7 @@ export const todoTool = defineTool({
 		const stray = strayCopy(api.conversationId, touchedItems);
 		if (stray.length >= 3)
 			return {
-				output: [{ type: "text", text: `Refused: this thread's todo tool keeps only its own plan, not the user's list (${stray.slice(0, 5).join(", ")}${stray.length > 5 ? ", ..." : ""} are his). To change his list, tell the Todos thread: artifact tell {id: 16694, text}.` }],
+				output: [{ type: "text", text: `Refused: this thread's todo tool keeps only its own plan, not the user's list (${stray.slice(0, 5).join(", ")}${stray.length > 5 ? ", ..." : ""} are their). To change their list, tell the Todos thread: artifact tell {id: 16694, text}.` }],
 			};
 		if (strayGates(api.conversationId, touchedItems).length)
 			return {

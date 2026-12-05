@@ -76,14 +76,14 @@ select cast(substr(at, 12, 2) as integer) hour, cast(substr(at, 15, 2) as intege
   round(sum(cost), 4) usd from (@cost-items) where kind != 'unrecorded' group by hour, minute order by hour, minute;
 
 -- max-messages: the user's own messages in the window, each with its thread, time, device and first words (usage, not cost:
--- what he uses and when). Rows are entries, e = entry id.
+-- what they use and when). Rows are entries, e = entry id.
 -- @name max-messages
 select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1000 - 18000, 'unixepoch') at,
   json_extract(record,'$.data.from') device, substr(json_extract(record,'$.data.text'), 1, 80) text
 from l.entries where json_extract(record,'$.kind') = 'log.user' and id > 2700
   and json_extract(record,'$.data.at') >= :from and json_extract(record,'$.data.at') < :to order by id;
 
--- max-use: how the user used Log in the window: messages per thread, with the device he used most. Rows: max-messages.
+-- max-use: how the user used Log in the window: messages per thread, with the device they used most. Rows: max-messages.
 -- @name max-use  @rows max-messages
 select thread, count(*) messages, min(substr(at, 12, 5)) first, max(substr(at, 12, 5)) last,
   (select device from (@max-messages) m2 where m2.thread = m.thread group by device order by count(*) desc limit 1) device

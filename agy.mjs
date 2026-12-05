@@ -6,7 +6,7 @@
 // - Effort: log_state "neon" (state.mjs) {"effort": "high"} (low, medium, high, xhigh), set via session/set_config_option
 //   ("thought_level") before each prompt: no rebuild, no restart.
 // - Plan: the same file's "plan" says what pays for Neon (the contact card's switch, POST /api/neon): "pro" runs
-//   ~/.local/bin/agy-pro (the user's AI Pro sign-in, subscription quota, $0), "key" runs ~/.local/bin/agy-key (his paid
+//   ~/.local/bin/agy-pro (the user's AI Pro sign-in, subscription quota, $0), "key" runs ~/.local/bin/agy-key (their paid
 //   Gemini key, billed per token at NEON_KEY_PRICES; the answer's responseModel ends in "@key"). Read at each turn.
 //   Each wrapper has its own agy home, so a conversation begun on one plan is not resumed on the other.
 // - System instructions go into session/new's `_meta.antigravity.systemPrompt.append` (250 KB measured whole, outside

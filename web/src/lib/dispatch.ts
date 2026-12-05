@@ -1,5 +1,5 @@
-// "Something's wrong" from any screen (briefs/BRIEF-dispatch.md): the user's words, plus where he was, go to the thread
-// that owns the screen, which answers him and passes it to the Log room when it isn't theirs or spans systems
+// "Something's wrong" from any screen (briefs/BRIEF-dispatch.md): the user's words, plus where they were, go to the thread
+// that owns the screen, which answers them and passes it to the Log room when it isn't theirs or spans systems
 // (the user, gate dispatch, 2026-11-14 11:51: "Screen's owner first"). Every report but the main chat's also goes to the
 // Log room as a one-line copy, so it can watch for repeats and drift; it does not route.
 //

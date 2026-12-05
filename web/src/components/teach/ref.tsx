@@ -1,5 +1,5 @@
 // The Ref tab: what the work reads and cites. From the code at HEAD:
-// - the user reads Ref (components/systems.tsx SYSTEMS, components/Library.tsx); the reader keeps his place in log_state
+// - the user reads Ref (components/systems.tsx SYSTEMS, components/Library.tsx); the reader keeps their place in log_state
 //   reading (reading.mjs handleReading).
 // - ~/Ref is the user's own files: reading/, software/, hardware/, images/; README.md in it is a generated view of the
 //   log_state ref-catalog records (scripts/ref-catalog.mjs STORE, render; f1d6128).

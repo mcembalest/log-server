@@ -156,7 +156,7 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 	const key = (j) => j.todo ?? String(j.name).replace(/-check$/, "");
 	const followed = (job) => jobs().some((x) => x !== job && (x.set ?? 0) > (job.set ?? 0) && key(x) === key(job));
 	// A cel's one state. Needs the user: blocked on a question, or failed (its program errored, or its job FAILED or is a
-	// #CYCLE) with nobody following it up. A finished run never needs him, and a stuck one is log's to handle.
+	// #CYCLE) with nobody following it up. A finished run never needs them, and a stuck one is log's to handle.
 	// busy: busyOf's answer (background tasks, or a spinner) for an agent Rex calls idle: that's working.
 	const stateOf = (st, job, busy) => {
 		const s = st?.state;
