@@ -203,7 +203,12 @@ frames() {
 busy() {
   local w; w=$(rec_keys waits 2>/dev/null) || w="[]"
   { cat "$H"/jobs/*.json 2>/dev/null; } | jq -sc --argjson w "${w:-[]}" \
-    '[.[] | select((.closed | not) and (.outcome | IN("queued", "waiting", "running", "stopped"))) | .addr] + $w | unique'
+    --argjson now "$(date +%s)000" \
+    '[.[] | select((.closed | not) and (.outcome | IN("queued", "waiting", "running", "stopped"))) | .addr] +
+     # A cel whose latest job closed on "lease expired" in the last 48 h may still be working (a long run that checks in
+     # hourly): not idle for --beside.
+     ([group_by(.addr)[] | max_by(.set // 0) | select(.outcome == "lease expired" and ($now - (.closed // 0)) < 172800000) | .addr])
+     + $w | unique'
 }
 
 # beside X: where a formula reading X goes, as "ADDR<tab>how": an idle neighbour, or a split of X.

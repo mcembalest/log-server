@@ -187,6 +187,7 @@ async function route(method: string, u: URL, body: Json | undefined): Promise<Re
     return call ? json(call) : none()
   }
   if (p === "/api/trace") return none()
+  if (p === "/api/context" || /^\/api\/artifacts\/\d+\/context$/.test(p)) return json(F.context)
 
   // Artifacts and rooms
   if (p === "/api/artifacts/open" && method === "POST") return openThread((body as { id?: number | null })?.id ?? null), ok()

@@ -1,5 +1,5 @@
 // The demo build: the real view, with a scripted log behind it (demo/), as a static folder for mondaymeet.ing
-// `bun run build:demo` writes it to DEMO_OUT (default: a folder of that site's repo). The live build (vite.config.ts, web/dist) never sees demo/: the shim exists only here.
+// `bun run build:demo` writes it to DEMO_OUT (default: web/dist-demo). The live build (vite.config.ts, web/dist) never sees demo/: the shim exists only here.
 import { copyFileSync } from "fs"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
@@ -7,7 +7,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 import live from "./vite.config"
 
-const OUT = process.env.DEMO_OUT ?? path.resolve(__dirname, "../../mondaymeeting/public/meetings/2026-11-09/log")
+const OUT = process.env.DEMO_OUT ?? path.resolve(__dirname, "dist-demo")
 
 // How Log works is the real machine's picture; in the demo, its identifying names are swapped for made-up ones
 // Applied to the view's sources (excerpts.txt included) as they're loaded, never to web/src.

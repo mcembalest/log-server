@@ -3,14 +3,16 @@
 // be tested against a throwaway harness.
 import { append, lines } from "./state.mjs";
 
-// Every model call re-reads the whole context, so keep it between about 45k and 150k tokens on the 1M-window models.
-// Generation blocks to compact above contextWindow - reserveTokens (150k); a background compaction starts
-// backgroundTokens below that (120k), so it usually finishes before anything waits; a compaction keeps about
-// keepRecentTokens (40k) of the newest context verbatim, plus a short fixed text (compaction.mjs).
+// Every model call re-reads the whole context. The user chose 400k (the fix-log-band gate; 120k before): fewer
+// compactions for about 2.5x the reread cost. Generation blocks to compact above contextWindow - reserveTokens (430k);
+// a background compaction starts backgroundTokens below that (400k), so it usually finishes before anything waits; a
+// compaction keeps about keepRecentTokens (20k, pi's default) of the newest context verbatim (compaction.mjs).
 const WINDOW = 1_000_000;
-const BAND = { reserveTokens: WINDOW - 150_000, backgroundTokens: 30_000, keepRecentTokens: 40_000 };
+const BAND = { reserveTokens: WINDOW - 430_000, backgroundTokens: 30_000, keepRecentTokens: 20_000 };
 // Where a background compaction starts.
 export const COMPACT_AT = WINDOW - BAND.reserveTokens - BAND.backgroundTokens;
+// Where generation stops to compact.
+export const CONTEXT_LIMIT = WINDOW - BAND.reserveTokens;
 export const compaction = {
 	modelOverrides: { "anthropic/claude-opus-5-5": BAND, "anthropic/claude-fable-5-1": BAND, "agy/gemini-4-neon": BAND },
 };

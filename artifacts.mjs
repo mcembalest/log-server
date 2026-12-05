@@ -13,6 +13,8 @@
 // web/ by vite.artifact.config.ts): React, ReactDOM, lucide-react, @xyflow/react and elkjs, no CDN. React/TSX
 // sources are compiled here with esbuild, and their Tailwind classes compiled with web/'s Tailwind, per version.
 import { rawView } from "./raw.mjs";
+import { contextView } from "./context.mjs";
+import { COMPACT_AT, CONTEXT_LIMIT } from "./cost.mjs";
 import { TZ } from "./organs.mjs";
 import { execFileSync } from "node:child_process";
 import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
@@ -862,7 +864,11 @@ export const artifactTool = defineTool({
 		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
 		"sans|serif|mono, radius} takes CSS values; css is any CSS, scoped to your view. thread: dress another thread's " +
 		"view, only when the user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
-		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work.",
+		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work. " +
+		"Dress beautifully and as yourself: one idea drawn from what your thread is and does, so no two threads look " +
+		"alike; restraint over decoration (no stock gradients or starfields, one accent, readable contrast, the chat " +
+		"stays the hero); look before you keep it (node ~/Workers/tests/clothes-shot.mjs /tmp/me <your artifact id>, " +
+		"then read the png) and beat Plain or stay plain.",
 	parameters: {
 		type: "object",
 		required: ["action"],
@@ -1592,6 +1598,12 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 			// The thread's raw durable view: every entry as stored (raw.mjs). Read-only.
 			const conv = known(id) && id !== root.id && (await harness.conversation(id, ctx).catch(() => undefined));
 			const out = conv && (await rawView(conv, ctx, url.searchParams).catch(() => undefined));
+			return out ? json(req, res, out) : res.writeHead(404).end(), true;
+		}
+		if (what === "context") {
+			// What fills the thread's context, live (context.mjs). Read-only.
+			const conv = known(id) && id !== root.id && (await harness.conversation(id, ctx).catch(() => undefined));
+			const out = conv && (await contextView(conv, ctx, { compactAt: COMPACT_AT, limit: CONTEXT_LIMIT }).catch((e) => (console.log(`log: context ${id}: ${e?.message ?? e}`), undefined)));
 			return out ? json(req, res, out) : res.writeHead(404).end(), true;
 		}
 		if (what === "recent") {

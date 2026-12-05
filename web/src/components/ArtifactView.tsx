@@ -313,7 +313,7 @@ function Thread({ id, room }: { id: number; room?: boolean }) {
     <Replies.Provider value={replies}>
       <Sender.Provider value={sendHere}>
         <Dress wear={wear} className="flex h-full min-h-0 flex-col" attrs={{ "data-artifact-thread": "" }}>
-          <RawBar before={<PlainToggle />} />
+          <RawBar before={<PlainToggle />} context={`/api/artifacts/${id}/context`} />
           {rawOn && <RawLog base={`/api/artifacts/${id}/raw`} />}
           {!rawOn && <Region where="top" />}
           <ChatArea>

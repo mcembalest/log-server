@@ -20,7 +20,7 @@ import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
-import { COMPACT_AT, compaction, recordUsageDaily, readSnapshots, stream, usageReport } from "./cost.mjs";
+import { COMPACT_AT, CONTEXT_LIMIT, compaction, recordUsageDaily, readSnapshots, stream, usageReport } from "./cost.mjs";
 import { compactionHook, compactionText, threadTodos } from "./compaction.mjs";
 import { incidentTool } from "./incident.mjs";
 import { standingSection, standingTool } from "./standing.mjs";
@@ -56,6 +56,7 @@ import { createPluginRegistry } from "./plugins.mjs";
 import { personalPlugins } from "./plugins/personal.mjs";
 import { LISTENER_TOOL, listenerOp, openListenerStore, dailySource, softwareSource, startListeners } from "./listeners.mjs";
 import { rawView } from "./raw.mjs";
+import { contextView } from "./context.mjs";
 import { CLI as TAILSCALE, startTailnet } from "./tailnet.mjs";
 import { artifactExtension, artifactStep, startArtifacts, THIRD, thirdInput } from "./artifacts.mjs";
 import { get as getState } from "./state.mjs";
@@ -445,7 +446,7 @@ const envFor = ({ conversationId } = {}) => {
 const storage = await openNodeSqliteStorage(dbPath);
 // A document that won't replay is quarantined, not a failed Session (heal.mjs).
 quarantineDocs(storage, home);
-// Cost (cost.mjs): compaction keeps the context between about 45k and 150k tokens, and the prompt cache lives 1h.
+// Cost (cost.mjs): compaction starts at 400k tokens and keeps a 20k verbatim tail; the prompt cache lives 1h.
 const settings = { compaction, stream };
 // Telemetry (telemetry.mjs): pi's spans and metrics, IDs and numbers only, in telemetry.sqlite, kept 90 days.
 // var, not const: heal() (above) may run before this line and flushes it if it is there.
@@ -1290,6 +1291,11 @@ const serve = async (req, res) => {
 	// The raw durable view of the main chat: every entry as stored (raw.mjs). Read-only.
 	if (url.pathname === "/api/raw") {
 		const out = await rawView(root, ctx, url.searchParams).catch(() => undefined);
+		return out ? json(req, res, out) : res.writeHead(404).end();
+	}
+	// What fills the main chat's context, live (context.mjs). Read-only.
+	if (url.pathname === "/api/context") {
+		const out = await contextView(root, ctx, { compactAt: COMPACT_AT, limit: CONTEXT_LIMIT }).catch((e) => (console.log(`log: context: ${e?.message ?? e}`), undefined));
 		return out ? json(req, res, out) : res.writeHead(404).end();
 	}
 	if (url.pathname === "/api/messages") {

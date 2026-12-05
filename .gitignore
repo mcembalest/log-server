@@ -1,5 +1,6 @@
 web/node_modules/
 web/dist/
+web/dist-demo/
 .DS_Store
 *.log
 web/dist-runtime/

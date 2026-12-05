@@ -380,7 +380,7 @@ export const PARTS: Part[] = [
     id: "memory/compaction",
     name: "compaction",
     sub: "lossless, no model call",
-    lines: ["When a thread nears 120k tokens, the older entries are replaced in context by a fixed text the code builds, and about 40k tokens of the newest stay verbatim.", "Nothing is deleted: every entry stays in log.sqlite."],
+    lines: ["When a thread nears 400k tokens, the older entries are replaced in context by a fixed text the code builds, and about 20k tokens of the newest stay verbatim.", "Nothing is deleted: every entry stays in log.sqlite."],
     links: [
       { file: "compaction.mjs", sym: "compactionHook", does: "every compaction, with no model call" },
       { file: "compaction.mjs", sym: "compactionText", does: "the fixed text" },

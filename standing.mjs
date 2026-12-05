@@ -47,8 +47,6 @@ import { stateDb } from "./state.mjs";
 
 const USER = "log.user";
 export const SECTION_CAP = 6_000; // tokens of standing lines shown; older ones past it are named, not shown
-const REPLACED_SHOWN = 40; // newest replaced lines shown, each cut to REPLACED_CHARS
-const REPLACED_CHARS = 140;
 const tokens = (s) => Math.ceil(s.length / 4);
 
 // ---- The ledger ----
@@ -268,10 +266,6 @@ export const standingSection = (home, cid) => {
 		lines.length ? lines.join("\n") : "(none in force)",
 	];
 if (left) parts.push(`(${left} older standing ask${left === 1 ? "" : "s"} past the section's budget are in the ledger: \`await tools.standing({ list: true })\`.)`);
-	if (l.replaced.length) {
-		const rs = l.replaced.slice(-REPLACED_SHOWN).map((a) => lineOf({ ...a, quote: a.quote.length > REPLACED_CHARS ? `${a.quote.slice(0, REPLACED_CHARS)}…` : a.quote }));
-		parts.push(`No longer in force (replaced; history only):\n${rs.join("\n")}`);
-	}
 	return parts.join("\n\n");
 };
 
@@ -301,12 +295,15 @@ export const standingTool = ({ harness, home }) =>
 				id: { type: "number", description: "The id of his message (default: the newest one containing quote)" },
 				standing: { type: "boolean", description: "false: only drop the `replaces` asks" },
 				list: { type: "boolean", description: "true: return the whole ledger (nothing is recorded)" },
+				move: { type: "array", items: { type: "string" }, description: "Keys of standing asks to hand to the thread `to` (they leave this ledger)" },
+				to: { type: "number", description: "With move: the conversation id of the thread that owns them" },
 			},
 			additionalProperties: false,
 		},
 		execute: async (args, api, context) => {
 			const cid = api.conversationId;
 			if (args.list) return { output: [{ type: "text", text: renderLedger(cid, readLedger(home, cid)) }] };
+			if (args.move) return { output: [{ type: "text", text: moveAsks(home, cid, args.move, args.to) }] };
 			if (args.quote === undefined) throw new Error("standing: give quote (or list: true)");
 			const conv = await harness().conversation(cid, context);
 			if (!conv) throw new Error("standing: no such conversation");
@@ -331,6 +328,24 @@ export const standingTool = ({ harness, home }) =>
 			return { output: [{ type: "text", text: lines.join("\n") || "(already recorded)" }] };
 		},
 	});
+
+// Hands asks to the thread that owns them: each is appended live to `to`'s ledger as it was, and replaced here by
+// "moved to <to>" (rows are append-only, so the move is in both histories).
+export const moveAsks = (home, cid, keys, to) => {
+	if (!Number.isInteger(to) || to === cid) throw new Error("standing: move needs to: another thread's conversation id");
+	const moved = change(home, cid, (l) =>
+		keys.map(String).flatMap((k) => {
+			const i = l.asks.findIndex((a) => a.key === k);
+			if (i < 0) return [];
+			const [a] = l.asks.splice(i, 1);
+			l.replaced.push({ ...a, by: `moved to ${to}` });
+			return [a];
+		}),
+	);
+	change(home, to, (l) => moved.forEach((a) => l.asks.some((x) => x.key === a.key) || l.asks.push({ ...a })));
+	const missing = keys.map(String).filter((k) => !moved.some((a) => a.key === k));
+	return `moved ${moved.length} to ${to}${missing.length ? `; not live here: ${missing.join(", ")}` : ""}`;
+};
 
 // ---- By hand ----
 

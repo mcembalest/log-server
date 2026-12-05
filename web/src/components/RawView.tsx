@@ -8,6 +8,7 @@ import { Toggle } from "@/components/ui/toggle"
 import { Item } from "@/components/ui/item"
 import { cn } from "@/lib/utils"
 import { adopt, setView, useView } from "@/lib/view"
+import { ContextButton } from "@/components/ContextView"
 
 // ---- The choice, shared by every thread (view state, lib/view.ts, key "raw") ----
 const KEY = "raw"
@@ -173,11 +174,12 @@ export function RawLog({ base }: { base: string }) {
   )
 }
 
-// The strip above a thread: the toggle, right-aligned.
-export function RawBar({ before }: { before?: ReactNode } = {}) {
+// The strip above a thread: Context (with its url) and the Raw toggle, right-aligned.
+export function RawBar({ before, context }: { before?: ReactNode; context?: string } = {}) {
   return (
     <div className="flex justify-end px-3 pt-1.5">
       {before}
+      {context && <ContextButton url={context} />}
       <RawToggle />
     </div>
   )

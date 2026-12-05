@@ -785,7 +785,7 @@ export default function App() {
             {!mobile && !inWindow && <ExpandButton />}
           </div>
         </header>
-        <RawBar before={<PlainToggle />} />
+        <RawBar before={<PlainToggle />} context="/api/context" />
         {rawOn && <RawLog base="/api/raw" />}
         {!rawOn && <Region where="top" className={column} />}
         <ChatArea>
