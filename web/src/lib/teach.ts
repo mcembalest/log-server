@@ -1,5 +1,5 @@
-// How Log works (components/teach): one modal of diagram tabs, the whole and one per organ.
-// Every picture has the same three rows: what the user sees on top, who
+// How Log works (components/teach): one modal of diagram tabs, the whole and one per organ, completely faithful and
+// simple. Every picture has the same three rows: what the user sees on top, who
 // writes and reads in the middle, what it keeps at the bottom. Opened from anywhere with openTeach(topic)
 // (lib/modals), or by the link /#teach/<topic> (/#about is the Log tab). Kept tiny: it is in the main bundle, the
 // tabs' bodies are a lazy chunk. The labels live here so the tab bar shows at once.

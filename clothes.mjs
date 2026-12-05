@@ -1,5 +1,4 @@
-// Clothes.
-// How a thread looks is a document in its own
+// Clothes: threads are decoupled from the UIs they wear, and any thread can look different. How a thread looks is a document in its own
 // conversation, log.clothes, committed like its entries (pi-durable: "Everything a UI needs is committed state").
 // The view is a tailor: it renders whatever the document says, and today's look when it says nothing.
 //

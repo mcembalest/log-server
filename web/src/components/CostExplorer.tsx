@@ -31,7 +31,7 @@ import { fetchQ } from "@/components/Records"
 
 // A span's cost from the named views (usage/views.sql: cost-today for one New York day, cost-span for several). The
 // figure shown stays the chart's own (costhistory.mjs); it opens the view's rows only where the two agree to the cent,
-// since days still hold ledger-only compaction calls no row can show (the user decides what Lifetime means;
+// since older days still hold ledger-only compaction calls no row can show (the user decides what Lifetime means;
 // UI.md rule 14).
 const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ })
 function useSpan(from: number, to: number): { usd?: number; num: (children: ReactNode) => ReactNode } {

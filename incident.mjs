@@ -1,6 +1,5 @@
-// incident: a script-only tool that records a compaction incident as an entry of the calling conversation
-// Incidents are log.sqlite entries, never markdown or JSON files
-// one entry of kind log.incident,
+// incident: a script-only tool that records a compaction incident as an entry of the calling conversation.
+// Incidents are log.sqlite entries, never markdown or JSON files (a file is no system of record): one entry of kind log.incident,
 // data { what, entries, at }, where `entries` are the ids of the entries involved. A later view reads them.
 // `callers: ["tools"]`: codemode scripts call `await tools.incident({ what, entries })`; the model is never offered it.
 // The entry goes in as a write submission: placed at once when the thread is idle, else at its next boundary.

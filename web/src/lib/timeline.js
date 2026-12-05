@@ -10,7 +10,7 @@
 //   hovering a marker opens a small window by it with the picture, the date, every other column as-is (links live, in a
 //   new tab), and the rows it came from and led to; hovering one of those opens a popup of its own, nested; a click goes
 //   there. The pointer can move into a popup; leaving closes it. Touch: a tap opens it as a popin under the timeline;
-// - branches:
+// - branches (escape total order: branch in y, keep x as time):
 //   a column headed "From" names, per row, the earlier rows it came from, by their What (else Who), separated by ";".
 //   The first named is its parent: a row continues its parent's line when the parent is that line's latest row, else it
 //   starts a branch in the free lane nearest the parent's, joined to the parent by a curve; any others get a fainter
@@ -374,7 +374,7 @@ export function mountTimeline(host) {
   // Branched, a lane is as tall as it is near the focus in time: a lane whose rows are all far from it folds to its line,
   // so the tree starts short and grows as the reader scrolls into the years its lanes live in. The selected row's lane
   // stays open. Lane 0 is at the bottom; each lane's band (What, marks, line) hangs from its bottom.
-  // Mild and short: a folded
+  // Mild and short (a tall tree is hard to read on a phone): a folded
   // lane is a thin strip (its line and faint dots), heights ease, the open lanes together never take more than a share of
   // the screen (the least near fold first), and the whole tree only grows up to that (it never shrinks back as the
   // reader scrolls on).

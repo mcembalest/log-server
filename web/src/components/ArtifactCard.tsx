@@ -169,7 +169,7 @@ export const typeIcon = (type: ArtifactType) =>
 // delete, read) show only as their step.
 const CHANGES = new Set(["create", "update", "room"])
 // later: the tools of the turn's later messages. An artifact changed again later in the turn gets its one card there,
-// showing the newest version.
+// showing the newest version (not one card per update).
 export function ArtifactCards({ tools, later }: { tools?: Tool[]; later?: Tool[] }) {
   const { list, rooms, open } = useArtifacts()
   const seen = new Set<number>()

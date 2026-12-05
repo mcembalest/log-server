@@ -4,7 +4,7 @@
 // worker's cel live, the user's [todo <id>] messages, and "Work done": a row per job (cel, brief, when, its result line), then
 // the commits whose Todo: trailer names it (unlanded ones folded). Steering never edits the list: a gate's answer
 // or the text box sends an ordinary chat message as the user, tagged "[todo <id>] …", and log updates the list with its todo
-// tool. (No Do this next / Pause / Drop / Split / Edit row: the user, "Remove them".)
+// tool. (No Do this next / Pause / Drop / Split / Edit row.)
 // Safety (todos.mjs, events.mjs): a todo whose worker kept failing shows a quiet #ERR in its row and modal, with the why
 // and the attempts in the modal. Gates parked after
 // parkDays are listed under Parked, after the others, still answerable, and not counted.
@@ -261,8 +261,8 @@ function Messages({ messages, open }: { messages: Message[]; open: (id: number) 
   )
 }
 
-// A gate's detail is markdown; a thread may also write <details><summary>…</summary>…</details> for a section hidden by default.
-// react-markdown shows raw HTML as text and we add no rehype-raw, so each block becomes
+// A gate's detail is markdown; a thread may also write <details><summary>…</summary>…</details> for a section hidden by default
+// (shown raw, they read as tags). react-markdown shows raw HTML as text and we add no rehype-raw, so each block becomes
 // a Fold, the same collapsed section as the detail itself. Anything else HTML-shaped stays text.
 const DETAILS = /<details>\s*(?:<summary>([\s\S]*?)<\/summary>)?([\s\S]*?)<\/details>/g
 // Pictures in a detail are drawn for a 390px phone, so on a laptop they would fill the panel: there, at most half the screen high;

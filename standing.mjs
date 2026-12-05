@@ -24,8 +24,7 @@
 // A key's newest row (history 0) is its state: the standing asks are the keys whose newest row is live, the replaced
 // ones those whose newest row is replaced, each in the order of that row. Replacing an ask appends its replaced row.
 //
-// The ledger holds only the user's own words. Nothing is guessed at compaction (the Sonnet extraction that inferred lines
-// there was removed: 248 of 344 lines were never confirmed, and they dropped 13 of the 30 they reviewed).
+// The ledger holds only the user's own words. Nothing is guessed at compaction: inferred lines go mostly unconfirmed.
 //
 // Ask, don't guess: when it is unclear whether something the user says is standing or one-off, the
 // thread asks them at once with a one-tap Qcard ("Keep this for every version" / "Just this once"), or asks the thread a

@@ -549,8 +549,7 @@ function ReadersSee({ id, rec, onSaved }: { id: number; rec: ShareRec; onSaved: 
     </div>
   );
 }
-// Every note on the share, for the user whatever readers see (GET /api/share/<id>/notes
-// addendum): who, the block it's on (a tap closes the modal and scrolls the document there), the text, when, and Resolve /
+// Every note on the share, for the user whatever readers see (GET /api/share/<id>/notes): who, the block it's on (a tap closes the modal and scrolls the document there), the text, when, and Resolve /
 // Reopen (POST /api/share/<id>/notes/<noteId>). A resolved note is hidden from other readers on the share.
 type ShareNote = { id: string; block: { index: number; text: string }; text: string; at: number; who: string; resolved: { at: number; by: string } | null };
 const BLOCKS = "p,h1,h2,h3,h4,li,tr,img,pre,blockquote";

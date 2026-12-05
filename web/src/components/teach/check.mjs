@@ -39,12 +39,11 @@
 //    d, a point or a bend). And no picture breaks layout.mjs's lint: no line,
 //    and so no dot riding it, through a label's box or a name; no two lines crossing; no line with more than 2 bends;
 //    no bend on the main path; no wrap-around (a line turning back on itself), but a lifecycle's one-U back edge.
-// 9. Every edge has its evidence
-//    in graphs.ts each { from: … } line has a `// ev: …` comment right
+// 9. Every edge has its evidence (so no picture draws a flow that
+//    isn't there): in graphs.ts each { from: … } line has a `// ev: …` comment right
 //    above it, a code ref (file:symbol) for a mechanism, or a count (the user's log.user messages per thread, use taps, tool
 //    calls) for who talks to whom. Every file:symbol it names must exist and contain that symbol.
-// 10. Show, don't describe
-//    no graph has a title, and no node has a sub line over 3 words unless the node is mono (a real path or
+// 10. Show, don't describe: no graph has a title, and no node has a sub line over 3 words unless the node is mono (a real path or
 //    name), so nothing under a name explains it.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -65,6 +64,8 @@ const ORIGIN = process.env.LOG_ORIGIN ?? "http://localhost:4747"; // read-only G
 const NOT_DRAWN = {
 	"cost.mjs": "the compaction band and cache settings: inside pi-durable's box",
 	"organs.mjs": "the instance's names (organs, owner threads, local day): configuration, not a mover",
+	"clothes.mjs": "a thread's look (its garments): view state each thread writes for itself, not a mover",
+	"semantic.mjs": "the Meaning view's data: drawn inside the explorer, not in How Log works",
 	"compaction.mjs": "the compaction hook: inside pi-durable's box",
 	"incident.mjs": "the incident tool: one entry in log.sqlite per compaction incident",
 	"steer.mjs": "cuts a streaming answer short: part of the harness's model calls",

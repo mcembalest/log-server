@@ -1,5 +1,4 @@
-// One thread's path through meaning
-// built at his word 21:24). Every turn is embedded on this Mac (GET /api/explorer/semantic, explorer/semantic-work.mjs)
+// One thread's path through meaning, a universe to explore the inside of. Every turn is embedded on this Mac (GET /api/explorer/semantic, explorer/semantic-work.mjs)
 // and drawn on its region's own chart: the region's turns on their two main directions of meaning. The test with the
 // Math room found two timescales in how a thread moves (README in ~/Workers/explorer/semantic): it stays near one
 // topic for a few hours (2.6 h) and drifts to the next over days (5.4 d). So two charts on the same axes: the hours

@@ -1,5 +1,4 @@
-// The explorer over time.
-// Marey's train schedule (Tufte, VDQI): each thread
+// The explorer over time: the worldline of Log's motion. Marey's train schedule (Tufte, VDQI): each thread
 // and store is a lane, top to bottom in the explorer's own order (up = purpose; Explorer's ordered), time runs left to
 // right, and each real move is a hairline from its sender's lane to its receiver's at its moment, ending in a tick on
 // the receiver, so a lane's worldline is the string of what reached it. Colour is where a move started
@@ -16,8 +15,7 @@ const DAY = 24 * HOUR
 const LABEL = 112 // the names' column, outside the scroller
 const SUB = 15 // a row inside an open lane
 
-// Inside a lane
-// explorer-universe gate, 10:02): tapping a name opens its lane in place into rows on the same time axis, from Usage's
+// Inside a lane: tapping a name opens its lane in place into rows on the same time axis, from Usage's
 // views. A thread: its model calls and tool calls (model-waits, tool-waits). The cels: each job, set to end (job-spans),
 // stacked so none overlap. Zoom in and the bars name themselves; tap one and it opens its records (#q) or its todo.
 type Bar = { at: number; secs: number; what: string; tone: "model" | "tool" | "job"; open: () => void }

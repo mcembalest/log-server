@@ -1,4 +1,5 @@
-// The kit every How Log works picture is drawn with
+// The kit every How Log works picture is drawn with: completely faithful and simple, each organ's system in motion,
+// in Tufte's spirit.
 //
 // Each organ is its own picture, in its own shape. Up is purpose: the user on top. Words sit on the page: names, and a word or
 // two on a line only where a reader would otherwise guess. No boxes, fills, bands or row labels; containment is position

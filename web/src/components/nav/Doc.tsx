@@ -2,7 +2,7 @@
 // right, a thread left (components/nav/Thread), streamed like an artifact's (ArtifactCard's follow).
 // - A memory topic ("memory:<topic>", a row of log.sqlite's memory table): beside the Memory thread, at the last message
 //   that names it, the composer started with its name; the topic itself is MemoryTopic's view, with its Edit.
-// - A Library item opens alone (FileViewer, full width). Its
+// - A Library item opens alone (FileViewer, full width; no thread forced beside his reading). Its
 //   Threads button opens it here, beside a thread that mentions it (GET /api/mentions), at its latest mention, with a
 //   picker of the other threads and their counts, and Hide thread to go back to reading alone. The main chat can't
 //   stream beside (it is the view behind every modal), so in the picker it closes the modals and shows its latest

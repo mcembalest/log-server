@@ -1,5 +1,4 @@
-// Readers' notes on a shared artifact, in Log's own view of it.
-// Every note on the share (GET /api/share/<id>/notes, all of
+// Readers' notes on a shared artifact, in Log's own view of it, the artifact editor. Every note on the share (GET /api/share/<id>/notes, all of
 // them, whatever readers see), in small grey text under the block it was left on, with the reader's name and Resolve /
 // Reopen (POST /api/share/<id>/notes/<noteId>). A block is found by its text, as the share page finds it
 // (share/feedback-ui.js paint), so a note follows its block across versions; a note whose block is gone goes in a short

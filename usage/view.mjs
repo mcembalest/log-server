@@ -1,4 +1,4 @@
-// Run a named view from usage/views.sql over log.sqlite, read-only.
+// Run a named view from usage/views.sql over log.sqlite, read-only (numbers as views, records one query away).
 // node usage/view.mjs <name> [--rows] [--day YYYY-MM-DD, default today] [--thread N] [--todo ID] [--from ms] [--to ms] [--json]
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";

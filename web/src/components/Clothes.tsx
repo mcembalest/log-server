@@ -1,5 +1,4 @@
-// The tailor.
-// A thread's look is a document in its conversation (clothes.mjs, log.clothes); this
+// The tailor: any thread can look different, threads decoupled from the UIs they wear. A thread's look is a document in its conversation (clothes.mjs, log.clothes); this
 // renders whatever it says, and today's look when it says nothing. A view asks useWear(thread) once, then places:
 //   <Dress>      the thread's root: theme and css, scoped to it, and the full-screen garments
 //   <Region>     the top or bottom garments, where the view puts them

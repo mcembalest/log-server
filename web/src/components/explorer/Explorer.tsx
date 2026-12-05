@@ -1,5 +1,4 @@
-// The Log explorer
-// (picture approved at a gate). One week of Log from GET /api/explorer (lib/explorer), drawn as one line:
+// The Log explorer: the whole system in one interactive view, and its inner movements. One week of Log from GET /api/explorer (lib/explorer), drawn as one line:
 // the log server, through which every message, tell, event and write passes. Minds (the user and the threads) hang on its
 // left, top to bottom by purpose; things (the clock, listeners, cels, the stores) on its right. ELK lays it out
 // (layered, three partitions, the server a node whose ports are the stubs, in order); nothing is placed by hand.

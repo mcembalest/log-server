@@ -28,8 +28,8 @@ hr{border:0;border-top:1px solid #ccc;margin:18pt 0}a{color:#2563eb;text-decorat
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // Per-artifact cuts for the short version, in log_state "pdf" (state.mjs): {"<id>": {"shortDrop": [["from line", "to line"]]}}
-// drops from the line equal to "from" up to, not including, the line equal to "to".
-// A cut whose lines aren't found does nothing.
+// drops from the line equal to "from" up to, not including, the line equal to "to" (say, the author's
+// description of problems and goal, left out of the short version). A cut whose lines aren't found does nothing.
 const cutsOf = (home, id) => {
 	try {
 		return getDoc("pdf", {}, home)[id] ?? {};

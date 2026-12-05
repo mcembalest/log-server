@@ -1,4 +1,4 @@
--- Log's numbers as views.
+-- Log's numbers as views: the records behind every number are an effortless query.
 -- Each number is a named query over log.sqlite, read-only, with its rows one query away; no stored copies, no schema change.
 -- Every row that is an entry carries its id as `e`. Served as GET /api/q/<name>?day=&rows=1.
 -- Run: node usage/view.mjs <name> [--rows] [--day YYYY-MM-DD]. Params :from and :to are ms (a New York day, today by default). log.sqlite is attached read-only;

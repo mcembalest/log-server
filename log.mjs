@@ -203,7 +203,7 @@ process.on("uncaughtException", (e) => {
 });
 const piDir = `${homedir()}/.pi/agent`;
 const authPath = `${piDir}/auth.json`;
-// The models the view's toggle offers, by the alias it shows. Neon is Gemini 4 Neon
+// The models the view's toggle offers, by the alias it shows ("Opus or Neon"). Neon is Gemini 4 Neon
 // through the Antigravity CLI (agy.mjs): its effort level and its plan (his AI Pro sign-in or his paid Gemini key, the
 // contact card's "Neon runs on") are in log_state "neon" (state.mjs), read at each turn, so not part of the stored model.
 const MODELS = {
@@ -1071,7 +1071,7 @@ const todoDetail = todoView({ todos: () => todos, messages: () => messages, thre
 const jobsView = handleJobs(jobStore);
 // The job behind a commit (its Job trailer): GET /api/why/<repo>/<commit>, what `rexcel why` prints, as JSON.
 const whyView = handleWhy(home);
-// The Todos memo thread (the Todos thread, in the Log room) keeps the user's one list and gets the daily todo notes.
+// The Todos memo thread (in the Log room) keeps the user's one list and gets the daily todo notes.
 const TODOS_THREAD = ORGANS.todos ?? MAIN;
 sharedList.root = root.id;
 for (const id of ORGAN_THREADS) sharedList.threads.add(id); // the organ threads and the Log room write the same shared list
@@ -1316,11 +1316,10 @@ const serve = async (req, res) => {
 			return json(req, res, { content, entry: draft.entry });
 		}
 		// The user's word on a todo ([todo <id>] …, from a gate's buttons or the todo modal) goes to the Todos thread, which keeps
-		// their list.
-		// The thread gets the todo as it stands, acts, and tells the main chat if needed.
+		// their list (an approval is not a main-chat message when todos have their own thread). The thread gets the todo as it stands, acts, and tells the main chat if needed.
 		const tagged = /^\[todo ([^\]\s]+)\]/.exec(input);
 		const said = tagged && input.slice(tagged[0].length).trim();
-		// Timed: the user saw todo buttons hang at a tap; a slow one is logged so the cause shows next time.
+		// Timed: a slow tap is logged so the cause shows next time.
 		const t0 = Date.now();
 		if (tagged && (await todoWord(tagged[1], said, draft, { mark: !!said && !via }))) {
 			if (Date.now() - t0 > 400) console.log(`log: slow todo tap ${tagged[1]}: ${Date.now() - t0} ms`);
@@ -1383,7 +1382,7 @@ const serve = async (req, res) => {
 		const since = Number(url.searchParams.get("since")) || undefined;
 		return json(req, res, quotaReport({ home, prices: NEON_KEY_PRICES, since, ...(since && { claudeCode: claudeCodeCalls({ since }) }) }));
 	}
-	// Numbers as views (usage/views.sql, usage/view.mjs): GET /api/q/<name>
+	// Numbers as views (usage/views.sql, usage/view.mjs; the records behind every number): GET /api/q/<name>
 	// ?day=YYYY-MM-DD (default today, local) &rows=1 → { value, sql, rowsView, rowsSql, rows }. Read-only, in a child so a
 	// 0.4 s query never blocks the server.
 	if (url.pathname.startsWith("/api/q/")) {

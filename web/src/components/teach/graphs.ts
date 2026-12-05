@@ -1,11 +1,9 @@
 // How Log works' pictures as graphs: names, the real flows between them, and the order things travel them. No
 // coordinates: ELK lays every picture out (./layout.mjs writes ./layout.json, check.mjs fails if it is stale or if a
-// picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes (the user: "it
-// seems we are hand-rolling sloppy stuff manually instead of reaching for proper diagram software"; UI.md: "ELK
-// computes positions and edge routes").
+// picture carries a hand-written coordinate), and ./Diagram.tsx draws ELK's boxes and routes: proper diagram
+// software, nothing hand-rolled.
 //
-// Show, don't describe (the user: "remove the optional claudey text from the diagrams, i want them to show
-// rather than describe"): a picture is names, plain verbs on its edges, and the
+// Show, don't describe: a picture is names, plain verbs on its edges, and the
 // motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
 // result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
 // sense, fix its names and edges. Up is purpose: the user is the first partition, on top. An edge is a real flow, in its
@@ -98,13 +96,13 @@ const log: Graph = {
     { id: "workers", name: "Workers", topic: "workers", p: 3 },
   ],
   edges: [
-    // ev: log.mjs:userInput; the user's log.user messages: main chat 178 (every other thread 41 or fewer)
+    // ev: log.mjs:userInput; most of the user's messages go to the main chat (a count of log.user entries per thread)
     { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "ref", plain: true },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "memory", plain: true },
-    // ev: log.mjs#rexcel (the user: a thread sets its own job, only for long or parallel work, and lands it); job notes back to the setter: log.mjs:deliver
+    // ev: log.mjs#rexcel (a thread sets its own job, only for long or parallel work, and lands it); job notes back to the setter: log.mjs:deliver
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
     // ev: todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
@@ -152,7 +150,7 @@ const ref: Graph = {
 const memory: Graph = {
   id: "memory",
   label:
-    "Left to right: the user opens the Memory window, which edits and pins topics, rows of log.sqlite. Each turn a thread has in mind, in order, after the prompt: pinned topics, from the memory and pins tables; standing asks, from standing; keys, as they are; the compaction and the recent entries, from entries. A thread writes back into entries.",
+    "Left to right: the user opens the Memory window, which edits and pins topics, rows of log.sqlite. Each turn a thread has in mind, in order, after the prompt: pinned topics, from the memory and pins tables; standing asks, from standing; keys, as they are; the compaction and the recent entries, from entries; with each message of the user's, recall: the topic paragraphs and their past messages nearest in meaning. A thread writes back into entries.",
   dir: "RIGHT",
   // Where a table and what's in mind share a name (keys), it is one name; a line only where the names differ.
   nodes: [
@@ -171,6 +169,7 @@ const memory: Graph = {
     { id: "keys", name: "keys", mono: true, part: "memory/keys", p: 3 },
     { id: "m-compaction", name: "the compaction", part: "memory/summary", p: 3 },
     { id: "m-entries", name: "recent entries", part: "memory/compaction", p: 3 },
+    { id: "m-recall", name: "recall", part: "memory/recall", p: 3 },
   ],
   edges: [
     // ev: memory.mjs:pinnedSection (log.mjs section "pinned")
@@ -185,6 +184,10 @@ const memory: Graph = {
     { from: "entries", to: "m-entries", trip: 4 },
     // ev: every thread's turn writes its entries to log.sqlite: log.mjs:commit
     { from: "thread", to: "entries", part: "memory/facts", trip: 5 },
+    // ev: recall.mjs:openRecall indexes unpinned topics by paragraph; log.mjs:recalled adds them to the user's message
+    { from: "memory", to: "m-recall", part: "memory/recall", trip: 4 },
+    // ev: recall.mjs:openRecall indexes the user's own log.user entries from before the thread's last compaction
+    { from: "entries", to: "m-recall", part: "memory/recall", trip: 4 },
     // ev: use taps: open memory 18
     { from: "max", to: "view", part: "memory/max", trip: 6 },
     // ev: memory.mjs:handleMemory
@@ -297,7 +300,7 @@ const workers: Graph = {
   // The fewest true lines, none round the outside: down the middle the ask becomes a commit on main; log beside the
   // cel it follows, its record under it.
   // The user isn't here: the job comes from a thread, and its results reach them through that thread. The Workers thread,
-  // which only tidies the sheet since the user's call that threads set their own jobs, is one tap away (workers/notes), not drawn.
+  // which only tidies the sheet now that threads set their own jobs, is one tap away (workers/notes), not drawn.
   nodes: [
     { id: "asker", name: "a thread", part: "workers/asker", p: 0 },
     { id: "macros", name: "~/.log/macros", mono: true, size: SIZE.small, part: "workers/macros", p: 2 },
@@ -308,7 +311,7 @@ const workers: Graph = {
     { id: "main", name: "main", mono: true, size: SIZE.small, part: "workers/land", p: 5 },
   ],
   edges: [
-    // ev: rexcel:set_formula; log.mjs#rexcel (the user: the thread holding the context sets its own job)
+    // ev: rexcel:set_formula; log.mjs#rexcel (the thread holding the context sets its own job)
     { from: "asker", to: "macros", label: "sets", straight: true, part: "workers/set", trip: 2 },
     // ev: workers/engine.lua:settled
     { from: "macros", to: "cel", label: "runs", straight: true, part: "workers/runs", trip: 3 },
@@ -423,7 +426,7 @@ const ui: Graph = {
   edges: [
     // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user writes to the UI thread directly rarely, if ever
     { from: "max", to: "thread", label: "yes, on a gate", straight: true, part: "todos/gate", trip: 1 },
-    // ev: log.mjs#rexcel (the user: threads edit, test and commit their own work); the UI thread's own commits
+    // ev: log.mjs#rexcel (threads edit, test and commit their own work); the UI thread's own commits
     { from: "thread", to: "web", label: "commits", straight: true, part: "ui/web", trip: 2 },
     // ev: web/src/components/Modal.tsx:Dialog
     { from: "web", to: "mac", part: "ui/web", trip: 4 },

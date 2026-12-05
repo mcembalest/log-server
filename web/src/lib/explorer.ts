@@ -87,7 +87,7 @@ export function buckets(data: XData, id: string, n: number) {
   return b
 }
 
-// Where each move started. Traced, not recorded: entries don't name their
+// Where each move started (how autonomous the threads are). Traced, not recorded: entries don't name their
 // cause, so a move takes the origin of the last move that reached its sender (within TRACE), and a job's notes take
 // the job's. max: the user asked, directly or down a chain from their ask. own: Log started it itself (a daily round, a
 // listener, a server notice) and what that set going. unknown: nothing traceable reached the sender before it.

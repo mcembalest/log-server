@@ -193,7 +193,7 @@ export const briefCommit = (run, base, { name, bytes }, job) => {
 	if (!c.ok) return { why: `commit-tree: ${c.err}` };
 	return { sha: c.out };
 };
-// rexcel move-briefs: the briefs still in ~/Code/log/briefs go to
+// rexcel move-briefs: the briefs still in ~/Code/log/briefs (one step after the land) go to
 // ~/Workers/briefs. Regular files only (a symlink or folder is left, and said); one not in git moves, one git has is
 // copied (git's record stays, read-only to every container); a name taken by other bytes keeps both (code-X). Never
 // leaves a symlink. Returns lines.

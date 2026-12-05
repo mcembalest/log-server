@@ -1,5 +1,4 @@
-// How Log works, the Explorer tab: the whole system this week, live, and its inner movements (the user; picture approved
-// at a gate). Drawn from real data, laid out by ELK at run time: components/explorer/Explorer. Over
+// How Log works, the Explorer tab: the whole system this week, live, and its inner movements. Drawn from real data, laid out by ELK at run time: components/explorer/Explorer. Over
 // time: the same lanes as a worldline, a day or the week (components/explorer/Worldline).
 // Meaning: one thread's path through meaning, zooming into regions (components/explorer/Meaning).
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"

@@ -14,7 +14,7 @@
 // an artifact's iframe never reach this document.
 //
 // A page run by automation (navigator.webdriver, true in a headless Chrome) records
-// nothing: such pages posted 3,021 events filed as the user.
+// nothing (else a test run's thousands of events are filed as the user's).
 //
 // Losing events is fine: they go every 5 s or when the view is hidden, by sendBeacon (fetch keepalive without it), and
 // nothing waits on them.

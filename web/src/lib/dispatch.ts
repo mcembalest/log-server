@@ -1,6 +1,6 @@
 // "Something's wrong" from any screen: the user's words, plus where they were, go to the thread
 // that owns the screen, which answers them and passes it to the Log room when it isn't theirs or spans systems
-// (the user, gate dispatch). Every report but the main chat's also goes to the
+// (the screen's owner first). Every report but the main chat's also goes to the
 // Log room as a one-line copy, so it can watch for repeats and drift; it does not route.
 //
 // The routing map lives here and only here: a lookup by the top modal's kind, never a judgment. The server (POST

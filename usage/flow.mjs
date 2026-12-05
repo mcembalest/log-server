@@ -186,7 +186,7 @@ export const triggers = (data, now, png) => {
 			notes.push(`Flow trigger: talk-triggered turns cost ${usd(tc)} of ${usd(all)} thread spend over the last 7 days (${Math.round((100 * tc) / all)}%, ${usd(tc / 7)} a day; trigger over $60 a day, or over 1.5× the ${usd(pc)} (${usd(pc / 7)} a day) of the 7 days before). ${tk.length} turns, ${fo} folded. Top pair: ${pair}, ${usd(pv)}.` + tail);
 		}
 	}
-	// 7. Daily-round wakes: a thread whose wakes over the last 7 days cost over $2 and all ended
+	// 7. Daily-round wakes (watched, not capped): a thread whose wakes over the last 7 days cost over $2 and all ended
 	// folded ("·"), i.e. it keeps paying to find nothing to do. The note also gives all wakes' cost.
 	{
 		const ws = win(data.turns, w0, today).filter((x) => x.wake);

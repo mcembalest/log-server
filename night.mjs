@@ -1,7 +1,7 @@
 // The night's fixed routine. At one local time (config `routine`, default 23:30) the server sets the routine's jobs
 // as ordinary jobs, the way any thread would (`rexcel set` with a brief and a todo); there is no AI planning step, no
-// Tonight card, no hourly ticks and no morning note.
-// The jobs are listed in ROUTINE below or in the config's `jobs`; their reports go to each todo's
+// Tonight card, no hourly ticks and no morning note: a fixed
+// routine, no card. The jobs are listed in ROUTINE below or in the config's `jobs`; their reports go to each todo's
 // owner as usual. NIGHT.md keeps the rule for what may run unattended.
 // Config: log_state "night" ({ routine, enabled, beside, jobs }; `node state.mjs set night '<json>'`). State:
 // log_state "night-state": { last (the

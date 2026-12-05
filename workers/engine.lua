@@ -130,8 +130,8 @@ local function mac_agent()
   return AGENT
 end
 -- CODEMODE-END
--- The model a worker agent starts on unless its formula asks for another (`rexcel set --model`): Sonnet (the waste audit,
--- analysis/waste-audit/REPORT.md §1). Passed as AGENT's --model, never through ~/.claude/settings.json or
+-- The model a worker agent starts on unless its formula asks for another (`rexcel set --model`): Sonnet (cheaper, and
+-- enough for most jobs). Passed as AGENT's --model, never through ~/.claude/settings.json or
 -- /model, which would change the user's own sessions too.
 local MODEL = rex.args.model or "sonnet"
 local BOOT = tonumber(rex.args.boot) or 8 -- seconds an agent that reports no status gets to start

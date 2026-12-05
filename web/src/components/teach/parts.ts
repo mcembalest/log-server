@@ -407,6 +407,20 @@ export const PARTS: Part[] = [
     links: [{ file: "memory.mjs", sym: "pinnedSection", does: "the pinned topics, every turn" }, { file: "memtable.mjs", sym: "memoryTool", does: "tools.memory" }, { part: "memory/table" }],
   },
   {
+    id: "memory/recall",
+    name: "recall",
+    sub: "what rides along with the user's message",
+    lines: [
+      "With each message of the user's, the unpinned topic paragraphs and past messages of their nearest in meaning ride along, each with its source.",
+      "Local embeddings, about 35 ms, free; in the message, not the prompt, so the cache holds. On in the threads listed in ~/.log/recall.json.",
+    ],
+    links: [
+      { file: "recall.mjs", sym: "openRecall", does: "the index and the search" },
+      { file: "log.mjs", sym: "recalled", does: "adds it to the user's message" },
+      { commit: "974b6df", subject: "Recall" },
+    ],
+  },
+  {
     id: "memory/table",
     name: "memory",
     sub: "a table in log.sqlite",
@@ -880,7 +894,7 @@ export const PARTS: Part[] = [
     id: "usage/view",
     name: "Usage",
     sub: "Today · Lifetime · Workers",
-    lines: ["It opens on today, one bar per hour (an hour opens its minutes), the total tappable to the rows it adds up; Lifetime, a toggle away, is every week, day or hour since the first message, with the moments that explain the jumps. Causes wait in a collapsed section."],
+    lines: ["It opens on today: one bar per hour, an hour opens its minutes, and the total opens the rows it adds up.", "Lifetime, a toggle away, is every week, day or hour since the first message, with the moments that explain the jumps."],
     links: [{ file: "web/src/components/CostExplorer.tsx", sym: "CostModal", does: "the window" }, { file: "costhistory.mjs", sym: "dailyCost", does: "its numbers" }, { part: "usage/causes" }, { part: "usage/pills" }, { part: "usage/gate" }],
   },
   {

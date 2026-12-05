@@ -1,4 +1,4 @@
-// The records behind a number (#q/<name>/<day>).
+// The records behind a number (#q/<name>/<day>), one effortless query away.
 // A named query from usage/views.sql, run read-only by GET /api/q/<name>: its value (one number or
 // a small table), the rows it adds up (each opens its entry, as stored), and the SQL underneath. Datasette's pattern:
 // every figure links to its rows and its query.
