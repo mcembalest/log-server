@@ -1,4 +1,4 @@
-// CDP checks for the history timeline (briefs/BRIEF-history-timeline.md, lib/timeline.js), in headless Chrome at 1280 and
+// CDP checks for the history timeline (lib/timeline.js), in headless Chrome at 1280 and
 // 390 px. The share: scripts/fixtures/timeline.md and two variants (a "~1677" row with no picture plus an extra column; only
 // two rows) are built with share/build.mjs against a stub server and served locally. The viewer (when a vite dev server is
 // given, e.g. http://localhost:5199 proxying a live log): artifact 107736 is opened with its History table wrapped in
@@ -206,7 +206,7 @@ try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   }
 
-  // The labels above the axis (briefs/BRIEF-timeline-what.md): present, plain text, in step with the names below as the focus
+  // The labels above the axis: present, plain text, in step with the names below as the focus
   // moves, never overlapping each other or a picture. col: the cell index whose text they show.
   async function whatChecks(name, rowsWanted, col) {
     await ev(`__T.scrollIntoView({ block: "start" })`)

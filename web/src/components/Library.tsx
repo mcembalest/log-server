@@ -25,11 +25,12 @@ import { fileUrl } from "@/lib/files"
 import { adopt, useView } from "@/lib/view"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Item as UiItem } from "@/components/ui/item"
+import { LIBRARY } from "@/lib/modals"
 
 type Entry = { name: string; dir: boolean; mtime: number }
 export type Item = { path: string; title: string; authors?: string; people?: string[]; year?: string; section: string; note?: string; others: string[]; annotated?: string; t: number }
 
-const ROOT = "~/Ref"
+const ROOT = LIBRARY
 const dir = async (path: string): Promise<Entry[]> => {
   const r = await fetch(`/api/dir?path=${encodeURIComponent(path)}`)
   return r.ok ? ((await r.json()).entries ?? []) : []

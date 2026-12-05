@@ -66,7 +66,7 @@ export const costMark = (n?: number): string | null => {
   return unit.repeat(k)
 }
 
-// ---- Acknowledged ! (briefs/BRIEF-cost-ack.md) ----
+// ---- Acknowledged ! ----
 // The user acknowledges a row's ! from its popover (components/CostAlert) or by answering its todo's "Still worth it?" gate.
 // Held on the server (GET /api/cost/acks, POST /api/cost/ack; costhistory.mjs), so every client agrees: refetched every
 // 15 s while a ! is on screen and whenever the page comes back into view. It shows again at the next $100 above the

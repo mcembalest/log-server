@@ -1,5 +1,5 @@
 // The Todos system: the list (its top-bar icon, #todos), grouped by whose move it is (Your move, Log's move with
-// each item's live line, Someday folded; done folded into Done today and a Logbook; briefs/BRIEF-todo-design.md), and one todo's own modal (#todo/<id>): what
+// each item's live line, Someday folded; done folded into Done today and a Logbook), and one todo's own modal (#todo/<id>): what
 // was done (log's outcome line) first, then the gate (the question; the buttons from the gate's record; then, under a quiet "written by a thread" rule, the thread's why and options, folded, with no live blocks: briefs/BRIEF-origin-split-3.md), its status and next step, its sub-todos (each a modal stacked on it), its
 // worker's cel live, the user's [todo <id>] messages, and "Work done": a row per job (cel, brief, when, its result line), then
 // the commits whose Todo: trailer names it (unlanded ones folded). Steering never edits the list: a gate's answer
@@ -8,7 +8,7 @@
 // Safety (todos.mjs, events.mjs): a todo whose worker kept failing shows a quiet #ERR in its row and modal, with the why
 // and the attempts in the modal. Gates parked after
 // parkDays are listed under Parked, after the others, still answerable, and not counted.
-// A tap shows at once (briefs/BRIEF-todo-ack.md): the server writes the user's word onto the todo as `pending` the moment
+// A tap shows at once: the server writes the user's word onto the todo as `pending` the moment
 // it gets it, and the Todos thread's next write clears it. A pending gate no longer waits on them (not amber, not
 // counted); its row shows a spinner in place of its mark and "✓ X · time · being handled", the same line the
 // modal shows. Left 30 min, it turns into `unhandled` ("not handled") and the gate waits on him again.
@@ -70,7 +70,7 @@ export type Todo = {
   created?: number
   done?: number
   touched?: number // when it last changed (server-held)
-  // briefs/BRIEF-todo-cost.md: the "Still worth it?" gate the server opens at $100 (once) and at a cap
+  // the "Still worth it?" gate the server opens at $100 (once) and at a cap
   costAlertAt?: number // when the $100 gate opened (server-held; never twice)
   costGate?: boolean // this gate is the cost gate
   cap?: number // dollars: after "Cap at $N", gates again when the cost reaches it
@@ -278,7 +278,7 @@ function DetailImg({ src, alt }: { src?: string; alt?: string }) {
   )
 }
 
-// No live blocks here (briefs/BRIEF-origin-split-3.md): a ```live fence in a gate's or todo's detail is plain code, never a
+// No live blocks here: a ```live fence in a gate's or todo's detail is plain code, never a
 // frame, so nothing a thread wrote can run, grow or lie over the gate. Qcards stay in chat replies and artifacts.
 function Detail({ text, md, id }: { text: string; md: MarkdownSetup; id: string }) {
   const out: React.ReactNode[] = []
@@ -378,7 +378,7 @@ function Body({ todo, todos, live, md, mobile, send, jump, close }: { todo: Todo
     // The server marks the todo pending at once, so the list itself shows the tap; a toast only when it failed.
     const r = await send(`${tag} ${s}`).catch(() => undefined)
     if (!(r instanceof Response && r.ok)) toast.error("Not sent")
-    // Answering "Still worth it?" with Keep going or Cap acknowledges the todo's ! too (briefs/BRIEF-cost-ack.md).
+    // Answering "Still worth it?" with Keep going or Cap acknowledges the todo's ! too.
     else if (todo.costGate && /^(Keep going|Cap at)/.test(s) && costs[todo.id]) void ackCost(costKey("todo", todo.id), costs[todo.id])
     return r
   }
@@ -614,7 +614,7 @@ function Review({ gate, todos, big, send }: { gate: Todo; todos: Todo[]; big?: s
 // Ones they have just answered (pending) don't wait on them: they sit with Log's move.
 export const gatesOf = (todos: Todo[]) => todos.filter((t) => t.gate && t.status !== "done" && !t.parked && !t.pending)
 
-// ---- The list's groups (briefs/BRIEF-todo-design.md) ----
+// ---- The list's groups ----
 // Waiting on you: open gates and items whose move is the user's (who: "max"), due dates first, soonest first.
 // log is on it: active items, each with its live line. Next: pending items with a next step, touched in the last
 // 3 days. Quiet: pending with no next step, or

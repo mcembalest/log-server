@@ -1,7 +1,7 @@
 // The Artifacts tab: the user's documents, each with its own thread, homed in one room. Drawn as the original did (7fd4d8d^
 // threads.tsx): rooms nested from the main chat down, now by indent and a hairline home tree instead of boxes. From the
 // code at HEAD:
-// - Every artifact and room has one home room (a66fd61: references and co-owners cut), so homes make a tree from the
+// - Every artifact and room has one home room, so homes make a tree from the
 //   main chat (artifacts.mjs; components/ArtifactView.tsx shows it).
 // - An artifact's thread writes its versions with the artifact tool (artifactTool); every version is kept with its
 //   writer (rexcel.artifact); the user talks to the thread, or saves a version themselves (httpWriter { kind: "max" }).

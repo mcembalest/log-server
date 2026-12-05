@@ -19,7 +19,7 @@
 // 4. No line numbers in prose (log.mjs:533 drifts); cite a part's file#symbol instead.
 // 5. Nothing new left out: every module log.mjs runs (its ./ imports and children, followed) and every loaded
 //    local.log.log.* launchd job is named in the pictures or their parts, or listed below with the reason.
-// 6. Pictures only, depth in part modals (briefs/BRIEF-explainers.md, briefs/BRIEF-organ-diagrams-show.md; data in
+// 6. Pictures only, depth in part modals (data in
 //    teach/parts.ts):
 //    - every tab's lesson draws only <Surface> and its pictures: no caption, hint, paragraph, code block, step or list
 //      of files;
@@ -33,17 +33,17 @@
 //    defined in that spec (default "job"), and a spec marked `all` has every action of its Next drawn or linked
 //    ({ file: spec, sym: action }) from a part a picture reaches, so a lifecycle can't drift from the spec or lose an
 //    action (the side ones, Tap, Expire …, live in the part modals, not on the picture).
-// 8. Laid out by ELK, never by hand (UI.md Diagrams 4; briefs/BRIEF-organ-diagrams-elk.md): layout.json is exactly what
+// 8. Laid out by ELK, never by hand (UI.md Diagrams 4): layout.json is exactly what
 //    layout.mjs computes from graphs.ts now (else it is stale), no layout is wider than the frame, every tab draws its
 //    pictures only through <Diagram id>, and no tab file or graph carries a coordinate (an x/y/width/height, a path's
-//    d, a point or a bend). And no picture breaks layout.mjs's lint (briefs/BRIEF-organ-diagrams-elk-2.md): no line,
+//    d, a point or a bend). And no picture breaks layout.mjs's lint: no line,
 //    and so no dot riding it, through a label's box or a name; no two lines crossing; no line with more than 2 bends;
 //    no bend on the main path; no wrap-around (a line turning back on itself), but a lifecycle's one-U back edge.
-// 9. Every edge has its evidence (briefs/BRIEF-organ-diagrams-elk-3.md)
+// 9. Every edge has its evidence
 //    in graphs.ts each { from: … } line has a `// ev: …` comment right
 //    above it, a code ref (file:symbol) for a mechanism, or a count (the user's log.user messages per thread, use taps, tool
 //    calls) for who talks to whom. Every file:symbol it names must exist and contain that symbol.
-// 10. Show, don't describe (briefs/BRIEF-organ-diagrams-show.md)
+// 10. Show, don't describe
 //    no graph has a title, and no node has a sub line over 3 words unless the node is mono (a real path or
 //    name), so nothing under a name explains it.
 import { execFileSync } from "node:child_process";

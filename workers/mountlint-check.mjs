@@ -1,4 +1,4 @@
-// The safegit mount lint (BRIEF-safegit-8, -9; the one part of the old safegit bench BRIEF-bench-delete kept): no Mac
+// The safegit mount lint (the one part of the old safegit bench BRIEF-bench-delete kept): no Mac
 // git checkout, merge, reset, read-tree -u or checkout-index
 // (nor any other git that writes a work tree) targets a tree a container can write. Both sides are read from the code:
 //   - what containers write: the rw mounts of every container kind, from the code that builds them, not restated here:
@@ -139,7 +139,7 @@ const jobRw = (home, logHome, bin, { id, worktree, brief, checks, wtRoot, name, 
 	return { rw: all.filter((x) => x.mode === "rw"), all, own: [real(worktree), real(gitDir)], ctx: { logHome, job: JSON.parse(readFileSync(rec, "utf8")) }, wtRoot };
 };
 
-// A data-repo job (BRIEF-safegit-9): workers/contained on a record whose --cwd is a folder of ~/Artifacts (jobs.mjs
+// A data-repo job: workers/contained on a record whose --cwd is a folder of ~/Artifacts (jobs.mjs
 // dataCwd makes its data, as rexcel set does).
 const dataJobRw = async (home, logHome, bin, { id, cwd }) => {
 	const { dataCwd } = await import(join(R, "workers/jobs.mjs"));
@@ -178,7 +178,7 @@ const buildCtx = (home, bin) => {
 	const ctx = run[run.length - 1];
 	return { rw: [], all: [{ mode: "ro", src: ctx, dst: "(build context)", kind: "image build" }], ctx: {} };
 };
-// ---- The parent walk and the fixed list (BRIEF-safegit-10) ----
+// ---- The parent walk and the fixed list ----
 // kinds: [{ kind (mountlist's), all: [{ mode, src, kind }], ctx }]. Every source's every parent, up to /, must be outside
 // every rw mount of every kind; every source must pass mountlist's check for its kind.
 const walk = async (kinds) => {
@@ -335,7 +335,7 @@ if (mode === "fixture") {
 	const job = jobRw(home, logHome, bin, { id: `20990101-000000-.${process.pid}`, worktree: join(jobIn ?? wtRoot, `log-20990101-000000-.${process.pid}`), brief: join(home, "Workers/briefs/BRIEF-lint.md"), wtRoot: jobIn, extra });
 	const chk = jobRw(home, logHome, bin, { id: `20990101-000001-.${process.pid}`, worktree: join(wtRoot, `log-20990101-000001-.${process.pid}`), brief: join(home, "Workers/briefs/BRIEF-lint.md"), checks: "1.0" });
 	const dj = await dataJobRw(home, logHome, bin, { id: `20990101-000002-.${process.pid}`, cwd: join(home, "Artifacts", "Log") });
-	// A night routine job (BRIEF-night-stack-2): its brief in the Mac-only <log home>/vetdb/<night>/<name>, which it
+	// A night routine job: its brief in the Mac-only <log home>/vetdb/<night>/<name>, which it
 	// mounts read-only at /vetdb. The walk below checks no container's rw mount is at or above that folder.
 	const vdir = join(logHome, "vetdb", "2099-01-01", "vet-code");
 	mkdirSync(vdir, { recursive: true });
@@ -383,9 +383,9 @@ if (mode === "fixture") {
 	const stand = rw.map((x) => ({ ...x, mode: "rw" }));
 	for (const p of [join(lh, "contained", "job-x", "brief"), join(lh, "contained", "job-x", "empty")]) stand.push({ mode: "ro", src: p, dst: p, kind: "contained job (a folder below)" });
 	const { entries, nodeModules } = await import(join(R, "workers/mountlist.mjs"));
-	// BRIEF-bench-rot-12: every worktree job's and checker's node_modules mount, from the one fixed entry.
+	// Every worktree job's and checker's node_modules mount, from the one fixed entry.
 	stand.push({ mode: "ro", src: nodeModules(), dst: "(a worktree's node_modules)", kind: "contained job (log's node_modules)" });
-	// A night routine job's folder (BRIEF-night-stack-2): <log home>/vetdb/<night>/<name>, read-only at /vetdb.
+	// A night routine job's folder: <log home>/vetdb/<night>/<name>, read-only at /vetdb.
 	stand.push({ mode: "ro", src: join(lh, "vetdb", "night-x", "job-x"), dst: "/vetdb", kind: "night routine job (a folder below)" });
 	const kinds = [
 		{ kind: null, all: stand },

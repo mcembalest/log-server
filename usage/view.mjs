@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { price } from "../claudecode.mjs";
 import { readJobs, inherit } from "../cost-items.mjs";
+import { dayStartMs, localDay } from "../organs.mjs";
 
 const src = readFileSync(new URL("./views.sql", import.meta.url), "utf8");
 export const views = {};
@@ -14,7 +15,6 @@ for (const block of src.split(/\n(?=-- @name )/).slice(1)) {
 	views[name] = { rows, sql: rest.filter((l) => !l.startsWith("--")).join("\n").trim().replace(/;\s*$/, "") };
 }
 const expand = (sql) => sql.replace(/@([\w-]+)/g, (_, n) => expand(views[n].sql));
-const nyDay = (d) => Date.parse(`${d}T00:00:00-05:00`);
 
 // params: thread, todo (ids), from/to (ms; override the day). Views read them as :thread, :todo, :from, :to.
 // jobCost: {jobId: usd} from cost-items.mjs (GET /api/cost/items .jobs), the pills' price: a record's cost less the calls
@@ -22,7 +22,7 @@ const nyDay = (d) => Date.parse(`${d}T00:00:00-05:00`);
 export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `${homedir()}/.log`, jobsHome = `${homedir()}/.rexcel`, params = {}, jobCost = {}, ledger = {} } = {}) => {
 	const v = views[rows ? views[name].rows ?? name : name];
 	if (!v) throw new Error(`no view ${name}; have ${Object.keys(views).join(", ")}`);
-	day ??= new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10); // today, New York
+	day ??= localDay(); // today, in the instance's zone
 	// log.sqlite attached read-only (writes to it fail); the job records (~/.rexcel/jobs/*.json, outside log.sqlite) loaded
 	// into a scratch in-memory table `jobs`, so one query can add up threads and jobs and list both.
 	const db = new DatabaseSync(":memory:");
@@ -37,9 +37,9 @@ export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `$
 		// Claude Code calls (log_state "cc-call": workers, the user's own sessions, checkers), priced by claudecode.mjs's table into
 		// a scratch `cc` table: the per-call record of worker spend, by when each call happened. A worker call's job is its
 		// worktree's or container's name (…/log-YYYYMMDD-HHMMSS-ADDR → YYYYMMDD-HHMMSS-ADDR).
-		// from/to: ms, or a New York day (YYYY-MM-DD; to is exclusive, so a week is from=Mon&to=next Mon).
-		const at = (x) => (/^\d{4}-\d\d-\d\d$/.test(x ?? "") ? nyDay(x) : Number(x) || undefined);
-		const from = at(params.from) ?? nyDay(day), to = at(params.to) ?? (params.from ? Date.now() : from + 86_400_000);
+		// from/to: ms, or a local day (YYYY-MM-DD; to is exclusive, so a week is from=Mon&to=next Mon).
+		const at = (x) => (/^\d{4}-\d\d-\d\d$/.test(x ?? "") ? dayStartMs(x) : Number(x) || undefined);
+		const from = at(params.from) ?? dayStartMs(day), to = at(params.to) ?? (params.from ? Date.now() : from + 86_400_000);
 		db.exec("CREATE TABLE cc (id TEXT, at INTEGER, model TEXT, cwd TEXT, session TEXT, job TEXT, cost REAL)");
 		const cc = db.prepare("INSERT INTO cc VALUES (?,?,?,?,?,?,?)");
 		for (const { key, value } of db.prepare("SELECT key, value FROM l.log_state WHERE store = 'cc-call' AND json_extract(value, '$.at') >= ? AND json_extract(value, '$.at') < ?").all(/^(days|lifetime)/.test(name) || /@(days|lifetime)/.test(views[name]?.sql ?? "") ? 0 : from - 30 * 86_400_000, to + 86_400_000)) {
@@ -52,7 +52,7 @@ export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `$
 		db.exec("CREATE TABLE ledger (thread INTEGER, usd REAL, warm REAL)");
 		const li = db.prepare("INSERT INTO ledger VALUES (?,?,?)");
 		for (const [t, usd] of Object.entries(ledger.threads ?? {})) li.run(Number(t) || null, usd, ledger.warm?.threads?.[t] ?? 0);
-		// The same per New York day (.days[].threads): `ledger_day` (start, thread, usd), costhistory's count of each thread's day.
+		// The same per local day (.days[].threads): `ledger_day` (start, thread, usd), costhistory's count of each thread's day.
 		db.exec("CREATE TABLE ledger_day (start INTEGER, thread INTEGER, usd REAL)");
 		const ld = db.prepare("INSERT INTO ledger_day VALUES (?,?,?)");
 		for (const d of ledger.days ?? []) for (const [t, usd] of Object.entries(d.threads ?? {})) ld.run(d.start, Number(t) || null, usd);

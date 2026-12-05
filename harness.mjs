@@ -1,4 +1,4 @@
-// Log's harness seam (briefs/BRIEF-harness-adapter.md): what runs a thread's model turns, declared once, so the rest of
+// Log's harness seam: what runs a thread's model turns, declared once, so the rest of
 // log (log.mjs, telemetry.mjs, compaction.mjs, the view) asks capabilities instead of comparing provider strings.
 //
 // A HarnessAdapter grafts one way of running turns onto pi-durable:

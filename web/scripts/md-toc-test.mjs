@@ -1,4 +1,4 @@
-// Checks the contents list (briefs/BRIEF-md-toc.md, rehypeToc in lib/htmlSchema.ts) through all three chains: md2html (the
+// Checks the contents list (rehypeToc in lib/htmlSchema.ts) through all three chains: md2html (the
 // PDF's renderer), the viewer's (Prose.tsx viewerMarkdown) and share/build.mjs (via a stub server). The fixture
 // (scripts/fixtures/md-toc.md) has a toc div; without the div there is no nav. Run: node web/scripts/md-toc-test.mjs
 import { execFile, execFileSync } from "node:child_process";

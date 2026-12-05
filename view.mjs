@@ -1,4 +1,4 @@
-// Every view's remembered state (briefs/BRIEF-view-state.md): which file Ref had open, Library's sort, each organ's
+// Every view's remembered state: which file Ref had open, Library's sort, each organ's
 // sort, folds, … shared by the phone and the Mac the way /api/reading shares places in a file.
 // GET /api/view → { "<key>": value }; PUT /api/view { key, value } records one (value null deletes it).
 // Kept in log_state "view" (state.mjs). A value is at most 2 KB as JSON; past 1000 keys the oldest written go.

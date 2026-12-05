@@ -61,6 +61,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { RawBar, RawLog, useRaw } from "@/components/RawView";
+import { useView } from "@/lib/view";
 import { cn } from "@/lib/utils";
 import { markRoom } from "@/lib/use";
 import { postOnce } from "@/lib/send";
@@ -137,7 +138,8 @@ function ArtifactBody({ id }: { id: number }) {
   const mobile = useMobile();
   const room = isRoom(rooms, id);
   const artifact = thread.artifact;
-  const [tab, setTab] = useState<"thread" | "artifact">("artifact");
+  // Kept (lib/view), so a reload after an update returns to the same side.
+  const [tab, setTab] = useView<"thread" | "artifact">(`artifact.${id}.tab`, "artifact");
 
   if (thread.missing)
     return (
@@ -459,7 +461,7 @@ type Preview = { on: boolean; title: string; description: string; image: string 
 type KeyRec = { label: string; hash: string; made: number; revoked?: number };
 type ShareRec = { url: string; project?: string; emails: string[]; live: { version: number; at: number } | null; preview?: Preview; keys?: KeyRec[]; comments?: "own" | "all" };
 const NO_PREVIEW: Preview = { on: false, title: "", description: "", image: "" };
-// The share's link preview (POST /api/share/<id>/preview, briefs/BRIEF-share-preview.md): off by default. On, / carries only
+// The share's link preview (POST /api/share/<id>/preview): off by default. On, / carries only
 // the title, description and card (public, so iMessage, Slack and X can show them) and the page moves to /read/ behind
 // the same emails. The switch, and Save, re-publish the live version.
 function LinkPreview({ id, rec, title, onSaved }: { id: number; rec: ShareRec; title: string; onSaved: (r: ShareRec) => void }) {
@@ -512,7 +514,7 @@ function LinkPreview({ id, rec, title, onSaved }: { id: number; rec: ShareRec; t
     </div>
   );
 }
-// Who sees whose notes on the page (POST /api/share/<id>/comments, briefs/BRIEF-share-own-notes.md): each reader sees
+// Who sees whose notes on the page (POST /api/share/<id>/comments): each reader sees
 // only their own notes (the default) or everyone's, with names. Takes effect within a minute, without a re-publish.
 function ReadersSee({ id, rec, onSaved }: { id: number; rec: ShareRec; onSaved: (r: ShareRec) => void }) {
   const [busy, setBusy] = useState(false);
@@ -547,7 +549,7 @@ function ReadersSee({ id, rec, onSaved }: { id: number; rec: ShareRec; onSaved: 
     </div>
   );
 }
-// Every note on the share, for the user whatever readers see (GET /api/share/<id>/notes, briefs/BRIEF-share-own-notes.md
+// Every note on the share, for the user whatever readers see (GET /api/share/<id>/notes
 // addendum): who, the block it's on (a tap closes the modal and scrolls the document there), the text, when, and Resolve /
 // Reopen (POST /api/share/<id>/notes/<noteId>). A resolved note is hidden from other readers on the share.
 type ShareNote = { id: string; block: { index: number; text: string }; text: string; at: number; who: string; resolved: { at: number; by: string } | null };
@@ -638,7 +640,7 @@ function Comments({ id, onJump }: { id: number; onJump: (b: ShareNote["block"]) 
     </div>
   );
 }
-// Key links (POST /api/share/<id>/keys, briefs/BRIEF-share-keys.md): a labelled link per reader that skips the emailed
+// Key links (POST /api/share/<id>/keys): a labelled link per reader that skips the emailed
 // code, each revocable; notes left through one carry its label. Log keeps only the key's hash, so a link can be copied
 // only in this page session, after it was made (madeLinks); after that, make a new one.
 const madeLinks = new Map<string, string>(); // "<artifact id>:<hash>" -> the link
@@ -973,7 +975,7 @@ function pdfOf(artifact: ArtifactMeta) {
   };
 }
 
-// Copy and Download PDF in one ⋯ menu, the default since 26 Nov (Copy was shown 37 times in a week and tapped 0).
+// Copy and Download PDF in one ⋯ menu, the default (Copy was shown 37 times in a week and tapped 0).
 function MoreMenu({ artifact, source }: { artifact: ArtifactMeta; source?: string }) {
   const pdf = pdfOf(artifact);
   const [copied, setCopied] = useState(false);

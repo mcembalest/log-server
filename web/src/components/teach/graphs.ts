@@ -4,7 +4,7 @@
 // briefs/BRIEF-organ-diagrams-elk.md; UI.md: "ELK computes positions and edge routes").
 //
 // Show, don't describe
-// (briefs/BRIEF-organ-diagrams-show.md): a picture is names, plain verbs on its edges, and the
+// A picture is names, plain verbs on its edges, and the
 // motion. No title, no caption, no sublabel that explains: a node's sub is only ever itself a name (a real path, a
 // result's names), and check.mjs fails on a title or a non-mono sub over 3 words. If a picture needs words to make
 // sense, fix its names and edges. Up is purpose: the user is the first partition, on top. An edge is a real flow, in its
@@ -83,7 +83,7 @@ export const labelSize = (e: GEdge) => {
 const log: Graph = {
   id: "log",
   label:
-    "user asks the main chat, and it answers him. Ref, Memory, Todos and Artifacts hang from the main chat; it sets Workers a job only for long or parallel work, and the report comes back to it. UI and Usage cut across all of it.",
+    "The user asks the main chat, and it answers them. Ref, Memory, Todos and Artifacts hang from the main chat; it sets Workers a job only for long or parallel work, and the report comes back to it. UI and Usage cut across all of it.",
   // The user's drawing (~/Artifacts/Log/drawing.jpg): the user over the main chat, the organs hanging from it, Workers at the end
   // of its line. UI and Usage cut across everything, so they are the tab's one line, not peers in the graph.
   elk: { "elk.layered.crossingMinimization.forceNodeModelOrder": "true", "elk.spacing.nodeNode": "22" },
@@ -97,7 +97,7 @@ const log: Graph = {
     { id: "workers", name: "Workers", topic: "workers", p: 3 },
   ],
   edges: [
-    // ev: log.mjs:userInput; the user's log.user messages since entry 120000: main chat 178 (every other thread 41 or fewer)
+    // ev: log.mjs:userInput; the user's log.user messages: main chat 178 (every other thread 41 or fewer)
     { from: "max", to: "main", label: "asks · answers", both: true, straight: true, part: "log/talks", trip: 1, back: 5 },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg hangs Ref from the main chat; Ref is an organ thread (cost-items.mjs:ORGAN_THREADS)
     { from: "main", to: "ref", plain: true },
@@ -105,7 +105,7 @@ const log: Graph = {
     { from: "main", to: "memory", plain: true },
     // ev: log.mjs#rexcel; job notes back to the setter: log.mjs:deliver
     { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
-    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: main chat 107 (Todos thread 345)
+    // ev: todos.mjs:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts.mjs:flagUp)
     { from: "main", to: "artifacts", plain: true },
@@ -209,7 +209,7 @@ const todos: Graph = {
     { id: "workers", name: "workers", part: "todos/workers", p: 4 },
   ],
   edges: [
-    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: main chat 107
+    // ev: todos.mjs:todoTool; todo tool calls: main chat 107
     { from: "main", to: "doc", label: "adds", part: "todos/tool", trip: 1 },
     // ev: todos.mjs:GATES
     { from: "doc", to: "view", label: "a gate", part: "todos/gate", trip: 2 },
@@ -217,7 +217,7 @@ const todos: Graph = {
     { from: "view", to: "max", label: "pushed", part: "todos/gate", trip: 3 },
     // ev: log.mjs:todoWord sends a tap to the Todos thread (TODOS_THREAD); use taps: (todo row) 358, Approve 161
     { from: "max", to: "thread", label: "taps", part: "todos/tap", trip: 4 },
-    // ev: todos.mjs:todoTool; todo tool calls since entry 100000: Todos thread 345
+    // ev: todos.mjs:todoTool; todo tool calls: Todos thread 345
     { from: "thread", to: "doc", label: "closes", part: "todos/tool", trip: 6 },
     // ev: todos.mjs:declared (Todo: trailers; 843 in ~/Code/log's history)
     { from: "workers", to: "doc", label: "Todo: <id>", mono: true, part: "todos/commits", trip: 5 },
@@ -270,7 +270,7 @@ const artifacts: Graph = {
     { id: "file", name: "~/Artifacts", mono: true, size: SIZE.small, part: "artifacts/files", p: 4 },
   ],
   edges: [
-    // ev: the user's log.user messages since entry 120000 in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
+    // ev: the user's log.user messages in artifact threads: 107736 20, 60868 9, 69711 9, 131813 5, more
     { from: "max", to: "thread", label: "talks", part: "artifacts/max", trip: 1 },
     // ev: artifacts.mjs:version
     { from: "thread", to: "artifact", label: "a version", part: "artifacts/versions", trip: 2 },
@@ -420,9 +420,9 @@ const ui: Graph = {
     { id: "drawer", name: "Drawer", sees: true, size: SIZE.small, part: "ui/modal", in: "phone" },
   ],
   edges: [
-    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user's log.user to the UI thread since entry 120000: 0
+    // ev: log.mjs:todoWord (the tap reaches the asking thread through the Todos thread); the user's log.user to the UI thread: 0
     { from: "max", to: "thread", label: "yes, on a gate", straight: true, part: "todos/gate", trip: 1 },
-    // ev: log.mjs#rexcel; the UI thread's 97d6951 (12-01)
+    // ev: log.mjs#rexcel; the UI thread's 97d6951
     { from: "thread", to: "web", label: "commits", straight: true, part: "ui/web", trip: 2 },
     // ev: web/src/components/Modal.tsx:Dialog
     { from: "web", to: "mac", part: "ui/web", trip: 4 },

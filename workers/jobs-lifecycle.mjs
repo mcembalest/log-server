@@ -15,7 +15,7 @@ import { transcriptResult } from "./jobs-usage.mjs";
 // Whether a record's container may be running: listed running, or the listing failed (unknown counts as running).
 export const mayRun = (j, running) => !!j.contained && (!running || running.has(containerOf(j)) || running.has(j.id));
 
-// ---- Residue: what a job leaves, and who holds it (BRIEF-cruft-jobend) ----
+// ---- Residue: what a job leaves, and who holds it ----
 // A job's residue: its container and network (containerOf), its scratch folder (scratchOf: <home>/contained/<id>, which
 // holds a contained job's own git dir), its worktree, its branch, and the browsers it started. A record that continues
 // another (continues: <old id>, written when the engine's rename made a new record for the same agent; events.mjs)
@@ -116,9 +116,9 @@ const killAll = (pids) => {
 	return killed;
 };
 
-// ---- Job-end cleanup (BRIEF-cruft-jobend) ----
+// ---- Job-end cleanup ----
 // "When a job lands or fails, Workers removes that job's own residue (worktree, container, network, scratch, browsers
-// it started); never another job's." (decisions.md, 25 Nov). cleanupJob runs when a record closes (events.mjs finish,
+// it started); never another job's.". cleanupJob runs when a record closes (events.mjs finish,
 // after its grace; `rexcel stop`, after the keys) and after a land:
 //   landed: everything (landJob removes the worktree, git dir and branch; this the container, network, scratch);
 //   a checker's verdict (VERIFIED or FAILED): everything; it never lands (its branch holds only its brief commit);
@@ -160,8 +160,8 @@ export const cleanupJob = (store, job, { at = Date.now(), home = logHome(), proc
 	// it without its agent ending. While that agent may live, nothing goes (class 1: never "not running" read from an
 	// absence); the record continuing it holds it, or rexcel tidy takes it TIDY_AFTER after the close, and then only once
 	// its container has stopped or, uncontained, its agent's pid has gone (agentPidLives).
-	// 25 Nov 08:04: a renamed cel's new record hadn't claimed it yet, its agent still working in there.
-	// BRIEF-workers-tla-locks-cleanup 3b: but not a checker closed "removed" after its verdict settled (VERIFIED or FAILED,
+	// A renamed cel's new record hadn't claimed it yet, its agent still working in there.
+	// But not a checker closed "removed" after its verdict settled (VERIFIED or FAILED,
 	// its run ended): its formula was taken away on purpose, and its idle container would otherwise stay for good.
 	const checker = isCheckerRecord(rec);
 	if (["removed", "replaced", "lease expired"].includes(rec.closedBy) && !settledCheckerRemoved(rec, checker)) {
@@ -194,7 +194,7 @@ export const cleanupJob = (store, job, { at = Date.now(), home = logHome(), proc
 	// Its worktree and git dir (FAILED and the like, a checker; a landed job's went with the land).
 	const wtGoes = !rec.landed && !!rec.worktree && !ok && !rec.data;
 	const ckGoes = !rec.landed && !!rec.worktree && checker && ok;
-	// BRIEF-workers-tla-locks-cleanup 2b: under the repo's landing lock (withLock), so a `rexcel land` of this job never
+	// Under the repo's landing lock (withLock), so a `rexcel land` of this job never
 	// has its worktree or git dir taken mid-rebase; landed while this waited, they are the land's (gone with it).
 	const underLock = (fn) => {
 		if (!rec.repo || !existsSync(rec.repo)) return fn(); // no repo, no land of it
@@ -274,7 +274,7 @@ export const cleanupJob = (store, job, { at = Date.now(), home = logHome(), proc
 };
 // A checker's record (its worktree and git dir go at its verdict; it never lands): set with -b (checks), a checker's
 // formula, closed VERIFIED by its own mark (a builder upgraded by its checker's verdict closed DONE and carries that
-// verdict), or a CHECK-*.md brief (BRIEF-workers-tla-locks-cleanup 3a: an mbox checker set without -b, 20261128-161745-.01).
+// verdict), or a CHECK-*.md brief.
 export const isCheckerRecord = (rec) => !!rec.checks || isChecker(rec.formula ?? "") || (rec.closedBy === "VERIFIED" && !rec.verdict) || /^CHECK-/i.test(basename(rec.brief ?? ""));
 // A checker closed "removed" whose verdict settled (VERIFIED or FAILED) and whose last run ended: its agent's container
 // sits idle, so its removal is not held for it (3b). Every other "removed" close keeps agentMayLive's hold.
@@ -301,7 +301,7 @@ export const agentPidLives = (j) => {
 	}
 };
 
-// rexcel tidy: the log.job containers and networks of closed jobs (BRIEF-cruft-jobend class 1: never one that is running,
+// rexcel tidy: the log.job containers and networks of closed jobs (
 // never one whose record is open, missing, or held by an open record), and closed jobs' scratch folders on the same
 // terms, and uncontained cels' hook files ($home/hooks/<block>.jsonl, workers/hooks.mjs) once every record on that cel
 // closed that long ago (one no record names, TIDY_AFTER after it was last written). Their age limit is TIDY_CONTAINER_AFTER from the close: job-end cleanup takes them CONTAIN_GRACE_MS after it
@@ -390,7 +390,7 @@ export const tidyWorktrees = (store, macrosText, now = Date.now()) => {
 			continue;
 		}
 		if (!j.worktree || j.landed || j.tidied || j.cleaned?.worktreeGone) continue;
-		// BRIEF-cruft-jobend class 1: only a closed record (never one inferred ended from a formula gone or a renamed cel),
+		// Only a closed record (never one inferred ended from a formula gone or a renamed cel),
 		// past its age limit, whose container isn't running (contained) or whose agent's pid is gone (uncontained: whatever
 		// its age, a live agentPid keeps it), and whose residue no open record holds.
 		if (!j.closed || now - j.closed < TIDY_AFTER) continue;
@@ -423,7 +423,7 @@ export const tidyWorktrees = (store, macrosText, now = Date.now()) => {
 
 // A contained job's leftovers, 7 days after it ended unlanded (its container went at close): a branch not merged into the
 // repo's checked-out branch is kept in the repo (refs/heads/job/<id>, fetched by sha from its git dir through a clean
-// repo, as it stayed there before BRIEF-safegit-2), then the worktree and the git dir go by rmSync.
+// repo, as it stayed there), then the worktree and the git dir go by rmSync.
 // keepDirty (job-end cleanup): a worktree with uncommitted changes against its tip stays, and its git dir with it.
 // keepBranch false (a checker's): the branch isn't kept in the repo; it goes with the git dir.
 const tidyOwn = (j, { keepDirty = false, keepBranch = true } = {}) => {
@@ -477,14 +477,14 @@ const HOOK_MARK = "rexcel job trailer";
 export const JOB_ID = /^\d{8}-\d{6}-[01]*\.[01]*\+*$/;
 // The hook (hookText) runs `jobs.mjs trailer`: the barrel is the CLI entry, not this file.
 export const jobsFile = join(dirname(fileURLToPath(import.meta.url)), "jobs.mjs");
-// A folder in a data repo is answered from the path (dataRootOf): no Mac git reads a data repo's .git (BRIEF-safegit-7).
+// A folder in a data repo is answered from the path (dataRootOf): no Mac git reads a data repo's .git.
 export const toplevel = (dir) => (dir && existsSync(dir) ? (dataRootOf(dir) ? { out: dataRootOf(dir).root } : git(dir, ["rev-parse", "--show-toplevel"])) : { ok: false }).out || undefined;
 // The repos a job may commit in: its worktree's (repo), its folder's, its brief's. Never git run in the job's worktree
 // itself: its .git file (and a contained job's whole git dir) is the container's to write, so a Mac-side `git log` there
 // would read the container's config (gpg.program with log.showSignature, an include.path...). A worktree job's repo is
 // job.repo; a contained job's unlanded commits are in its own git dir only (they reach the repo when it lands).
 const inWorktree = (job, p) => !!(job.worktree && p && (p === job.worktree || p.startsWith(`${job.worktree}/`)));
-// BRIEF-safegit-9: never a data repo (its commits are stagedGit's, hooks off; and no Mac git reads its .git).
+// Never a data repo (its commits are stagedGit's, hooks off; and no Mac git reads its .git).
 export const reposOf = (job) =>
 	[...new Set([job.repo, !inWorktree(job, job.cwd) && toplevel(job.cwd), job.brief && !inWorktree(job, job.brief) && toplevel(dirname(job.brief))].filter(Boolean))].filter((r) => !dataRootOf(r));
 const hookNode = () => {

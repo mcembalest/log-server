@@ -1,4 +1,4 @@
-// The ? on every window and on the main chat (briefs/BRIEF-dispatch-2.md; the routing is lib/dispatch.ts): a small
+// The ? on every window and on the main chat (the routing is lib/dispatch.ts): a small
 // stock DropdownMenu with "How this works" (when the screen has a lesson) and "Something's wrong…". The latter, and
 // ⌘⇧E anywhere, open a one-field form (a Popover from the ? on the laptop, a Drawer on the phone) that sends the user's
 // words with where they were to the screen's owner thread.

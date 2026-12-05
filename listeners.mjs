@@ -1,4 +1,4 @@
-// Listeners (analysis/listeners/DESIGN.md, briefs/BRIEF-listeners-build.md): a thread defines a stream of outside events
+// Listeners (analysis/listeners/DESIGN.md): a thread defines a stream of outside events
 // to watch, and what each new event does. Built so far: source software, action note. Every fresh event is delivered (no filter; the `filter` column stays in the table, '{}' on insert, for old rows).
 //
 // - Rows in log.sqlite: `listeners` {id, thread, name, source, params, filter, action, every, cap, cursor, paused,
@@ -31,7 +31,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
-import { logHome } from "./places.mjs";
+import { logHome, placed, placePath, tilde } from "./places.mjs";
 
 export const TICK_MS = 60_000;
 export const MAX_PER_THREAD = 10;
@@ -241,7 +241,7 @@ const diffstat = (stat) => {
 };
 export const softwareReport = (tool, r, at) => {
 	const lines = r.diff.split("\n");
-	const L = [`# ${tool} docs · ${dayOf(at)}`, "", `Refreshed by ~/Ref/software/${tool}/update.sh; the folder now holds the new copy. ${diffstat(r.stat)}.`, ""];
+	const L = [`# ${tool} docs · ${dayOf(at)}`, "", `Refreshed by ${tilde("ref")}/software/${tool}/update.sh; the folder now holds the new copy. ${diffstat(r.stat)}.`, ""];
 	for (const status of ["added", "removed", "changed"]) {
 		const list = r.files.filter((f) => f.status === status);
 		if (list.length) L.push(`${status[0].toUpperCase()}${status.slice(1)} (${list.length}):`, ...list.slice(0, 100).map((f) => `- ${f.path}${r.stat.find((s) => s.f === f.path) ? ` (+${r.stat.find((s) => s.f === f.path).add} -${r.stat.find((s) => s.f === f.path).del})` : ""}`), ...(list.length > 100 ? [`- … ${list.length - 100} more`] : []), "");
@@ -329,7 +329,7 @@ const rexNote = (l, ev) => {
 	);
 };
 
-export const softwareSource = ({ ref = `${homedir()}/Ref/software`, media = `${logHome()}/media`, now = Date.now, rex = rexCheck } = {}) => {
+export const softwareSource = ({ ref = join(placePath("ref"), "software"), media = `${logHome()}/media`, now = Date.now, rex = rexCheck } = {}) => {
 	const events = new Map(); // id -> event, from poll/latest to event()
 	const tool = (params) => params?.tool;
 	const isRex = (params) => tool(params) === "rex";
@@ -339,12 +339,12 @@ export const softwareSource = ({ ref = `${homedir()}/Ref/software`, media = `${l
 		noun: "update",
 		defaultEvery: "1d",
 		failTell: 3,
-		describe: (params) => `~/Ref/software/${params.tool}/update.sh (run in a temp copy, diffed, then swapped in)${params.tool === "rex" ? "; for rex also the app build against the Sparkle appcast and \`rex version\`" : ""}`,
+		describe: (params) => `${tilde("ref")}/software/${params.tool}/update.sh (run in a temp copy, diffed, then swapped in)${params.tool === "rex" ? "; for rex also the app build against the Sparkle appcast and \`rex version\`" : ""}`,
 		checkParams: (params) => {
 			const extra = Object.keys(params).filter((k) => k !== "tool");
 			if (extra.length) throw new Error(`software params take only tool (not ${extra.join(", ")})`);
-			if (typeof params.tool !== "string" || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(params.tool)) throw new Error("params.tool must be a folder name under ~/Ref/software, like rex");
-			if (!existsSync(join(ref, params.tool, "update.sh"))) throw new Error(`~/Ref/software/${params.tool}/update.sh doesn't exist`);
+			if (typeof params.tool !== "string" || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(params.tool)) throw new Error(placed("params.tool must be a folder name under ~/Ref/software, like rex"));
+			if (!existsSync(join(ref, params.tool, "update.sh"))) throw new Error(`${tilde("ref")}/software/${params.tool}/update.sh doesn't exist`);
 			return { tool: params.tool };
 		},
 		// Nothing to fetch to start: the folder is what was last seen, so the first poll reports what changed since.
@@ -364,7 +364,7 @@ export const softwareSource = ({ ref = `${homedir()}/Ref/software`, media = `${l
 			}
 			if (!r.any) return { ids, cursor: next };
 			mkdirSync(media, { recursive: true });
-			// BRIEF-safegit-7: a container once wrote the media folder, and this name is predictable: made O_EXCL ("wx"),
+			// A container once wrote the media folder, and this name is predictable: made O_EXCL ("wx"),
 			// which never follows a symlink planted at it (any entry there, even a dangling link, takes the next name).
 			const report = softwareReport(tool(params), r, at);
 			let file;
@@ -385,7 +385,7 @@ export const softwareSource = ({ ref = `${homedir()}/Ref/software`, media = `${l
 		body: async () => "",
 		note: (l, ev) =>
 			ev.kind ? rexNote(l, ev) : `[event · listener ${l.name}] ${l.params.tool} docs updated · ${ev.date}\n${ev.diffstat}: ${ev.files.slice(0, 15).map((f) => `${f.status} ${f.path}`).join(", ")}${ev.files.length > 15 ? `, … ${ev.files.length - 15} more` : ""}\n` +
-			`Report with the diff: ${ev.report} (listener ${l.id}, set up by this thread; its folder ~/Ref/software/${l.params.tool} already holds the new copy). ` +
+			`Report with the diff: ${ev.report} (listener ${l.id}, set up by this thread; its folder ${tilde("ref")}/software/${l.params.tool} already holds the new copy). ` +
 			`Read it and decide: nothing, a todo, or a tell. Include the standing check: does a new upstream feature replace something of ours (cruft)?`,
 		// A dry run for `test`: what update.sh would change now, nothing swapped or written.
 		latest: async (params) => {
@@ -403,7 +403,7 @@ export const softwareSource = ({ ref = `${homedir()}/Ref/software`, media = `${l
 
 // ---- daily ----
 
-// The organ threads' morning round (briefs/BRIEF-organ-daily.md). params {at: "HH:MM" local, label?: the thread's name}.
+// The organ threads' morning round. params {at: "HH:MM" local, label?: the thread's name}.
 // Each poll is a cheap read of log.sqlite; the listener's `every` (seed: 1m) is only how often the clock is looked at.
 // The cursor is JSON {day, eid, at}: the local day of the last round, the newest entry id and the time seen then.
 const DAILY_AT = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -628,7 +628,7 @@ export const LISTENER_TOOL = {
 	description:
 		"Listeners: watch an outside stream, or wake yourself, and get a note in this thread for each event. A software listener only " +
 		"on the user's words for it; daily wakes as your own goals need (Usage watches the cost). op list; op remove / pause / resume / test {id or name}: test shows what a source would report now and fires nothing. " +
-		"op add {name, source: \"software\", params: {tool}, every default 1d, action: \"note\", cap: \"20/day\"}: runs ~/Ref/software/<tool>/update.sh in a temp copy, diffs, swaps it in (for tool rex also the Rex Beta app build against the Sparkle appcast and `rex version`, as separate notes); " +
+		placed("op add {name, source: \"software\", params: {tool}, every default 1d, action: \"note\", cap: \"20/day\"}: runs ~/Ref/software/<tool>/update.sh in a temp copy, diffs, swaps it in (for tool rex also the Rex Beta app build against the Sparkle appcast and `rex version`, as separate notes); ") +
 		"when files changed, an `[event · listener NAME]` note with the changed files, diffstat and the path of a dated report in /media (read it, then do nothing, add a todo or tell the user; " +
 		"also check whether a new upstream feature replaces something of ours); no change, no note. " +
 		"op add {name, source: \"daily\", params: {at: \"HH:MM\" local, label?}}: a wake once a day at that time against your goals. " +
@@ -640,7 +640,7 @@ export const LISTENER_TOOL = {
 			id: { type: "number", description: "remove/pause/resume/test: the listener's id (or give name)" },
 			name: { type: "string", description: "add: a short name (a-z, 0-9, -); others: the listener's name instead of id" },
 			source: { type: "string", enum: ["software", "daily"] },
-			params: { type: "object", description: "software: {tool: a folder under ~/Ref/software}; daily: {at: \"HH:MM\" local, label?}" },
+			params: { type: "object", description: placed("software: {tool: a folder under ~/Ref/software}; daily: {at: \"HH:MM\" local, label?}") },
 			action: { type: "string", enum: ["note"] },
 			every: { type: "string", description: "How often to look, like 5m, 1h or 1d (software default 1d; at least 1m)" },
 			cap: { type: "string", description: "Most notes per day, like 20/day (default 20)" },

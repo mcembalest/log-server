@@ -1,10 +1,10 @@
-// Log must never sit half-dead (BRIEF-server-heal.md, 2026-11-18). Four parts, used by log.mjs:
+// Log must never sit half-dead. Four parts, used by log.mjs:
 //
 // - One writer. pi-durable's SqliteStorage reads durable_metadata.next_id once at open and mints IDs from memory after
 //   that, so a second process writing the same log.sqlite hands out IDs the first one also hands out: the first commit
 //   that reuses one is refused ("ID N already belongs to entry"), which fails that process's Session for good; and a
 //   document both write gets one's base and the other's delta (`PathError: unresolvable path: ["tools",0]`). Both
-//   happened on 11-17 23:09 and 11-18 10:36, when a test copy of log booted with the live LOG_HOME.
+//   happened and 11-18 10:36, when a test copy of log booted with the live LOG_HOME.
 //   takeWriterLock() holds an exclusive SQLite lock on log.sqlite.writer for the life of the process: the kernel
 //   drops it when the process ends however it ends (kill -9 included), and a second process refuses to start.
 // - Self-heal. A failed Session never recovers (pi-durable: "close and reopen it"), so log does not keep serving it:
@@ -14,8 +14,8 @@
 //   $LOG_HOME/repair first) and records what it found.
 // - What to tell the user (notice()) and GET /api/health (health()).
 //
-// Added 11-18 evening (BRIEF-server-heal-2.md), after a debug copy on old code wrote one bad delta into doc 16686
-// (conversation 16685's pi.live) at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
+// Added 11-18 evening, after a debug copy on old code wrote one bad delta into doc 16686
+//  at 12:53 and log then died on it for hours: the Session failed at 13:00, again after
 // the 14:11 restart, and from 17:11 every warm tick (60.4 s in) failed it, four restarts the brake let through:
 // - Quarantine (quarantineDocs()). A document that won't replay no longer fails the Session. A pi.live one is served
 //   without the deltas that don't apply (it is run state, rebuilt as tasks go on); any other fails that one read only,
@@ -136,7 +136,7 @@ export function startRun(home, now = Date.now(), settle = 15_000) {
 		brake,
 		prior: s.runs.at(-2),
 		// Past the last run's length only when that run was short enough to be a loop's (under LOOP_MS); after a long
-		// healthy run, one exit is told after `settle` as before 243acd3 (it waited up to 10 min there).
+		// healthy run, one exit is told after `settle` as (it waited up to 10 min there).
 		settleMs: brake || lived >= LOOP_MS ? settle : Math.max(settle, lived + settle),
 	};
 }
@@ -180,7 +180,7 @@ export function markRun(home, fields) {
 
 // What to tell the user now that this run is up: the unplanned exits since the last notice, as one line, or undefined.
 // Marks them told. "back in Ns": from the last of those exits to this run's ready.
-// Each exit is told once (r.told), whenever the run after it held. Before 11-18 evening it kept `noticed` = its own
+// Each exit is told once (r.told), whenever the run after it held. Evening it kept `noticed` = its own
 // start and told only runs that started after that, which excluded the exit it was there to tell about.
 export function notice(home, readyAt) {
 	const s = readState(home);

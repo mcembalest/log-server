@@ -1,4 +1,4 @@
-// One system of record (briefs/BRIEF-one-record.md): the state log keeps outside its conversations, in log.sqlite's
+// One system of record: the state log keeps outside its conversations, in log.sqlite's
 // table `log_state`, not in side files under ~/.log. Like `keys` (keys.mjs) and `listeners` (listeners.mjs) it is a
 // plain table beside pi-durable's own, not a pi-durable document: these stores belong to the server, not to one
 // conversation, several are read and written synchronously before the Session opens (heal.mjs) or from other processes

@@ -7,7 +7,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 C=${CONTAINER:-$HOME/.local/container/bin/container}
 "$C" system status > /dev/null 2>&1 || "$C" system start --disable-kernel-install
 tag=log-worker file=Containerfile
-# BRIEF-safegit-10: the build context is a mount source too: from the fixed list (workers/mountlist.mjs, kind build:
+# The build context is a mount source too: from the fixed list (workers/mountlist.mjs, kind build:
 # ~/Code/log/workers/container, read-only to every container), checked by realpath now. A build.sh run from a job's
 # worktree (container-writable) is refused.
 NODE=${NODE:-$(command -v node || echo "$HOME/.local/share/pi-node/current/bin/node")}

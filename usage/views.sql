@@ -16,7 +16,7 @@ with ev as (
       when 'log.third' then case when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine' else 'talk' end end cause
   from l.entries where json_extract(record,'$.kind') in ('pi.assistant','log.user','log.third','log.event') and id > 2700),
 t as (select *, max(case when cause is not null then id end) over (partition by c order by id) trig from ev)
-select t.id e, t.c thread, datetime(t.at/1000 - 18000, 'unixepoch') at, round(t.cost, 4) cost,
+select t.id e, t.c thread, datetime(t.at/1000, 'unixepoch', 'localtime') at, round(t.cost, 4) cost,
   coalesce(e2.cause, 'machine') cause, t.trig cause_entry
 from t left join ev e2 on e2.id = t.trig
 where t.kind = 'pi.assistant' and t.at >= :from and t.at < :to order by t.id;
@@ -31,19 +31,19 @@ select thread, count(*) calls, round(sum(cost), 2) usd from (@turns) group by th
 
 -- jobs: every job set in the window, from its record.
 -- @name jobs
-select id job, datetime(at/1000 - 18000, 'unixepoch') at, thread, todo, brief, model, outcome, round(cost, 2) cost
+select id job, datetime(at/1000, 'unixepoch', 'localtime') at, thread, todo, brief, model, outcome, round(cost, 2) cost
 from jobs where at >= :from and at < :to order by at;
 
 -- cc: every Claude Code call in the window (workers, checkers, the user's own sessions), priced, with its job when it ran in one.
 -- @name cc
-select id, datetime(at/1000 - 18000, 'unixepoch') at, model, job, cwd, round(cost, 4) cost from cc where at >= :from and at < :to order by at;
+select id, datetime(at/1000, 'unixepoch', 'localtime') at, model, job, cwd, round(cost, 4) cost from cc where at >= :from and at < :to order by at;
 
 -- unrecorded: per thread and whole day in the window, what costhistory counts (the charts) beyond the entries' calls:
 -- compaction calls only pi-durable's ledger holds, cache-warming pings only telemetry holds, aborted calls. One row each,
 -- dated at the day's start; can be negative where the entries hold more than telemetry saw.
 -- @name unrecorded
 with tu as (select thread, date(at) day, sum(cost) c from (@turns) group by 1, 2),
-ld as (select date(start/1000 - 18000, 'unixepoch') day, start, thread, usd from ledger_day where start >= :from and start + 86400000 <= :to),
+ld as (select date(start/1000, 'unixepoch', 'localtime') day, start, thread, usd from ledger_day where start >= :from and start + 86400000 <= :to),
 k as (select day, thread from ld union select day, thread from tu where day in (select day from ld))
 select k.thread, k.day || ' 00:00:00' at, round(coalesce(ld.usd, 0) - coalesce(tu.c, 0), 4) cost
 from k left join ld on ld.day = k.day and ld.thread is k.thread left join tu on tu.day = k.day and tu.thread is k.thread
@@ -78,7 +78,7 @@ select cast(substr(at, 12, 2) as integer) hour, cast(substr(at, 15, 2) as intege
 -- max-messages: the user's own messages in the window, each with its thread, time, device and first words (usage, not cost:
 -- what they use and when). Rows are entries, e = entry id.
 -- @name max-messages
-select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1000 - 18000, 'unixepoch') at,
+select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1000, 'unixepoch', 'localtime') at,
   json_extract(record,'$.data.from') device, substr(json_extract(record,'$.data.text'), 1, 80) text
 from l.entries where json_extract(record,'$.kind') = 'log.user' and id > 2700
   and json_extract(record,'$.data.at') >= :from and json_extract(record,'$.data.at') < :to order by id;
@@ -111,14 +111,14 @@ select id, status,
     when under_open then 'folded'
     when pending is null and someday and not priority and status != 'active' then 'someday'
     else 'log' end grp,
-  owner, parent, gate, due, datetime(done/1000 - 18000, 'unixepoch') done_at, substr(text, 1, 80) text
+  owner, parent, gate, due, datetime(done/1000, 'unixepoch', 'localtime') done_at, substr(text, 1, 80) text
 from t;
 
 -- todo-counts (no surface wraps it: each Todos count sits over its own rows; kept for analysis): how many todos sit in each group of the Todos screen now (folded parts left out), and how many done ones
 -- were done in the day. Rows: todos.
 -- @name todo-counts  @rows todos
 select grp, count(*) n from (@todos) where grp != 'folded' group by grp
-union all select 'done in day', count(*) from (@todos) where grp = 'done' and done_at >= datetime(:from/1000 - 18000, 'unixepoch') and done_at < datetime(:to/1000 - 18000, 'unixepoch');
+union all select 'done in day', count(*) from (@todos) where grp = 'done' and done_at >= datetime(:from/1000, 'unixepoch', 'localtime') and done_at < datetime(:to/1000, 'unixepoch', 'localtime');
 
 -- job-outcomes: jobs set in the day by how they ended (DONE, VERIFIED, FAILED, stopped, removed, replaced, …), with cost. Rows: jobs.
 -- @name job-outcomes  @rows jobs
@@ -128,7 +128,7 @@ select outcome, count(*) n, round(sum(cost), 2) usd from (@jobs) group by outcom
 -- bars; the last 7 sum to "Last 7 days"). Each day's rows are cost-items for that day (cost-today with day=). Rows:
 -- cost-items for the day asked.
 -- @name cost-by-day  @rows cost-items
-select date(at/1000 - 18000, 'unixepoch') day, round(sum(case when k = 't' then cost end), 2) threads,
+select date(at/1000, 'unixepoch', 'localtime') day, round(sum(case when k = 't' then cost end), 2) threads,
   round(sum(case when k = 'c' then cost end), 2) claude_code, round(sum(cost), 2) usd from (
   select 't' k, start at, usd cost from ledger_day where start >= :from - 29 * 86400000 and start < :to
   union all select 'c', at, cost from cc where at >= :from - 29 * 86400000 and at < :to)
@@ -152,7 +152,7 @@ select round(sum(cost), 2) usd, count(*) calls from (@thread-turns);
 -- thread-messages: the messages that started a turn in one thread in the window: the user's, other threads' tells, events and
 -- job notes (the explorer's "woke"). Rows are entries (e).
 -- @name thread-messages
-select id e, datetime(json_extract(record,'$.data.at')/1000 - 18000, 'unixepoch') at,
+select id e, datetime(json_extract(record,'$.data.at')/1000, 'unixepoch', 'localtime') at,
   case json_extract(record,'$.kind') when 'log.user' then 'User' when 'log.third' then coalesce(json_extract(record,'$.data.by'), 'tell') else 'event' end src,
   substr(json_extract(record,'$.data.text'), 1, 80) text
 from l.entries where conversation_id = :thread and json_extract(record,'$.kind') in ('log.user', 'log.third', 'log.event')
@@ -166,7 +166,7 @@ select count(*) messages from (@thread-messages);
 -- todo-jobs: the jobs whose record names :todo or one of its parts (todos whose parent chain reaches it). Rows are jobs.
 -- @name todo-jobs
 with recursive parts(id) as (select :todo union select t.id from (@todos) t join parts p on t.parent = p.id)
-select id job, datetime(at/1000 - 18000, 'unixepoch') at, todo, brief, model, outcome, round(cost, 4) cost
+select id job, datetime(at/1000, 'unixepoch', 'localtime') at, todo, brief, model, outcome, round(cost, 4) cost
 from jobs where todo in (select id from parts) order by at;
 
 -- todo-cost: a todo's cost, its jobs and its parts' jobs (the cost pill). Rows: todo-jobs.
@@ -177,7 +177,7 @@ select round(sum(cost), 2) usd, count(*) jobs from (@todo-jobs);
 -- (Usage → Lifetime, summed). Rows: cost-items
 -- for the day asked.
 -- @name days  @rows cost-items
-select date(at/1000 - 18000, 'unixepoch') day, round(sum(case when k = 't' then cost end), 2) threads,
+select date(at/1000, 'unixepoch', 'localtime') day, round(sum(case when k = 't' then cost end), 2) threads,
   round(sum(case when k = 'c' then cost end), 2) claude_code, round(sum(cost), 2) usd from (
   select 't' k, json_extract(record,'$.model[0].timestamp') at, json_extract(record,'$.model[0].usage.cost.total') cost from l.entries
   where json_extract(record,'$.kind') = 'pi.assistant'
@@ -218,9 +218,9 @@ calls as (select json_extract(c.value, '$.id') call,
   from l.entries e, json_each(json_extract(e.record, '$.model[0].content')) c
   where json_extract(e.record, '$.kind') = 'pi.assistant' and e.id > 2700 and json_extract(e.record, '$.model[0].timestamp') >= :from - 3600000
     and json_extract(e.record, '$.model[0].timestamp') < :to and json_extract(c.value, '$.type') = 'toolCall')
-select * from (select sp.harness, th.thread, null job, datetime(sp.at/1000 - 18000, 'unixepoch') at, sp.tool, round(sp.secs, 1) secs, sp.outcome, replace(calls.what, char(10), ' ⏎ ') what
+select * from (select sp.harness, th.thread, null job, datetime(sp.at/1000, 'unixepoch', 'localtime') at, sp.tool, round(sp.secs, 1) secs, sp.outcome, replace(calls.what, char(10), ' ⏎ ') what
 from sp left join th using (tr) left join calls using (call)
-union all select 'cc', null, job, datetime(at/1000 - 18000, 'unixepoch'), name, round((ended - at) / 1000.0, 1), case when error then 'error' else 'done' end, replace(what, char(10), ' ⏎ ')
+union all select 'cc', null, job, datetime(at/1000, 'unixepoch', 'localtime'), name, round((ended - at) / 1000.0, 1), case when error then 'error' else 'done' end, replace(what, char(10), ' ⏎ ')
 from cctool where ended is not null)
 where :thread is null or thread = :thread
 order by secs desc;
@@ -248,7 +248,7 @@ order by model_hours + tool_hours desc;
 -- model-waits: every model request log's threads waited on in the window (telemetry's pi.ai.request spans), longest
 -- first: thread, at, secs, model, stop reason, cost. ?thread= keeps one thread's.
 -- @name model-waits
-select * from (select json_extract(sb.attributes, '$."conversation.id"') thread, datetime(r.started_us/1e6 - 18000, 'unixepoch') at,
+select * from (select json_extract(sb.attributes, '$."conversation.id"') thread, datetime(r.started_us/1e6, 'unixepoch', 'localtime') at,
   round((r.ended_us - r.started_us) / 1e6, 1) secs, json_extract(r.attributes, '$.model') model, json_extract(r.attributes, '$.stop') stop,
   round(json_extract(r.attributes, '$."cost.total"'), 4) cost
   from t.telemetry_spans r join t.telemetry_spans sb on sb.trace_id = r.trace_id and sb.name = 'pi.durable.submit'
@@ -266,6 +266,6 @@ select round(sum(secs) / 3600, 2) hours, count(*) calls from (@tool-waits);
 -- job-spans: every job that ran in the window, start to end (the explorer's cels lane, opened: one bar per job).
 -- A job with no end recorded (still running, or an old record) has ended and secs null. Rows are jobs.
 -- @name job-spans
-select id job, datetime(at/1000 - 18000, 'unixepoch') at, datetime(ended/1000 - 18000, 'unixepoch') ended,
+select id job, datetime(at/1000, 'unixepoch', 'localtime') at, datetime(ended/1000, 'unixepoch', 'localtime') ended,
   round((ended - at) / 1000.0) secs, todo, brief, model, outcome, round(cost, 2) cost
 from jobs where at < :to and coalesce(ended, at) >= :from order by at;

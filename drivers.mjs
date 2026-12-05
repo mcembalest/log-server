@@ -1,4 +1,4 @@
-// The contact card's two driver rows (briefs/BRIEF-model-plan-select.md): what log's threads run on, and what a job's
+// The contact card's two driver rows: what log's threads run on, and what a job's
 // agent runs on when its formula doesn't say. Each option is one model + harness + payer, read here and sent to the UI as
 // finished phrases; the UI hardcodes none of it.
 //

@@ -121,7 +121,7 @@ const textOf = (content) =>
 					.join("\n")
 			: "";
 const MARK_LINE = /^(?:DONE|VERIFIED|FAILED):/;
-// A verdict opening the final text instead, bold or not, "**FAILED.** PLAN.md ... has 9 factual errors." (14 Nov 20:01,
+// A verdict opening the final text instead, bold or not, "**FAILED.** PLAN.md . has 9 factual errors." (
 // the PLAN-check: its verdict led its reply, which ended on a remark): read as "FAILED: PLAN.md ... errors.".
 const LEAD_MARK = /^\**(DONE|VERIFIED|FAILED)\**[.:]\**\s*(.*)$/;
 export const markOf = (text) => {
@@ -185,7 +185,7 @@ const turnAfter = (path, words, from, until, others) => {
 	}
 	return found ? { text, mark: markOf(text), ended, textAt, endedAt } : undefined;
 };
-// The oldest moment a job's result can come from (13 Nov 15:22: a 2 s old job closed on the run before it): its set
+// The oldest moment a job's result can come from: its set
 // time. `rexcel set` writes the record before the formula, and the engine delivers the message only after reading the
 // formula (its "cwds" record's at, in whole seconds, is never before set), so nothing of the job's own is older than set. A
 // job the watcher opened itself (setBy "macros": a formula typed in the macro bar or by hand) has the time the watcher

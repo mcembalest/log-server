@@ -1,4 +1,4 @@
-// Checks /api/view (view.mjs, briefs/BRIEF-view-state.md) on a throwaway server over a temp log.sqlite: PUT then GET
+// Checks /api/view (view.mjs) on a throwaway server over a temp log.sqlite: PUT then GET
 // round-trips, null deletes, an oversize value is refused with 400 and leaves the stored value as it was.
 //   node web/scripts/view-state.mjs
 import { createServer } from "node:http";

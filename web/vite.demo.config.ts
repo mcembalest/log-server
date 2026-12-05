@@ -1,5 +1,5 @@
 // The demo build: the real view, with a scripted log behind it (demo/), as a static folder for mondaymeet.ing
-// (briefs/BRIEF-log-demo.md). `bun run build:demo` writes it to ../../mondaymeeting/public/meetings/2026-11-09/log/
+// `bun run build:demo` writes it to ../../mondaymeeting/public/meetings/2026-11-09/log/
 // (or DEMO_OUT). The live build (vite.config.ts, web/dist) never sees demo/: the shim exists only here.
 import { copyFileSync } from "fs"
 import path from "path"
@@ -11,7 +11,7 @@ import live from "./vite.config"
 const OUT = process.env.DEMO_OUT ?? path.resolve(__dirname, "../../mondaymeeting/public/meetings/2026-11-09/log")
 
 // How Log works is the real machine's picture; in the demo, its identifying names are swapped for made-up ones
-// (briefs/BRIEF-log-demo-teach.md). Applied to the view's sources (excerpts.txt included) as they're loaded, never to web/src.
+// Applied to the view's sources (excerpts.txt included) as they're loaded, never to web/src.
 const SCRUB: [string | RegExp, string][] = [
   ["local.log.", "com.example."], // the launchd labels carry an account name
   [/\baplang\b/g, "talk"], // ~/Work's real repos and folders

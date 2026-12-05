@@ -21,7 +21,7 @@ import { Num } from "@/components/Num"
 import { fetchQ } from "@/components/Records"
 
 // The header's figure is Usage's named view cost-today (usage/views.sql: log's turns plus the day's jobs, from
-// log.sqlite and the job records), so a tap opens exactly the rows it adds up (standing 159945).
+// log.sqlite and the job records), so a tap opens exactly the rows it adds up.
 const nyDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ })
 // The chart's dollars from the same views (cost-by-hour, cost-by-minute: [{hour, minute?, threads, claude_code}]),
 // laid over telemetry's dense buckets, which keep tokens, causes and calls. Keyed by New York hour and minute.

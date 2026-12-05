@@ -106,7 +106,7 @@ console.log(`entries with no span, explained: ${missingFromTelemetry.length - mi
 const compStarts = comp.map((s) => s.s);
 const siblings = other.filter((s) => s.a.stop !== "aborted" && s.outcome !== "aborted" && compStarts.some((t) => Math.abs(t - s.s) < 1_000));
 // A generation aborted after its response arrived (Steer, a restart, server-heal's brake) keeps the request's own stop
-// reason but writes no entry; its phase says "aborted" (2 by 18 Nov: AAF 17 Nov 19:10:53Z, Workers 18 Nov 15:36:15Z).
+// reason but writes no entry; its phase says "aborted" (2: AAF 17 Nov 19:10:53Z, Workers 18 Nov 15:36:15Z).
 const aborted = (s) => s.a.stop === "aborted" || s.outcome === "aborted";
 // A request that ended within 60 s before a restart lost its entry the same way (the entry and the spans around it were
 // not flushed: 22 Nov 02:40Z, a $0.0078 request with no parent span, 17 s before a restart).

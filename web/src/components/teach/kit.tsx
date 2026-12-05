@@ -1,5 +1,4 @@
 // The kit every How Log works picture is drawn with
-// (briefs/BRIEF-organ-diagrams-motion.md).
 //
 // Each organ is its own picture, in its own shape. Up is purpose: the user on top. Words sit on the page: names, and a word or
 // two on a line only where a reader would otherwise guess. No boxes, fills, bands or row labels; containment is position

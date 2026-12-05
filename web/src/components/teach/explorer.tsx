@@ -11,7 +11,7 @@ import { Surface } from "./kit"
 
 export default function ExplorerLesson() {
   const [saved, setWhen] = useView<"now" | "day" | "week" | "meaning">("explorer.when", "now")
-  // A view saved under a removed choice (the globe, 12-04) falls back to now.
+  // A view saved under a removed choice (the globe) falls back to now.
   const when = saved === "day" || saved === "week" || saved === "meaning" ? saved : "now"
   return (
     <Surface tab="explorer">

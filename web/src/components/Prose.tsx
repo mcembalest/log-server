@@ -36,7 +36,7 @@ export const Sender = createContext<LiveSender>((text, via) => postOnce("/api/se
 // ---- Live blocks ----
 // A fenced code block with language `live` is HTML that runs in a sandboxed iframe in its bubble. It talks to the
 // chat by postMessage: {type: "log:send", text} sends a message for the user, only within a second of their click or key in
-// that block, marked via "card" (lib/liveSend.ts; briefs/BRIEF-origin-split-2.md), {type: "log:resize", height} sizes it
+// that block, marked via "card" (lib/liveSend.ts), {type: "log:resize", height} sizes it
 // (it sizes itself otherwise; never taller than 60% of the view, the rest scrolls inside), {type: "log:expand", on} lays
 // it over the whole view (only on the user's click in it, like a send) or puts it back. Each block also gets an expand
 // button, and Esc closes the full view. A gate's or todo's detail runs none: there a ```live fence is code (TodoModal).
@@ -145,7 +145,7 @@ function LiveBlock({ html }: { html: string }) {
         }
       } else if (m?.type === "log:expand") {
         // Over the whole view only on the user's own click or key in this block (lib/liveSend.ts mayExpand): a block that
-        // expanded itself could lie over a gate and its Approve (briefs/BRIEF-origin-split-3.md). Back is always fine.
+        // expanded itself could lie over a gate and its Approve. Back is always fine.
         if (m.on === false) setExpanded(false)
         else if (mayExpand({ act: m.act, ...activation(), touchedAt: touchedAt.current, now: Date.now() })) setExpanded(true)
         else console.warn("log: a live block's expand with no click of the user's in it was not done")
@@ -187,7 +187,7 @@ function LiveBlock({ html }: { html: string }) {
           srcDoc={srcDoc}
           // Never taller than its slot (lib/liveSend.ts liveHeight: what it asks, at most 60% of the view; its overflow
           // scrolls inside the frame, and hands off to the chat at its ends: overscroll auto on the frame and its document,
-          // never contain), whatever log:resize says (briefs/BRIEF-origin-split-3.md).
+          // never contain), whatever log:resize says.
           style={{ height: expanded ? "100%" : liveHeight(height, mobile) }}
           className="block w-full overscroll-auto border-0"
         />

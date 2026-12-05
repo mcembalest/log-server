@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-// BRIEF-safegit-7: the log shell writes the media folder (~/.log/media, a mount of its own there: the folder itself
+// The log shell writes the media folder (~/.log/media, a mount of its own there: the folder itself
 // can't be swapped, only what is in it). So a name the Mac reads there is opened O_NOFOLLOW and must be a regular file
 // (a symlink planted there would otherwise hand the model any image on the Mac), and a file the Mac writes there is
 // made O_EXCL (never through a planted symlink). Names here are flat (no "/"), so the last component is the only one.

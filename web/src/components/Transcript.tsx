@@ -40,13 +40,13 @@ export function toTurns(messages: Message[]): Turn[] {
   return turns
 }
 
-// ---- Latent messages (BRIEF-latent.md, preview flag `latent`) ----
+// ---- Latent messages (preview flag `latent`) ----
 // Job and event notes and third-person drop-ins are latent: the model still gets them unchanged, and log's instructions
 // (log.mjs, section "latent") have it end a turn that has nothing for the user with a final text of exactly QUIET. Each run of
 // consecutive latent messages and their quiet replies folds into one thin row ("6 notes · 19:52–20:03") that opens
 // inline to the turns as they render without the flag. The user's own messages, a compaction line, any reply that isn't
 // quiet, and a latent message whose reply isn't (or hasn't come yet) show as before.
-// On by default since the user's "Turn it on" (11-14 22:31); /?preview=latent:0 turns it off on one client.
+// On by default since the user's "Turn it on"; /?preview=latent:0 turns it off on one client.
 // eslint-disable-next-line no-restricted-properties -- a preview switch (lib/preview.ts), per device
 export const latentOn = (() => { try { return localStorage.getItem("latent") !== "0" } catch { return true } })()
 export const QUIET = "·"

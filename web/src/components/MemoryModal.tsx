@@ -1,4 +1,4 @@
-// The Memory modal (#memory): everything that can steer the Log, as one whole with one boundary (BRIEF-memory-modal.md).
+// The Memory modal (#memory): everything that can steer the Log, as one whole with one boundary.
 // The outer region is what the Log knows; the inner one, drawn inside it, is what is in mind (inside the context
 // window: it steers every reply). Each part is one row: what it is, how it crosses the boundary (always, by
 // compaction, on demand) and its size. Driving is moving a part across, or changing it: Pin / Unpin a memory topic

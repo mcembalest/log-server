@@ -20,7 +20,7 @@ const ledCost = (d, b) => Object.values(d[b] ?? {}).reduce((n, u) => n + (u.cost
 const api = await (await fetch(`http://localhost:${port}/api/cost/daily`)).json();
 
 // Compaction: pi-durable's compaction records its usage in pi.usage (harness/compaction.js recordUsage) but writes no
-// pi.assistant entry; the API recovers it from telemetry (since 2026-11-03) and snapshot gaps (before).
+// pi.assistant entry; the API recovers it from telemetry and snapshot gaps (before).
 const entryByThread = new Map();
 for (const r of rows) entryByThread.set(r.thread, (entryByThread.get(r.thread) ?? 0) + r.u.cost.total);
 const ledgerTotal = led.reduce((n, d) => n + ledCost(d, "models"), 0);

@@ -6,7 +6,7 @@
 // carried by id like spans), commits with a `Todo: <id>` trailer in any repo, and the user's [todo <id>] messages. What
 // happened during its spans (time, other messages and commits) is only a guess, shown apart and faint.
 //
-// Safety (Sestoft, Little, van der Aalst; LOG.md, the Log design; at 10 Nov it was analysis/substrate-reading.md §5 E, G, H). Also server-held and carried by id:
+// Safety (Sestoft, Little, van der Aalst; LOG.md, the Log design; it was analysis/substrate-reading.md §5 E, G, H). Also server-held and carried by id:
 // `error` ({ why, at, attempts }: its worker failed `fails` times, set by events.mjs through withError, cleared when log
 // sends it done or an attempt succeeds); a gate's `gateAt` (when it opened; carried while the gate text is unchanged),
 // and `parked`. Open gates are capped (GATES: { cap, parkDays }); parked gates
@@ -14,7 +14,7 @@
 // says so. sweepGates silently parks a gate older than parkDays (7); the Sunday weekly review is the one
 // keep/someday/drop asker.
 //
-// The user's tap, shown at once (briefs/BRIEF-todo-ack.md): `pending` ({ text, at }) is their [todo <id>] word, written by
+// The user's tap, shown at once: `pending` ({ text, at }) is their [todo <id>] word, written by
 // /api/send (withPending) the moment they tap, before the Todos thread acts. A todo write keeps it while the item's gate,
 // status, next and text are unchanged, and drops it once any of them changes. Left PENDING_MS (30 min) with no change,
 // it turns into `unhandled` (same shape, expirePending), so a stuck thread shows; that lasts until the item changes or he
@@ -41,11 +41,11 @@ export const Todos = defineDoc({
 
 const STATUS = ["pending", "active", "done"];
 const FIELDS = ["parent", "next", "worker", "gate", "waits"];
-// Whose move it is (briefs/BRIEF-todo-design.md): the user's or log's. An open gate counts as the user's whatever this says.
+// Whose move it is: the user's or log's. An open gate counts as the user's whatever this says.
 const WHO = ["max", "log"];
 const DUE = /^\d{4}-\d{2}-\d{2}$/;
 
-// A todo's owner (briefs/BRIEF-coord.md): the thread that answers for it, a thread id (number) or "main" for the main
+// A todo's owner: the thread that answers for it, a thread id (number) or "main" for the main
 // chat (conversation 1). Others tell the owner; they don't gate or set jobs for it. undefined when not a thread id.
 export const ownerOf = (v, main = sharedList.root ?? 1) => {
 	if (v === "main" || (v != null && v !== "" && Number(v) === main)) return "main";
@@ -130,7 +130,7 @@ export const merge = (old, incoming, now = Date.now(), creator = undefined) => {
 	});
 };
 
-// ---- Naming a todo in a message (briefs/BRIEF-coord.md) ----
+// ---- Naming a todo in a message ----
 // The ids of todos on the list that a message names: "todo <id>", "Todo: <id>" or "[todo <id>]", an explicit id first.
 // Only ids that exist count, so ordinary prose ("the todo list") names nothing.
 export const namedTodos = (text, items, explicit) => {
@@ -147,7 +147,7 @@ const hhmm = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit",
 export const todoLine = (t, ownerName = (o) => String(o)) =>
 	`[todo ${t.id} now: ${t.status} · next: ${t.next || "none"} · worker: ${t.worker || "none"} · gate: ${t.gate ? "yes" : "no"} · owner: ${t.owner !== undefined ? ownerName(t.owner) : "none"} · touched ${hhmm(t.touched ?? lastSeen(t))}]`;
 
-// ---- Whose move, due dates and the live line (briefs/BRIEF-todo-design.md) ----
+// ---- Whose move, due dates and the live line ----
 
 // The latest time an item shows a sign of life of its own: touched, created, done, its spans' edges.
 export const lastSeen = (t) => Math.max(t.touched ?? 0, t.created ?? 0, t.done ?? 0, ...(t.spans ?? []).flat().filter((x) => x != null));
@@ -333,7 +333,7 @@ export const strayCopy = (conversationId, items) => {
 	return (items ?? []).map((t) => String(t?.id ?? "")).filter((id) => shared.has(id));
 };
 // A gate or a move of the user's written to a private plan is never seen: neither the Todos view nor /api/needs reads
-// private plans (APlang thread, 11-13 05:40: gate e1-lock sat unseen for ~40 hours). Refuse it; the ids that carry one.
+// private plans (APlang thread). Refuse it; the ids that carry one.
 export const strayGates = (conversationId, items) =>
 	!privatePlan(conversationId) ? [] : (items ?? []).filter((t) => String(t?.gate ?? "").trim() || t?.who === "max").map((t) => String(t?.id ?? t?.text ?? ""));
 
@@ -519,7 +519,7 @@ export const todoTool = defineTool({
 	},
 });
 
-// ---- Two writers, one list (briefs/BRIEF-todo-version.md) ----
+// ---- Two writers, one list ----
 // The main chat and the Todos thread each send the whole list. The doc keeps its own revision, `rev` (bumped by each
 // todo write), and `revs` ({ id: rev it last changed or was dropped at }); durable keeps only the latest revision, so
 // this is what says what changed since a writer's copy. A write with `base` older than rev that changes or drops an
@@ -567,7 +567,7 @@ const repos = () => {
 			return !seen.has(real) && seen.add(real);
 		});
 };
-// Hardened (BRIEF-safegit-3: workers/safegit.mjs HARD_FLAGS, hardEnv). BRIEF-safegit-5: on a data repo
+// Hardened. On a data repo
 // (~/Artifacts: the log shell writes the tree) only through stagedGitAsync (its own .git over a Mac-only staging tree;
 // these calls read history only, so nothing is copied); any other folder a container writes gets no git (skipped, as a
 // failed git). The rest (~/Code/*) is read-only to every container.
@@ -672,7 +672,7 @@ export const todoView = ({ todos, messages, threadMessages = () => [], dbPath, j
 		const brief = (m) => ({ id: m.id, role: m.role, at: m.at, text: (m.text ?? "").slice(0, 280) });
 		const all = messages();
 		// Declared: the user's [todo <id>] messages (a gate's answer among them) and the commits with its Todo: trailer.
-		// Since 11 Nov they go to the Todos thread, so both sources are read: merged, the same text within 2 s once, oldest first.
+		//  they go to the Todos thread, so both sources are read: merged, the same text within 2 s once, oldest first.
 		const mine_ = (list) => list.filter((m) => m.role === "user" && tag.test(m.text ?? ""));
 		const said = [...mine_(all), ...mine_(await Promise.resolve(threadMessages()).catch(() => []))]
 			.sort((x, y) => (x.at ?? 0) - (y.at ?? 0))

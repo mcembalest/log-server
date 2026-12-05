@@ -1,4 +1,4 @@
-// A gate's answer buttons and the tap line, as plain logic (no React; briefs/BRIEF-tap-once.md). The modal draws what
+// A gate's answer buttons and the tap line, as plain logic (no React). The modal draws what
 // this says. Every button sends the user's word as an ordinary [todo <id>] message (/api/send).
 export type TapGate = { review?: unknown[]; choices?: string[] }
 export type GateButton = { label: string; pressed: boolean; quiet: boolean; disabled: boolean; outline: boolean; word: string }

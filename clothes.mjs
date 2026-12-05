@@ -13,7 +13,7 @@
 //   Theme: { accent?, background?, foreground?, font?: sans | serif | mono, radius? } (CSS values)
 //   css: any CSS, scoped to this thread's view.
 //
-// A thread dresses itself with one call (the artifact tool's wear), or another thread's view when user asks.
+// A thread dresses itself with one call (the artifact tool's wear), or another thread's view when the user asks.
 import { defineDoc } from "@earendil-works/pi-durable";
 
 export const Clothes = defineDoc({

@@ -1,4 +1,4 @@
-// Origins (briefs/BRIEF-origin-split.md): content others wrote never runs with the web view's authority.
+// Origins: content others wrote never runs with the web view's authority.
 //
 // log answers on two ports. The main one (REXCEL_PORT, 4747) is the web view's origin: its pages, its API, and every
 // state-changing request. The embed one (EMBED_PORT, 4748 beside the live log; PORT+1000 beside
@@ -135,7 +135,7 @@ export const embedOnly = (pathname) => {
 	}
 	return EMBED_MEDIA.test(name.replace(/[\s.]+$/, ""));
 };
-// GET /api/file?path=… of an active type (BRIEF-approval-todo-4, from the origin-split check, job 20261124-124220-.10):
+// GET /api/file?path=… of an active type (from the origin-split check, job 20261124-124220-.10):
 // the main port served a PDF with no CSP. Now a browser that would render it (a page, a frame, an <embed>/<object>, or a
 // client that says nothing, like curl) is sent to the embed origin, which serves it with the sandbox CSP, as /media
 // does. The view's own fetches (Sec-Fetch-Dest: empty: the PDF reader's ranges, the text views of .svg/.html/.xml)

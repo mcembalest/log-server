@@ -1,4 +1,4 @@
-// The fixed list of mount sources (BRIEF-safegit-10). Every mount source of every container kind comes from here:
+// The fixed list of mount sources. Every mount source of every container kind comes from here:
 //   job     a contained worktree job and a checker (workers/contained): its worktree under the worktree root and its own
 //           git dir, built by the Mac; a data-repo job (the same script; its record has data): the data repo's root,
 //           whole (~/Artifacts), with its .git covered by an empty folder; and each one's scratch, brief copy
@@ -7,7 +7,7 @@
 //   build   the worker image's build (workers/container/build.sh): its context, ~/Code/log/workers/container
 // The image's run is the job kind (workers/contained).
 //
-// The class it closes (BRIEF-safegit-10; checker job 20261124-150057-.0): a mount source whose parent a container can
+// The class it closes (checker job 20261124-150057-.0): a mount source whose parent a container can
 // write. The Mac hands `container run` a path, and the runtime opens it later, following any symlink on the way. If a
 // folder on that path is writable from some container, that container can swap it for a symlink in between, and the
 // next container then mounts any Mac folder (the checker: ~/Artifacts/Log rw -> ~/Library/LaunchAgents, 20/20). So:
@@ -55,7 +55,7 @@ export const entries = (kind, ctx = {}) => {
 	if (!/^[0-9A-Za-z][0-9A-Za-z.+_-]*$/.test(id)) return [];
 	const own = join(lh, "contained", id);
 	const out = [e(join(own, "scratch"), true, "its /scratch"), e(join(own, "brief"), false, "its brief copy")];
-	// A night routine job's folder (night.mjs fillNight; BRIEF-night-stack-2), read-only at /vetdb: <log home>/vetdb/
+	// A night routine job's folder (night.mjs fillNight), read-only at /vetdb: <log home>/vetdb/
 	// <night>/<its name>, made and filled by the Mac before the set. No container writes vetdb or any parent of it.
 	const v = vetdbOf(j, lh);
 	if (v) out.push(e(v, false, "its night folder (/vetdb)"));
@@ -74,7 +74,7 @@ export const entries = (kind, ctx = {}) => {
 			const pwt = realOf(wt);
 			if (pwt) out.push(e(join(home, ".claude", "projects", projectName(pwt)), true, "its transcript folder"));
 		}
-		// log's dependencies (BRIEF-bench-rot-12), read-only, mounted at <worktree>/node_modules: the one fixed folder
+		// log's dependencies, read-only, mounted at <worktree>/node_modules: the one fixed folder
 		// ~/Code/log/node_modules, derived from nothing in the worktree, its .git file or the record. Its parents (~/Code/log,
 		// ~/Code, ~) no container writes. Data-repo jobs don't get it.
 		out.push(e(nodeModules(home), false, "log's node_modules"));

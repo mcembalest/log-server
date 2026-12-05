@@ -1,4 +1,4 @@
-// One shell for Artifacts, Memory and Ref (BRIEF-nav.md, behind the nav flag). The same frame: the organ's title
+// One shell for Artifacts, Memory and Ref (behind the nav flag). The same frame: the organ's title
 // and icon, a small Artifacts · Memory · Ref toggle (switches organ in place, so Back still returns to the chat),
 // one search box over that organ whose hits show their path, and the organ's own groups as Collapsible headers of
 // the same rows. Each organ keeps its own pieces inside (rooms and tiles, In mind and Pin, the Annotated tab).

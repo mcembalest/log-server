@@ -21,7 +21,7 @@ import { memoryDb, readTopic, stringOf } from "./memtable.mjs";
 // The routine. A job with `brief` is set as `> Read /vetdb/brief.md and do it.` (or `formula`) in a cel beside
 // `beside`. `todo` is the job's todo, whose owner hears its report.
 //
-// The night's folder (BRIEF-night-stack-2; the class: the Mac never creates, renames or deletes by name inside a folder
+// The night's folder (the class: the Mac never creates, renames or deletes by name inside a folder
 // a container can write). A routine job's brief is a template in this repo (night/briefs/<x>.md: read-only to every
 // container, changed only by a landed commit); the routine never reads ~/Workers/briefs, which the log shell writes.
 // Before the job is set, the Mac makes its folder <log home>/vetdb/<night>/<job name> (fillNight) and fills it:
@@ -36,7 +36,7 @@ import { memoryDb, readTopic, stringOf } from "./memtable.mjs";
 // container starts: no waiting. The server removes a folder once its job's record closes (reapCopies, every check), and
 // the next routine's start removes any left from an earlier night (sweepCopies); each by lstat, only the names the Mac
 // writes, never through a link, one try per folder so one bad entry can't stop the routine.
-// vet-memos and rex-experiment are data-repo jobs (BRIEF-safegit-9): each --cwd must be a subfolder of ~/Artifacts (jobs.mjs dataCwd
+// vet-memos and rex-experiment are data-repo jobs: each --cwd must be a subfolder of ~/Artifacts (jobs.mjs dataCwd
 // refuses the repo's top), has no worktree and doesn't land; the Mac commits its changes when it ends DONE. Their
 // "job <id>: <cwd> (data-repo job)" line parses with jobIdOf like a worktree job's.
 export const ROUTINE = [
@@ -45,7 +45,7 @@ export const ROUTINE = [
 	{ name: "rex-experiment", brief: "night/briefs/rex-experiment.md", cwd: "~/Artifacts/Log", todo: "rex-experiment", model: "sonnet", note: "the Rex experiment (a data-repo job on ~/Artifacts/Log)" },
 ];
 export const COPY_NAME = "night-log.sqlite";
-// beside: the cel the routine's jobs are set next to. "1.10" was gone from the layout by 23 Nov, and every night failed
+// beside: the cel the routine's jobs are set next to. "1.10" was gone from the layout, and every night failed
 // ("? cel(1.10) is not in the layout"); now ".00", and a beside cel not in the layout falls back (besideFallback).
 export const DEFAULTS = { routine: "23:30", enabled: true, beside: ".00", jobs: ROUTINE };
 // The cel a job goes beside when the configured one isn't in the layout: from `rexcel cels` (the layout's cels), the
@@ -284,7 +284,7 @@ const readJson = (file, fallback) => {
 const money = (n) => `$${(n ?? 0).toFixed(2)}`;
 
 // One computed line per routine job run since `since` (ms): its result line and cost. For the morning list Todos
-// delivers (BRIEF-land-without-tap, card 3): `nightResults(since)` → ["vet-code: DONE, 3 fixes ($1.20)", …].
+// delivers (card 3): `nightResults(since)` → ["vet-code: DONE, 3 fixes ($1.20)", …].
 // An agent job's outcome, result and cost come from its record in $REXCEL_HOME/jobs (the newest one on its todo set
 // since it was run).
 export const nightResults = (since = 0, home = logHome()) => {

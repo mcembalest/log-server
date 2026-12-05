@@ -1,4 +1,4 @@
-// The Workers Map's layout (BRIEF-map-fit): Rex's frames, refit so the Map fits its box whatever Rex's geometry is.
+// The Workers Map's layout: Rex's frames, refit so the Map fits its box whatever Rex's geometry is.
 // Rects are fractions of the sheet, [x, y, w, h]. Only the rows move: every distinct top or bottom edge keeps its
 // order, so who is beside and above whom stays, and two cels that shared a border still share it (edge() lands).
 // Each cel gets at least `min` px (its address row and one line, with the padding) and at most half the Map, then the rows renormalize.

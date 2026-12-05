@@ -1,5 +1,5 @@
 // Claude Code hooks: what the worker agent's own hooks say, on the job record (job.hooks), and what the watcher and the
-// engine decide on from it (turnOf; BRIEF-hooks-phase2): whether the turn ended and with how many background tasks still
+// engine decide on from it (turnOf): whether the turn ended and with how many background tasks still
 // running (the last Stop after the last UserPromptSubmit), its last message's tail, and whether it waits on a permission
 // or a question (a PermissionRequest newer than both). Facts from the hooks-phase0 trials: Stop fires once per turn; a
 // background task's news wakes the agent for a new turn (so the last Stop with no background tasks means done);

@@ -1,4 +1,4 @@
-// history: a script-only search of the calling conversation's own raw past (BRIEF-compaction-memory.md). Compaction
+// history: a script-only search of the calling conversation's own raw past. Compaction
 // replaces what the model sees with a short fixed text (compaction.mjs), but never changes the conversation's entries, so every message, answer
 // and tool result is still there. `callers: ["tools"]`: the model is never offered it (no tool definition in any
 // request); codemode scripts call `await tools.history({ query, kind?, from?, to?, limit? })` and find it with

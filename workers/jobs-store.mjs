@@ -125,7 +125,7 @@ export const sharedFiles = (a = [], b = []) => {
 	else if (within(y, x)) out.add(y);
 	return [...out];
 };
-// ---- Briefs (BRIEF-safegit-8) ----
+// ---- Briefs ----
 // Briefs live in ~/Workers/briefs, which only threads on the Mac write (no container mounts it) and which is no git tree.
 // A brief is copied into a job's branch at set time (briefCommit), so the job's own copy is the one it reads.
 export const briefsDir = (h = homedir()) => join(h, "Workers", "briefs");
@@ -193,7 +193,7 @@ export const briefCommit = (run, base, { name, bytes }, job) => {
 	if (!c.ok) return { why: `commit-tree: ${c.err}` };
 	return { sha: c.out };
 };
-// rexcel move-briefs: the briefs still in ~/Code/log/briefs (BRIEF-safegit-8: the user's one step after the land) go to
+// rexcel move-briefs: the briefs still in ~/Code/log/briefs go to
 // ~/Workers/briefs. Regular files only (a symlink or folder is left, and said); one not in git moves, one git has is
 // copied (git's record stays, read-only to every container); a name taken by other bytes keeps both (code-X). Never
 // leaves a symlink. Returns lines.
@@ -331,7 +331,7 @@ export const neverStarted = (j) =>
 	!!j && !j.start && j.outcome !== "running" && !(j.events ?? []).some((e) => e.kind === "working") && !(j.runs ?? []).some((r) => r.start && r.end !== r.start);
 // The log_state store "resend": address -> { formula, job, at }, for the engine (engine.lua, read each second): deliver this formula again, though the macros
 // file didn't change (the same line set again on a job that never started).
-// Message formulas only (BRIEF-set-enter-6): a shell formula set again never has its command run again by this; it
+// Message formulas only: a shell formula set again never has its command run again by this; it
 // writes nothing and returns false.
 export const isMessage = (formula) => /^\s*>/.test(String(formula ?? ""));
 export const resend = (home, addr, job) => {
@@ -366,13 +366,13 @@ export const guard = (store, macrosText, job) => {
 		}
 	return { refuse, overlaps };
 };
-// A todo already has a job (briefs/BRIEF-coord.md): the latest record for `job`'s todo that holds its lease, or was set
+// A todo already has a job: the latest record for `job`'s todo that holds its lease, or was set
 // less than TODO_SET_MS before `now`. Two threads setting the job for one todo within minutes of each other is the
 // collision this refuses; --replace overrides it. Not for a job with no todo, a checker (it shares its builder's brief,
 // so its todo), or a record its setter ended on purpose (rexcel stop / rm).
-// BRIEF-cruft-jobend: an open record blocks by its lease, never by its outcome's name. It holds the lease while its
+// An open record blocks by its lease, never by its outcome's name. It holds the lease while its
 // heartbeat (heartbeat(): the latest time anything was written of it) is under TODO_SET_MS old, or while its cel has a
-// live agent (live(): a run the watcher saw start and not end, or its container running). 25 Nov 08:04: a record a
+// live agent (live: a run the watcher saw start and not end, or its container running). A record a
 // rename left open "ended", with nothing alive behind it, refused every new job for its todo.
 export const TODO_SET_MS = 10 * 60_000;
 export const heartbeat = (j) =>
@@ -422,11 +422,11 @@ export const stopJob = (job, at, by = "rexcel stop") => {
 // on its own mark (a checker's last verdict, say) before it closed.
 // A job's worktree is the container's to write (its .git file included): git never runs there, nor with it as a work
 // tree; worktreeDirty (safegit.mjs) hashes its files in Node against its branch's tip, read in a clean repo
-// (BRIEF-safegit-3). Any other folder a container writes (sealed()) gets no git status either.
+// Any other folder a container writes (sealed) gets no git status either.
 export const uncommitted = (cwd, job) => {
 	if (!cwd) return "its folder unknown";
 	let n;
-	// A data-repo job (BRIEF-safegit-9): its files under --cwd against the set-time hashes, in Node.
+	// A data-repo job: its files under --cwd against the set-time hashes, in Node.
 	if (job?.data?.base && cwd === job.data.cwd) {
 		const c = existsSync(job.data.base) ? dataChanged(job) : undefined;
 		if (!c || c.why) return `no hashes for ${tilde(cwd)}`;

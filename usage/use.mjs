@@ -1,5 +1,5 @@
-// How the user used the view, the last N days: the Usage thread (artifact 16103) runs this in its daily routine, from the
-// events web/src/lib/use.ts records and use.mjs appends to log_state "use" (briefs/BRIEF-usage-patterns.md).
+// How the user used the view, the last N days: the Usage thread runs this in its daily routine, from the
+// events web/src/lib/use.ts records and use.mjs appends to log_state "use".
 // What was opened and for how long, which controls were tapped, and which were on screen but never tapped, with the
 // counts that back a proposal ("Pause/Drop/Split: 0 taps in 7 days, on screen in 14 todo opens").
 // Usage: node usage/use.mjs [days, default 7] [--now ms]   (LOG_HOME picks the home)

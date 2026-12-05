@@ -1,4 +1,4 @@
-// The Todos header sentence (briefs/BRIEF-todo-briefing.md), worked out from the list: no model writes it. At most three
+// The Todos header sentence, worked out from the list: no model writes it. At most three
 // parts, in this order: what is late, what waits on the user (the oldest named), what a worker is running. Pure and
 // dependency-free (types only), so node can run it straight.
 import type { Todo } from "@/components/TodoModal"

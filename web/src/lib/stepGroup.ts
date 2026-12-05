@@ -1,4 +1,4 @@
-// One line saying what a turn's tool calls did (BRIEF-fx-ui.md §B, from fx: "tool group headers say what the group
+// One line saying what a turn's tool calls did (from fx: "tool group headers say what the group
 // did, such as Edited a file, ran commands, instead of a tool-call count").
 //   "Edited UI.md · ran 3 commands · told 2 threads · read 4 files"
 // Verbs: Edited, Wrote, Read, Ran, Told, Flagged, Updated todos, Ran a script. A count only where there is more than

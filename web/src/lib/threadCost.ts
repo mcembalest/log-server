@@ -40,7 +40,7 @@ const refresh = () => {
     .catch(() => {})
 }
 // Refetched every minute while something shows a cost, and on coming back to the page: a view left open (the laptop's
-// AAF window, 16 Nov) otherwise kept the figure from when it opened while the phone, opened fresh, showed today's.
+// AAF window) otherwise kept the figure from when it opened while the phone, opened fresh, showed today's.
 let timer: ReturnType<typeof setInterval> | undefined
 const onVisible = () => document.visibilityState === "visible" && refresh()
 const subscribe = (f: () => void) => {

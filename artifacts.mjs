@@ -13,6 +13,7 @@
 // web/ by vite.artifact.config.ts): React, ReactDOM, lucide-react, @xyflow/react and elkjs, no CDN. React/TSX
 // sources are compiled here with esbuild, and their Tailwind classes compiled with web/'s Tailwind, per version.
 import { rawView } from "./raw.mjs";
+import { TZ } from "./organs.mjs";
 import { execFileSync } from "node:child_process";
 import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -30,7 +31,7 @@ import { ORGAN_THREADS } from "./cost-items.mjs";
 import { namedTodos, ownerId, todoLine, Todos } from "./todos.mjs";
 import { configure, defineDoc, defineExtension, defineTool, LiveDoc } from "@earendil-works/pi-durable";
 import { dataRootOf, HARD_FLAGS, hardEnv, inWritable, repoGuard, sealed, stagedGit, stagedGitAsync } from "./workers/safegit.mjs";
-import { logHome } from "./places.mjs";
+import { logHome, placePath } from "./places.mjs";
 import { shareLine } from "./sharing.mjs";
 import { Clothes, describe, dress, onClothes, told } from "./clothes.mjs";
 import { del as stateDel, entries as stateEntries } from "./state.mjs";
@@ -64,7 +65,7 @@ export const ArtifactIndex = defineDoc({
 export const THIRD = "log.third";
 export const thirdInput = (text, by, at = Date.now()) => ({
 	type: "input",
-	content: `[${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} · third person: from ${by}, not the user] ${text}`,
+	content: `[${new Date(at).toLocaleString("en-US", { timeZone: TZ, dateStyle: "medium", timeStyle: "short" })} · third person: from ${by}, not the user] ${text}`,
 	entry: { kind: THIRD, data: { text, at, by } },
 });
 
@@ -163,8 +164,8 @@ const syncRooms = async (tx, ix) => {
 	}
 };
 
-// The todo tool is offered only in the main chat, the eight organ threads and the Log room (ORGAN_THREADS; BRIEF-pins-delta.md,
-// BRIEF-workers-todo-tool.md, BRIEF-organ-todo-tool.md): other threads flag, and lose it both as a tool and from the codemode listing. Set on
+// The todo tool is offered only in the main chat, the eight organ threads and the Log room (ORGAN_THREADS.md,
+// Other threads flag, and lose it both as a tool and from the codemode listing. Set on
 // every thread at creation and, for older ones, at start.
 export const NO_TODO = { tools: { remove: [{ name: "todo" }] } };
 export const HAS_TODO = ORGAN_THREADS;
@@ -246,7 +247,7 @@ const deleteIn = async (tx, id, as) => {
 };
 
 // The lines a tell or a flag naming todos ends with: each named todo's state, read from the list now (at delivery), not
-// from the sender's view of it (briefs/BRIEF-coord.md). items: the todo list; explicit: a todo id the caller gave.
+// from the sender's view of it. items: the todo list; explicit: a todo id the caller gave.
 const todoLines = (ix, text, items, explicit) =>
 	namedTodos(text, items, explicit)
 		.slice(0, 3)
@@ -291,7 +292,7 @@ export const flagUp = async (ix, as, text, conversation, context, { todos = asyn
 	return nameOf(ix, to);
 };
 
-// A flag lost to a failed run (notify-hop-2026-11-11.md §3.1, briefs/BRIEF-flag-retry.md): when the run that took it
+// A flag lost to a failed run (notify-hop-2026-11-11.md §3.1): when the run that took it
 // ends in an error (a 529, an overload, a credential error: the submission ends unanswered), it is submitted once more
 // FLAG_RETRY_MS later; if that run fails too, one third-person line goes to the main chat. In memory only: a restart
 // in between drops the retry. The model still decides what the flag means. flagEnv is set by startArtifacts.
@@ -368,7 +369,7 @@ const applyEdits = (source, edits) => {
 };
 
 // by: the old free-form author (a conversation id, "http", "outside"), kept so old versions still read. writer: who
-// wrote this version, only as far as there is evidence (BRIEF-authorship.md): {kind: "thread", id} (a conversation's
+// wrote this version, only as far as there is evidence: {kind: "thread", id} (a conversation's
 // artifact tool), {kind: "job", id, cel} (a rexcel job whose transcript shows the write), {kind: "commit", hash} (a git
 // commit of exactly this content, made just after), {kind: "max", via: "web"} (the view's own save), or
 // {kind: "unknown", via?}. Never a guess.
@@ -426,7 +427,7 @@ const belowOf = (source) => {
 };
 // What guards the notes, from the versions before n: max, the trimmed lines the user wrote in their notes; moved, the lines a
 // version not written by the user moved up from below the heading (above it there, below it in the version before), less
-// max's. Only those are unguarded (BRIEF-authorship.md, 23:30): text any writer added above the heading stays guarded.
+// max's. Only those are unguarded: text any writer added above the heading stays guarded.
 export const notesGuard = (versions, n = Infinity) => {
 	const vs = versions.filter((v) => v.n < n);
 	const max = new Set(vs.filter(isUser).flatMap((v) => trimmed(notesOf(v.source))));
@@ -662,7 +663,7 @@ export const jobWriter = (path, mtime, { home, projects = process.env.REXCEL_CLA
 	return hits.length === 1 ? { kind: "job", id: hits[0].id, cel: hits[0].addr } : undefined;
 };
 // Never in a folder a container writes (a contained job's worktree or git dir: safegit.mjs sealed), and hardened
-// (HARD_FLAGS) elsewhere: BRIEF-safegit-3. BRIEF-safegit-5: a file in ~/Artifacts (the log shell writes
+// (HARD_FLAGS) elsewhere: BRIEF-safegit-3. A file in ~/Artifacts (the log shell writes
 // it) is looked up through safegit.mjs stagedGit (the data repo's own .git over a Mac-only staging tree; nothing of
 // the tree read, so a nested repo there is never found); a file in any other folder a container writes gets no git at
 // all (a repo found there would be the container's); elsewhere git runs in the file's folder past repoGuard.
@@ -837,7 +838,7 @@ export const artifactTool = defineTool({
 		"Artifacts: a page, diagram, document or snippet the user sees in its own panel, each with its own thread for iterating " +
 		"on it. create {title, type, source} makes one (version 1) and opens its thread; the chat shows a card, so don't " +
 		"repeat the source in your answer. update {id, source | edits[]} makes a new version (edits: exact-text " +
-		"replacements, like the edit tool); update {id, title} renames it; update {id, path} moves a file-backed artifact's file, or makes one with no file file-backed there (same id, thread and versions); delete {id} takes it off the list (user asks first); tell {id, text} drops a message from you into its thread, shown as third person (not the user's). read {id, version?} returns the source. Types: react (TSX module whose " +
+		"replacements, like the edit tool); update {id, title} renames it; update {id, path} moves a file-backed artifact's file, or makes one with no file file-backed there (same id, thread and versions); delete {id} takes it off the list (the user asks first); tell {id, text} drops a message from you into its thread, shown as third person (not the user's). read {id, version?} returns the source. Types: react (TSX module whose " +
 		"default export is a component; may import react, lucide-react, @xyflow/react, elkjs; Tailwind classes work), " +
 		"html (a whole page; Tailwind classes work), markdown, svg, code. No network: everything an artifact uses comes " +
 		"from that list or is inline. A file can be an artifact: create {path} opens it (type from its extension; the same " +
@@ -860,7 +861,7 @@ export const artifactTool = defineTool({
 		"beside the chat), behind (a layer under the messages, e.g. a quiet animation), instead (in place of the chat; the user " +
 		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
 		"sans|serif|mono, radius} takes CSS values; css is any CSS, scoped to your view. thread: dress another thread's " +
-		"view, only when user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
+		"view, only when the user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
 		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work.",
 	parameters: {
 		type: "object",
@@ -887,7 +888,7 @@ export const artifactTool = defineTool({
 			clothes: { type: "object", description: "wear: the whole outfit {garments: [garment], theme?, css?}" },
 			put: { type: "object", description: "wear: one garment to add or replace (by id)" },
 			take: { type: "string", description: "wear: the id of a garment to remove" },
-			thread: { type: "number", description: "wear: another thread's id, to dress its view (only when user asks)" },
+			thread: { type: "number", description: "wear: another thread's id, to dress its view (only when the user asks)" },
 			cel: { type: "string", description: "panel: a cel's address to show live (e.g. 1.0)" },
 			view: { type: "string", description: "panel: one of Log's views: meaning (your thread's)" },
 			height: { type: "number", description: "panel: its height in px (default fits)" },
@@ -1164,16 +1165,16 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 	// writes, outside edits (each becomes a version) and moves (old and new path in one commit, so git sees the
 	// rename). Only those paths are committed; anything else changed in ~/Artifacts is left as it was. Files elsewhere
 	// (a repo in ~/Code) are their repo's business.
-	// Why: until 11-19 nothing committed, and ~/Artifacts git fell 12 paths behind (Log room's audit).
-	const gitRoot = process.env.ARTIFACTS_GIT || join(homedir(), "Artifacts");
+	// Why: nothing committed, and ~/Artifacts git fell 12 paths behind (Log room's audit).
+	const gitRoot = process.env.ARTIFACTS_GIT || placePath("artifacts");
 	let gitQueue = Promise.resolve();
-	// BRIEF-safegit-5: through stagedGitAsync (~/Artifacts' own .git over a Mac-only staging tree of copies). opts: what to copy.
+	// Through stagedGitAsync (~/Artifacts' own .git over a Mac-only staging tree of copies). opts: what to copy.
 	const gitRun = async (args, opts = {}) => {
 		const r = await stagedGitAsync(gitRoot, args, { timeout: 15_000, ...opts });
 		if (r.status !== 0) throw new Error(r.why ?? r.stderr);
 		return r.stdout;
 	};
-	// BRIEF-safegit-9: a file under an open data-repo job's --cwd (or one done and not yet committed, or being reverted)
+	// A file under an open data-repo job's --cwd (or one done and not yet committed, or being reverted)
 	// is that job's to commit: its version is made here as for any outside edit, its git commit is the job's one commit
 	// (jobs.mjs landData, Job: and Todo: trailers), so the job's edits revert as one.
 	const held = () => {

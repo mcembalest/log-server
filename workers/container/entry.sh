@@ -3,7 +3,7 @@
 # its mounts, writable for the job's user, writes Claude Code's settings and config there (onboarding done, the working
 # folder trusted, Code Mode's two caveats accepted, Rex's block in its SessionStart context so log's watcher finds the
 # transcript), then runs the command as LOG_UID:LOG_GID (the Mac user, so files in the mounted worktree and .git stay
-# theirs). Code Mode (BRIEF-codemode-default): workers/contained passes CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1; with both
+# theirs). Code Mode: workers/contained passes CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1; with both
 # codeMode*Accepted* keys true here, Claude Code starts in Code Mode with no consent dialog for a formula to answer.
 #   entry.sh COMMAND [ARGS...]   with HOME, LOG_UID, LOG_GID (and REX_BLOCK, REX_SESSION, LOG_JOB) in the environment
 set -eu

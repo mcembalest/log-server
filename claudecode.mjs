@@ -14,7 +14,7 @@
 //   one record per call by id (what claudeCodeCalls returns, owned strings), and "cc-file", one per session file by
 //   path (read offset, size, mtime, cwd, the briefs its prompts named), and "cc-tool", each tool call's two halves
 //   ("u:<id>" { at, name, what, session, cwd, sub } when asked, "r:<id>" { at, error } when answered; usage/views.sql
-//   pairs them into tool waits; backfilled from 21 Nov). A restart reads only the bytes past each offset,
+//   pairs them into tool waits; backfilled). A restart reads only the bytes past each offset,
 //   calls whose file is gone stay, a file that shrank is read again from 0, and `node claudecode.mjs --rebuild` rebuilds
 //   it from the files that remain.
 //
@@ -40,7 +40,7 @@ export const ROOT = join(homedir(), ".claude", "projects");
 export const readStats = { bytes: 0, files: 0 };
 
 // $ per million tokens, Anthropic's published prices (https://platform.claude.com/docs/en/about-claude/pricing, as
-// copied into usage/audit/lib.mjs on 2026-11-10): input, 5m cache write, 1h cache write, cache read, output.
+// copied into usage/audit/lib.mjs): input, 5m cache write, 1h cache write, cache read, output.
 export const PRICES = {
 	"claude-opus-5-5": [4, 5, 8, 0.2, 20],
 	"claude-fable-5-1": [10, 12.5, 20, 0.25, 50],
@@ -116,7 +116,7 @@ const take = (s, line) => {
 };
 
 // The Rexcel brief a session was working on at `at`: the name in the last of its prompts, at or before `at`, that
-// names rexcel/briefs/BRIEF-<name>, rexcel/BRIEF-<name> or (BRIEF-safegit-8, where briefs live now)
+// names rexcel/briefs/BRIEF-<name>, rexcel/BRIEF-<name> or (where briefs live now)
 // Workers/briefs/BRIEF-<name>. Undefined when none has yet.
 const BRIEF = /(?:rexcel\/(?:briefs\/)?|Workers\/briefs\/)BRIEF-([A-Za-z0-9_-]+)/;
 export const briefOf = (prompts, at) => {

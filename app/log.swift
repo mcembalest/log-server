@@ -298,7 +298,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         item.button?.image?.accessibilityDescription = unread ? "log, new reply" : "log"
     }
 
-    // The Dock icon (kept in the Dock as a launcher since 2026-11-14) and launching log again open the window; the menu
+    // The Dock icon (kept in the Dock as a launcher) and launching log again open the window; the menu
     // bar icon is the way to the panel.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         showWindow()
@@ -357,7 +357,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // A save (<a download>, web/src/lib/download.ts) is a download, never a navigation: allowed, WKWebView would
-        // replace the chat with the raw file and leave no way back (Workers' nightly vet, 11-17).
+        // replace the chat with the raw file and leave no way back (Workers' nightly vet).
         if action.shouldPerformDownload { return decisionHandler(.download) }
         guard let target = action.request.url, action.targetFrame?.isMainFrame ?? true, !isOwn(target) else {
             return decisionHandler(.allow)

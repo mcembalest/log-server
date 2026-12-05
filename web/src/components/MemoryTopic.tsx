@@ -1,4 +1,4 @@
-// One memory topic (a row of log.sqlite's `memory` table, memtable.mjs; BRIEF-memory-rows.md), opened from the Memory
+// One memory topic (a row of log.sqlite's `memory` table, memtable.mjs), opened from the Memory
 // window: its live text, who wrote it and when, and Edit. The user's save is a new version written by "max" (POST
 // /api/memory/topic, memory.mjs), refused (409) if the topic moved on since they opened it; base is the version they read.
 import { useCallback, useEffect, useState } from "react"

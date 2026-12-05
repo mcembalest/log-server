@@ -1,7 +1,7 @@
 // A harness over ACP (Agent Client Protocol: JSON-RPC 2.0 on stdio) for any agent CLI that speaks it — an
 // agent CLI behind a Neon-style preset (see the presets beside this file), Claude Code's or Codex's ACP adapters, a test stub. Each CLI is a small preset
-// (createAcpAdapter(preset, opts)); everything here is the protocol and Log's side of it (briefs/BRIEF-harness-adapter.md,
-// first written for Neon in briefs/BRIEF-neon-threads.md).
+// (createAcpAdapter(preset, opts)); everything here is the protocol and Log's side of it (
+// first written for Neon).
 //
 // The hook: the harness is a pi-ai provider installed in log's Models like the Anthropic one. pi-durable's generation
 // task calls it for each model request exactly as it calls Anthropic, so the turn is a durable step: the answer is an

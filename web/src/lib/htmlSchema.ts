@@ -1,4 +1,4 @@
-// The one sanitize schema for HTML inside markdown artifacts (briefs/BRIEF-md-html.md): the viewer (Prose.tsx), the share
+// The one sanitize schema for HTML inside markdown artifacts: the viewer (Prose.tsx), the share
 // build (share/build.mjs) and the PDF (scripts/md2html.mjs) all use it. rehype-sanitize's default (GitHub's), plus `style`
 // and `class` on every element and the tags people use for layout. Still no script, iframe, object, embed, form or on*
 // attributes, and URLs keep the default protocols (http, https, mailto, tel; relative paths such as /media/… pass).
@@ -22,7 +22,7 @@ export const rehypeFragmentLinks = () => (tree: any) => {
 	walk(tree);
 };
 
-// Table of contents (briefs/BRIEF-md-toc.md). Run after sanitize and rehypeFragmentLinks, in all three chains: every h2-h4 gets
+// Table of contents. Run after sanitize and rehypeFragmentLinks, in all three chains: every h2-h4 gets
 // id `user-content-<slug>` (GitHub's slug: lowercase, punctuation dropped, spaces to -, repeats get -1, -2) unless it has one,
 // and an empty `<div class="toc">` is filled with links to the ## headings, ### nested under them. No div: nothing changes.
 // Two lists, one shown at a time (web/src/lib/toc.css): `nav.toc-side` (the sidebar; the PDF's plain list) and

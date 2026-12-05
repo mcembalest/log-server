@@ -1,4 +1,4 @@
-// Give log a secret without it entering the conversation (briefs/BRIEF-secrets.md). The view's "Give log a secret…"
+// Give log a secret without it entering the conversation. The view's "Give log a secret…"
 // form POSTs {name, value}; the value goes straight into the macOS Keychain (service=<name>, account=log) and nowhere
 // else: not log.sqlite, not a journal, not the usage events, not a log line, not argv (`security -i` takes the command on
 // stdin, the value as hex, so no quoting can go wrong and `ps` never shows it). log_state "secrets" (state.mjs) keeps

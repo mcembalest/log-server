@@ -1,4 +1,4 @@
-// Keys (briefs/BRIEF-keys-trial.md, then BRIEF-lossless-switch.md: every thread): promise, wait and constraint keys
+// Keys: promise, wait and constraint keys
 // written as they happen. A compaction (compaction.mjs) keeps a verbatim tail and a fixed text, not a model's account of
 // the rest; the keys are what the thread carries across it besides its todos, standing asks and verbatim history.
 //

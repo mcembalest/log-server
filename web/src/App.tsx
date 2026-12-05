@@ -59,7 +59,7 @@ type Event =
 
 const updated = new Set<() => void>()
 let updatePending = false
-// What holds a reload: typing (a draft in any composer, or focus in a text field), unsaved edits (data-dirty), and
+// What holds a reload: typing (a draft in any composer, or text in the focused field), unsaved edits (data-dirty), and
 // what a reload can't bring back (a card, a popover, a confirm). Modals don't: the stack comes back from history
 // (lib/modals), drafts from localStorage, and readers' scroll from sessionStorage (saveReading), so the user stays in
 // their thread across an update.
@@ -69,8 +69,9 @@ const busyForReload = () => {
     !!draftNow.text?.trim() ||
     !!draftNow.images?.length ||
     [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-composer]")].some((t) => t.value.trim()) ||
-    (!!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["button", "checkbox", "radio"].includes((a as HTMLInputElement).type)) || a.isContentEditable)) ||
-    !!document.querySelector("[data-card], [data-dirty], [role=alertdialog], :popover-open")
+    // a field being typed in (an empty composer that only has focus loses nothing: autofocus brings it back)
+    (!!a && (((a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["button", "checkbox", "radio", "range"].includes((a as HTMLInputElement).type))) && !!(a as HTMLInputElement).value.trim()) || a.isContentEditable)) ||
+    !!document.querySelector("[data-card]:not([data-modal]), [data-dirty], [role=alertdialog], :popover-open")
   )
 }
 // Readers' scroll positions (FileViewer and others marked data-scroll data-reading), kept for the next load.
@@ -569,7 +570,7 @@ function ServerRow({ busy, step }: { busy: boolean; step?: Step }) {
 // Restart asks first while a run is going (it would cut off the running tool; the conversation and queue are kept),
 // then waits for the server to come back; the page reconnects on its own. When the server is down this can't reach
 // it: log.app's menu bar item (right-click → Restart log server) restarts it from outside. How log works moved from
-// here to the ? in the top bar (MainHelp, 2026-11-14).
+// here to the ? in the top bar (MainHelp).
 function CardMore({ connected, step }: { connected: boolean; step?: Step }) {
   const [more, setMore] = useState(false)
   const [state, setState] = useState<"idle" | "confirm" | "restarting">("idle")

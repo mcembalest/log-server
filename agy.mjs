@@ -1,7 +1,7 @@
-// Neon threads (briefs/BRIEF-neon-threads.md): a thread whose model is Neon runs each turn through the Antigravity CLI
+// Neon threads: a thread whose model is Neon runs each turn through the Antigravity CLI
 // over ACP (`agy-pro acp` / `agy-key acp`), while pi-durable keeps the thread's history. Everything generic — the ACP
 // protocol, sessions, prompts, MCP bridging of Log's tools, native tool recording and spans — is acp.mjs; this file is
-// only Antigravity's preset (briefs/BRIEF-harness-adapter.md):
+// only Antigravity's preset:
 //
 // - Effort: log_state "neon" (state.mjs) {"effort": "high"} (low, medium, high, xhigh), set via session/set_config_option
 //   ("thought_level") before each prompt: no rebuild, no restart.

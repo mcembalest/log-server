@@ -21,7 +21,7 @@
 //   reasks   the user's messages in the 24 h after that say they already said it ("told you", "already", "again", "forgot",
 //            "wrong", "remember", "propagate"), against the 24 h before: a rough loss signal, read the rows by hand.
 //   tail     tokens of the user's messages since the previous compaction (chars / 3.6, all lengths): what the verbatim tail
-//            (the user's "Both", 14 Nov 19:26) adds to the summary; once it ships, kept should be 100%.
+//            (the user's "Both") adds to the summary; once it ships, kept should be 100%.
 //   history  calls of the script-only `history` tool per day (nested tool entries named history).
 //   growth   tokens the context grows per call between compactions; span* = sqrt(2 x cost x growth / read price), the
 //            span (cap - context after) that minimises reads + compaction cost per call.

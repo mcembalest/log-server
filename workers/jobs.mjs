@@ -112,7 +112,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 			const repo = repoOf(job.brief);
 			console.error(`! ${briefName(job)} shares files with ${j.name} in cel(${j.addr}) (job ${j.id}): ${shared.map((p) => relTo(repo, p)).join(", ")}`);
 		}
-		// The very same line set again (14 Nov 19:08, R1-R3; 23:01, cel(1.0010)): the macros file doesn't change, so the
+		// The very same line set again (R1-R3; 23:01, cel(1.0010)): the macros file doesn't change, so the
 		// engine runs nothing new and the run going on is the new record's. It takes that run (and the old set time, where
 		// its result in the transcript starts), and the old record closes "replaced" now, so the two never both stay open.
 		// Only a run that started is taken, though: a job whose message was typed and never sent (no working event, no
@@ -129,7 +129,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 			Object.assign(job, { set: Math.min(same.set ?? at, at), setFrom: same.id, runs: same.runs ?? [], outcome: same.outcome });
 			job.events.push({ at, kind: "replaced", text: `set again with the same formula; takes the run of job ${same.id}` });
 		}
-		// BRIEF-safegit-9: a contained job whose --cwd is in ~/Artifacts is a data-repo job: no worktree, no git
+		// A contained job whose --cwd is in ~/Artifacts is a data-repo job: no worktree, no git
 		// dir; its container mounts its --cwd read-write (makeDataJob, dataMounts) and its commit is the Mac's (landData).
 		const dataJob = opt.contained && job.kind === "agent" && !!dataRootOf(job.cwd ?? process.cwd());
 		if (dataJob) {
@@ -350,7 +350,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 		}
 		console.log(`${id}: ${r.text}`);
 	} else if (cmd === "stop") {
-		// stop ADDR|ID: every record of the cel (or that one record) that isn't closed, whatever its outcome (BRIEF-cruft-jobend).
+		// stop ADDR|ID: every record of the cel (or that one record) that isn't closed, whatever its outcome.
 		const [addr] = args;
 		const byId = JOB_ID.test(addr ?? "") && store.read(addr);
 		if (!ADDR.test(addr ?? "") && !byId) {

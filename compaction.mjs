@@ -1,4 +1,4 @@
-// How log's context compacts (BRIEF-lossless-switch.md): losslessly, with no model call. pi chooses the cut and keeps a
+// How log's context compacts: losslessly, with no model call. pi chooses the cut and keeps a
 // verbatim recent tail (everything from `firstKept` on); the hook replaces the range before it with a short fixed text
 // that this code builds (compactionText): the thread's open todos, the user's own messages from the replaced range verbatim,
 // and one line pointing at log.sqlite, where every entry stays verbatim and tools.history (history.mjs) searches it.
@@ -89,7 +89,7 @@ export const compactionText = ({ todos = [], entries = [] } = {}) => {
 	return parts.join("\n\n");
 };
 
-// ---- the user's words, verbatim (BRIEF-compaction-memory.md) ----
+// ---- the user's words, verbatim ----
 //
 // His messages from the range the compaction replaces, exactly as he wrote them, each under its local send time and
 // device. "His messages" are log.user entries only: no third-person drop-ins (log.third), events, wake-ups or job

@@ -1,4 +1,4 @@
-// The interactive history timeline (briefs/BRIEF-history-timeline.md). Any markdown table inside <div class="timeline"> becomes
+// The interactive history timeline. Any markdown table inside <div class="timeline"> becomes
 // a fisheye timeline; nothing about the events is known here, everything comes from the table's rows:
 // - the date is the first column whose cells parse as a year (1854, ~1677 approximate, 1936–1937 a range); a row whose date
 //   doesn't parse is kept, placed after the last date;

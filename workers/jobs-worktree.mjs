@@ -22,7 +22,7 @@ import { cleanupJob } from "./jobs-lifecycle.mjs";
 // changes in the worktree, or uncommitted changes in main to a file the job touched stop it, forcing nothing, and the
 // branch and worktree stay for inspection. Landed, the worktree and branch go. tidyWorktrees removes the worktrees of
 // jobs that ended unlanded more than 7 days ago, deleting a branch only if it is already merged.
-// Every git here goes through safegit's (BRIEF-safegit-3): its flags and environment, and its refusal of a folder a
+// Every git here goes through safegit's: its flags and environment, and its refusal of a folder a
 // container writes (a contained job's worktree or git dir) as cwd, work tree or git dir.
 // A branch name for a job id: ids are refname-safe except one ending in "." (the whole sheet's address).
 export const branchOf = (id) => `job/${id.replace(/\.$/, "._")}`;
@@ -33,7 +33,7 @@ export const makeWorktree = (job, root = worktreeRoot(), { contained = false, ho
 	const top = git(job.cwd ?? process.cwd(), ["rev-parse", "--show-toplevel"]);
 	if (!top.ok) return { error: `${job.cwd} is not in a git repo` };
 	const repo = top.out;
-	// BRIEF-safegit-9: never a worktree of a data repo (~/Artifacts) or of any tree a container writes: its land
+	// Never a worktree of a data repo (~/Artifacts) or of any tree a container writes: its land
 	// would check out into that tree. A contained job there is a data-repo job (makeDataJob), set before this.
 	const tw = landTargetWhy(repo);
 	if (tw) return { error: `no worktree of ${tilde(repo)}: ${tw}` };
@@ -41,7 +41,7 @@ export const makeWorktree = (job, root = worktreeRoot(), { contained = false, ho
 	if (!base.ok) return { error: `${repo} has no commit to start from` };
 	const branch = branchOf(job.id);
 	const worktree = join(root, `${basename(repo)}-${job.id}`);
-	// BRIEF-safegit-8: a brief in ~/Workers/briefs goes into the branch as briefs/<name> (briefCommit), so the job's
+	// A brief in ~/Workers/briefs goes into the branch as briefs/<name> (briefCommit), so the job's
 	// work carries it and its land keeps it in git; read now, before anything is made.
 	const brief = briefFor(job);
 	if (brief?.why) return { error: `its brief can't be copied into the worktree: ${brief.why}` };
@@ -59,13 +59,13 @@ export const makeWorktree = (job, root = worktreeRoot(), { contained = false, ho
 	if (!add.ok) return { error: `git worktree add failed: ${add.err}` };
 	return { repo, worktree, branch, base: base.out, ...(copied && { briefCopy: copied }) };
 };
-// A contained job's own git dir (BRIEF-safegit-2; workers/safegit.mjs has the why and the audit): a bare repo at
+// A contained job's own git dir (workers/safegit.mjs has the why and the audit): a bare repo at
 // <home>/contained/<id>/git that the Mac makes now, before any container exists, by fetching shas from the repo into an
 // empty repo (the pack protocol: no hardlinks, alternates or shared objects), with the repo's checked-out branch at its
 // HEAD, plus every job/<id> branch the brief or formula names, so it can cherry-pick them. job/<id> starts at the repo's
 // HEAD, or at X's tip for a job set "from branch job/X". Its worktree is a `git worktree add` of that git dir, at the
 // usual path. The repo's .git is only read (by the Mac's git, from the repo's own refs), never mounted.
-// BRIEF-safegit-6: a sibling's commits come only from the repo, never from the sibling's own git dir (which its
+// A sibling's commits come only from the repo, never from the sibling's own git dir (which its
 // container could still be writing: an alternates entry or a symlinked objects/xx added after any check would copy
 // another repo's objects into the new job's git dir). A sibling still working, or one whose commits the repo hasn't got
 // yet (they get there when it lands), refuses the set ("wait for X") before anything is written.
@@ -129,7 +129,7 @@ const makeJobRepo = (job, { repo, root, worktree, branch, head, home, store, bri
 	for (const r of g(["for-each-ref", "--format=%(refname)", "refs/pinned/"]).out.split("\n").filter(Boolean)) refs.push(`delete ${r}`);
 	const up = sgit(gitDir, ["update-ref", "--stdin"], { input: `${refs.join("\n")}\n`, unsealed: true });
 	if (!up.ok) return fail(`setting the job's branches failed: ${up.err}`);
-	// BRIEF-safegit-8: the brief's commit, in the git dir while it is still the Mac's (no container yet), on job/<id>.
+	// The brief's commit, in the git dir while it is still the Mac's (no container yet), on job/<id>.
 	let copied;
 	if (brief) {
 		const c = briefCommit((args, input) => sgit(gitDir, args, { input, unsealed: true }), base, brief, job);
@@ -147,7 +147,7 @@ const makeJobRepo = (job, { repo, root, worktree, branch, head, home, store, bri
 // Undo makeWorktree before the agent ever ran (rexcel set refused after it): { ok, err }. A contained job's worktree and
 // git dir go by rmSync; another's by `git worktree remove` and its branch with it, as before.
 export const unmakeWorktree = (job) => {
-	// A data-repo job (BRIEF-safegit-9): only its set-time hashes, a Mac-only file.
+	// A data-repo job: only its set-time hashes, a Mac-only file.
 	if (job?.data?.base) rmSync(job.data.base, { force: true });
 	if (!job?.worktree) return { ok: true };
 	if (job.gitDir) {
@@ -165,7 +165,7 @@ export const unmakeWorktree = (job) => {
 export const worktreeFormula = (formula, job, rexcel) => {
 	const checker = isChecker(String(formula));
 	const msg = ownFormula(formula).replace(/^>\s*/, "").replace(/^\/clear\s*\|\s*/, "");
-	// BRIEF-safegit-8: a brief from ~/Workers/briefs is in the worktree too, committed on the branch (briefCopy).
+	// A brief from ~/Workers/briefs is in the worktree too, committed on the branch (briefCopy).
 	const brief = job.brief
 		? job.briefCopy
 			? ` Your brief is ${tilde(job.brief)}, also in your worktree as ${job.briefCopy}, committed on your branch by rexcel set (keep it: the land carries it into git).`
@@ -212,7 +212,7 @@ const dirtyPaths = (dir) => {
 };
 // Land a worktree job: { ok, commit, onto, count, reason }. Records the outcome on the job (landed, or a "land" event).
 // `rexcel land` is this. It never runs git in the job's worktree, nor reads history from git state a contained job can
-// write (workers/safegit.mjs, BRIEF-safegit and -2): it refuses a repo with a replace ref, grafts, alternates or a
+// write (workers/safegit.mjs): it refuses a repo with a replace ref, grafts, alternates or a
 // shallow file (poison); the rebase is done in a fresh repo holding main's sha and the tip, fetched by sha and hashed on
 // arrival; the rebased commits are fetched into the repo from there, and main fast-forwards with its objects read from
 // the fresh repo only (fromClean). A contained job (gitDir: its own git dir) has its container stopped first (it went at
@@ -224,10 +224,10 @@ const dirtyPaths = (dir) => {
 // worktree prune`, its branch deleted, as before.
 export const landJob = (store, job, at = Date.now()) => {
 	if (job.landed) return { ok: true, commit: job.landed.commit, onto: job.landed.onto, count: job.landed.count, already: true };
-	// BRIEF-safegit-9: a data-repo job's land is its commit only (landData); nothing is checked out anywhere.
+	// A data-repo job's land is its commit only (landData); nothing is checked out anywhere.
 	if (job.data) return landData(store, job, at);
 	if (!job.worktree || !job.branch || !job.repo) return { ok: false, reason: `job ${job.id} has no worktree (set without --worktree)` };
-	// A worktree of a data repo (set before BRIEF-safegit-9) or of any tree a container writes: never fast-forwarded.
+	// A worktree of a data repo or of any tree a container writes: never fast-forwarded.
 	const tw = landTargetWhy(job.repo);
 	if (tw) {
 		const why = `not landed: ${tw}. Its branch ${job.branch} is kept; set the job again (it runs as a data-repo job now)`;
@@ -237,7 +237,7 @@ export const landJob = (store, job, at = Date.now()) => {
 		return { ok: false, reason: why.replace(/^not landed: /, "") };
 	}
 	const own = job.gitDir;
-	// BRIEF-cruft-jobend: a job cleaned up unlanded (FAILED, stopped...) has no worktree or git dir left; its branch was
+	// A job cleaned up unlanded (FAILED, stopped...) has no worktree or git dir left; its branch was
 	// kept in the repo (cleaned.branchInRepo), and lands from there like any branch in the repo.
 	const noWt = !!job.cleaned?.worktreeGone && !existsSync(job.worktree);
 	if (noWt && !job.cleaned?.branchInRepo) return { ok: false, reason: `its worktree went at its close and its branch ${job.branch} was not kept in ${tilde(job.repo)} (${(job.cleaned?.stayed ?? []).join("; ") || "merged or gone"})` };
@@ -248,7 +248,7 @@ export const landJob = (store, job, at = Date.now()) => {
 		if (own && !existsSync(own)) return { ok: false, reason: `its git dir ${tilde(own)} is gone` };
 		const planted = poison(repo);
 		if (planted.length) return { ok: false, reason: poisonWhy(`land ${job.id}`, repo, planted) };
-		// BRIEF-safegit-4: main's checkout (which the fast-forward writes) holds no nested repo where a container writes, and
+		// Main's checkout (which the fast-forward writes) holds no nested repo where a container writes, and
 		// no gitlink or .gitmodules in its index or HEAD.
 		const nested = checkoutWhy(repo);
 		if (nested) return { ok: false, reason: `land ${job.id}: ${nested}; ${branch} is kept` };
@@ -352,15 +352,15 @@ export const landJob = (store, job, at = Date.now()) => {
 	delete r.rm;
 	delete r.del;
 	store.write(rec);
-	// BRIEF-cruft-jobend: landed, the rest of its residue goes (its scratch, container, browsers), once it is closed (a
+	// Landed, the rest of its residue goes (its scratch, container, browsers), once it is closed (a
 	// job that lands itself before its DONE: at that close, by events.mjs).
 	if (r.ok && rec.closed) cleanupJob(store, rec, { at });
 	return r;
 };
-// ---- Data-repo jobs (BRIEF-safegit-9) ----
+// ---- Data-repo jobs ----
 // A job whose --cwd is in ~/Artifacts (workers/safegit.mjs dataRootOf) is a data-repo job: no worktree, no
 // git dir, nothing ever checked out. Its container (workers/contained) mounts the repo's root read-write, whole, with
-// its .git covered by an empty folder (dataMounts; BRIEF-safegit-10: no subfolder is a mount source, the --cwd is only
+// its .git covered by an empty folder (dataMounts; no subfolder is a mount source, the --cwd is only
 // the working folder); it writes the files in place, so the mount decides. At set
 // time the Mac hashes every file under the --cwd (safegit treeHashes) into <home>/data-jobs/<id>.json, a Mac-only file
 // (no container mounts it rw; the log shell sees ~/.log read-only). When the job ends DONE (events.mjs, after its
@@ -418,7 +418,7 @@ export const makeDataJob = (job, { home = logHome() } = {}) => {
 	return { data: { repo: d.root, rel: d.rel, cwd: d.cwd, ids: d.ids, base, files: h.files.size } };
 };
 // What workers/contained mounts for a data-repo job (jobs.mjs data-mounts): { mounts: [[mode, source, target]] } or
-// { why }. BRIEF-safegit-10: the data repo's root, whole, read-write (as the log shell has it), and its .git covered by
+// { why }. The data repo's root, whole, read-write (as the log shell has it), and its .git covered by
 // the job's empty folder (<log home>/contained/<id>/empty) read-only. Never a subfolder: a subfolder's parent is the log
 // shell's to write, so it could be swapped for a symlink after any check and before the run (the checker's race, job
 // 20261124-150057-.0). The --cwd is only the container's working folder. workers/contained checks every source against

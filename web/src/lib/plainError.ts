@@ -1,4 +1,4 @@
-// A failed reply in plain words (BRIEF-fx-ui.md §A, from fx's changelog: "say what happened and what to do next").
+// A failed reply in plain words.
 // The server sends the model call's error text (log.mjs `failure`: the JSON message when there is one, else the first
 // line). Each known failure maps to one sentence plus the next step; the raw text stays in the line's tooltip, and an
 // unknown error passes through unchanged. It covers every text seen in log.sqlite on 11-21.

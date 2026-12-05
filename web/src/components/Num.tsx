@@ -1,4 +1,4 @@
-// A number that opens its records (standing 159945): wrap any figure Log shows in <Num q="name" day=…> and a tap opens
+// A number that opens its records: wrap any figure Log shows in <Num q="name" day=…> and a tap opens
 // #q/<name>/<day>, the query's rows and SQL (components/Records). One mechanism for every surface; none rolls its own.
 import { openModal } from "@/lib/modals"
 import { cn } from "@/lib/utils"

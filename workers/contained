@@ -10,23 +10,23 @@
 # What the container sees (the Mac path of each, so the worktree's .git file and the brief's ~ path still resolve):
 #   the worktree, read-write;
 #   the job's own git dir, read-write (the record's gitDir: <home>/contained/<id>/git, a bare repo the Mac made at set
-#     time from the repo's HEAD sha, which the worktree is a checkout of; BRIEF-safegit-2). Nothing of the repo's .git,
+#     time from the repo's HEAD sha, which the worktree is a checkout of). Nothing of the repo's .git,
 #     not even read-only, nor of any other repo's: the Mac reads the job's git dir only by ref file and pack protocol
 #     from its objects, never runs git in it, and removes it with rmSync (workers/safegit.mjs: the audit of each path);
 #   the brief, read-only (a copy, in a folder of its own: a single file can't be mounted; made without following a
-#     symlink); one from ~/Workers/briefs is also in the worktree as briefs/X, committed by rexcel set (BRIEF-safegit-8);
+#     symlink); one from ~/Workers/briefs is also in the worktree as briefs/X, committed by rexcel set;
 #   ~/.claude/projects/<the worktree's folder>, read-write: the transcript, where log's watcher reads it (tokens, DONE:);
-#   log's node_modules, read-only, at <worktree>/node_modules (a worktree job and a checker; BRIEF-bench-rot-12): its source
+#   log's node_modules, read-only, at <worktree>/node_modules (a worktree job and a checker): its source
 #     is the one fixed entry ~/Code/log/node_modules (workers/mountlist.mjs nodeModules), derived from nothing in the
 #     worktree, its .git file or the record; a worktree that already has a node_modules (file, folder or symlink) is
 #     refused. A data-repo job doesn't get it;
 #   a scratch folder, /scratch (<home>/contained/<id>/scratch, removed by rexcel tidy once the job closed);
 #   a night routine job's folder, read-only at /vetdb (<home>/vetdb/<night>/<name>; night.mjs, below).
-# A data-repo job (BRIEF-safegit-9: its record has data, its --cwd in ~/Artifacts) has no worktree and no git
+# A data-repo job has no worktree and no git
 # dir: instead of those two, the data repo's root, whole, read-write, with its .git covered by an empty folder read-only
 # (jobs.mjs dataMounts; BRIEF-safegit-10, as the log shell has it); its --cwd is only its working folder. The rest as
 # below. The Mac commits what it changed under its --cwd when it ends (jobs.mjs landData).
-# BRIEF-safegit-10: every mount source is in the fixed list (workers/mountlist.mjs), checked by realpath just before
+# Every mount source is in the fixed list (workers/mountlist.mjs), checked by realpath just before
 # `container run`, and no folder on any source's way is one a container writes (the mount lint, workers/mountlint-check.mjs), so none
 # can be swapped for a symlink between the check and the run.
 # HOME is the Mac's home path, holding only those mounts: ~/.log, ~/Library/Keychains, ~/Code/... aren't there.
@@ -37,7 +37,7 @@
 # the agent reaches only the hosts in LOG_ALLOW (the Anthropic API, and the job's own contained.allow, from rexcel set
 # --allow) by HTTPS through the proxy; nothing else, the Mac at the gateway included. CAP_NET_ADMIN is for entry.sh's
 # firewall; the agent runs with no capabilities.
-# Code Mode (BRIEF-codemode-default): CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 (-e, below); entry.sh's ~/.claude.json has
+# Code Mode: CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 (-e, below); entry.sh's ~/.claude.json has
 # both Code Mode caveats accepted, so no consent dialog shows.
 set -u
 C=${CONTAINER:-$HOME/.local/container/bin/container}
@@ -46,7 +46,7 @@ job=${1:-}
 [ -f "$job" ] || { echo "usage: contained JOB.json [CLAUDE ARGS...]" >&2; exit 2; }
 H=$(cd "$(dirname "$job")/.." && pwd -P) # the home whose jobs/ holds the record
 shift
-# The one --settings object (as engine.lua AGENT's) also carries Claude Code hooks (BRIEF-hooks-phase1 and 2,
+# The one --settings object (as engine.lua AGENT's) also carries Claude Code hooks (
 # workers/hooks.mjs): each event appends its stdin payload plus _ts (ms) as one line to /scratch/hook-events.jsonl
 # (<home>/contained/<id>/scratch on the Mac), which events.mjs reads onto the job's record and decides on. Tiny and
 # silent: exit 0 always, 5 s timeout, stderr dropped, nothing on stdout; jq is in the image. Built with jq here; without it, no hooks.
@@ -65,8 +65,8 @@ allow="api.anthropic.com $(jq -r '.contained.allow // [] | join(" ")' "$job")"
 NODE=${NODE:-$(command -v node || echo "$HOME/.local/share/pi-node/current/bin/node")}
 name=$(jq -r '.contained.name // empty' "$job"); [ -n "$name" ] || name=log-$(tr -cs 'a-zA-Z0-9\n' - <<< "$id" | sed 's/-*$//')
 if [ -n "$data" ]; then
-  # A data-repo job (BRIEF-safegit-9: its --cwd in ~/Artifacts): no worktree and no git dir. jobs.mjs
-  # data-mounts names the mounts (BRIEF-safegit-10): the repo's root read-write, whole, and its .git covered by this
+  # A data-repo job: no worktree and no git dir. jobs.mjs
+  # data-mounts names the mounts: the repo's root read-write, whole, and its .git covered by this
   # job's empty folder read-only. No subfolder is ever a mount source (its parent would be the log shell's to swap);
   # the --cwd is only -w. The mount decides what it writes, as for the log shell.
   [ -n "$id" ] || fail "$job: no id"
@@ -90,16 +90,16 @@ else
 [ -d "$wt" ] || fail "$wt: no such worktree"
 wt=$(cd "$wt" && pwd -P)
 # The git dir comes from the record (the Mac's), never from the worktree's .git file (the container's to write), and must
-# be this job's own under this home: a record from before BRIEF-safegit-2 (its branch in the repo's .git) is refused.
+# be this job's own under this home: a record from (its branch in the repo's .git) is refused.
 gd=$(jq -r '.gitDir // empty' "$job")
 [ -n "$gd" ] && [ -d "$gd" ] && [ ! -L "$gd" ] || fail "$job: no git dir of its own (set before BRIEF-safegit-2, when a container mounted the repo's .git): set the job again"
 gd=$(cd "$gd" && pwd -P)
 [ "$gd" = "$H/contained/$id/git" ] || fail "$gd: not the job's own git dir ($H/contained/$id/git)"
 cd "$wt" || exit 1
-# Read-write: the worktree and the job's own git dir; no path of any repo's .git (BRIEF-safegit-2).
+# Read-write: the worktree and the job's own git dir; no path of any repo's .git.
 m=(-v "$wt:$wt" -v "$gd:$gd")
 chk=(rw "$wt" rw "$gd")
-# log's node_modules (BRIEF-bench-rot-12), so a job's units and checkers resolve log's dependencies with no network and
+# log's node_modules, so a job's units and checkers resolve log's dependencies with no network and
 # no prompt: the fixed source ~/Code/log/node_modules (mountlist.mjs; no container writes any of its parents), read-only
 # at the worktree's node_modules path. Not the repo's .git's neighbour (the worktree's .git file is the container's to
 # write) and not through a symlink the worktree holds. Checked in the list below with the rest; the worktree's own
@@ -127,7 +127,7 @@ unset tok
 # The transcript folder: Claude Code's name for the working folder (every character not a letter or digit as "-").
 proj=$HOME/.claude/projects/$(printf %s "$wt" | tr -c 'a-zA-Z0-9' -)
 mkdir -p "$proj" "$H/contained/$id/scratch" "$H/contained/$id/brief"
-# BRIEF-safegit-5: the git staging tree ($H/gitstage, workers/safegit.mjs stageRoot) is the Mac's alone: refuse to start
+# The git staging tree ($H/gitstage, workers/safegit.mjs stageRoot) is the Mac's alone: refuse to start
 # if any folder this job mounts is in it or holds it.
 st=$H/gitstage
 for p in "${chk[@]}" "$H/contained/$id/brief"; do
@@ -138,9 +138,9 @@ done
 m+=(-v "$proj:$proj" -v "$H/contained/$id/scratch:/scratch")
 chk+=(rw "$proj" rw "$H/contained/$id/scratch")
 # The brief: copied by jobs.mjs brief-copy (a regular file only, never through a symlink: the log shell writes
-# ~/Workers/briefs, BRIEF-safegit-8), into a folder mounted read-only at the brief's own folder. One from ~/Workers/briefs
+# ~/Workers/briefs), into a folder mounted read-only at the brief's own folder. One from ~/Workers/briefs
 # is in the worktree too (briefs/X, committed by rexcel set), so a brief that can't be copied is said, not fatal.
-# A night routine job (night.mjs, BRIEF-night-stack-2): its brief is <home>/vetdb/<night>/<its name>/brief.md, in a
+# A night routine job (night.mjs): its brief is <home>/vetdb/<night>/<its name>/brief.md, in a
 # folder the Mac made and filled before the set (the brief with its digest, a copy of UI.md, the database copy), under
 # <home>/vetdb, which no container writes. That one folder, read-only, at /vetdb and at its own path (where the
 # formula's note names the brief); never the night's or vetdb. Not one log's shell set (the record's origin), and the
@@ -160,11 +160,11 @@ if [ -n "$brief" ] && [ -z "$vd" ]; then
   esac
 fi
 
-# BRIEF-safegit-10: every source from the fixed list (workers/mountlist.mjs: realpath equal to its entry), or no run.
+# Every source from the fixed list (workers/mountlist.mjs: realpath equal to its entry), or no run.
 env -u CLAUDE_CODE_OAUTH_TOKEN "$NODE" "$(dirname "$0")/mountlist.mjs" check job --job "$job" "${chk[@]}" || fail "$job: a mount source is not in the fixed list; nothing started"
 
 "$C" rm -f "$name" > /dev/null 2>&1 # one left from an earlier start of this job
-# BRIEF-bench-rot-12: the worktree must not hold a node_modules of its own (file, folder or symlink): refused, never
+# The worktree must not hold a node_modules of its own (file, folder or symlink): refused, never
 # skipped or replaced. Checked once no container of this job runs (nothing else writes the worktree). The one thing
 # removed first is an empty folder, the mount point a start of this job leaves (the runtime makes the target in the
 # worktree's share): rmdir removes only an empty real folder, never a symlink or what it points to.

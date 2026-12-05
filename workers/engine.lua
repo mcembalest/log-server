@@ -17,7 +17,7 @@
 --                      say "esc to interrupt"; and nothing is typed until its input box is empty (Ctrl-U first).
 --                      The engine starts an agent as "AGENT --model MODEL" (Code Mode on: mac_agent, below AGENT): the formula's own model when
 --                      `rexcel set --model` gave one (its models record, for as long as the formula stays), else
---                      the contact card's Workers default (models["default"], default_model) else MODEL (sonnet). Whose agent (BRIEF-no-takeover): the engine records each agent it starts
+--                      the contact card's Workers default (models["default"], default_model) else MODEL (sonnet). Whose agent: the engine records each agent it starts
 --                      (launched, by block: its pid and job); any other program in a cel, an agent included, is
 --                      The user's own, which `rexcel set` refuses to set a formula into unless --take (--replace
 --                      alone doesn't). With `rexcel set --cwd DIR` (or --model M), an agent of the engine's own
@@ -54,7 +54,7 @@ local path = rex.args.macros
 -- hook said so first. The user's own terminals keep their own setting (~/.claude/settings.json is never touched).
 -- promptSuggestionEnabled false hides the grey suggested next prompt in the input box (https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled); the box is
 -- read with its styles anyway (bottom()), since the user's own sessions show suggestions.
--- BRIEF-hooks-phase1: the same object carries Claude Code hooks (workers/hooks.mjs): each of HOOK_EVENTS
+-- The same object carries Claude Code hooks (workers/hooks.mjs): each of HOOK_EVENTS
 -- appends its stdin payload plus _ts (ms) as one line to $REXCEL_HOME/hooks/<REX_BLOCK>.jsonl (REX_BLOCK: Rex's id of the
 -- cel, in every cel's environment), which events.mjs reads onto the job's record and decides on (background work,
 -- blocked: hooks.mjs turnOf), telling this engine of background work in its background records (bg_busy). Records: see Records, below.
@@ -72,7 +72,7 @@ local hooks_dir = path and path:gsub("[^/]*$", "") .. "hooks"
 local HOOKS = (hooks_dir and hooks_dir:match("^/[%w/%._%-]+$")) and hook_settings(
   "case $REX_BLOCK in block:*/*) ;; block:?*) mkdir -p " .. hooks_dir .. ' && jq -c "._ts=(now*1000|floor)" >> "' ..
   hooks_dir .. '/$REX_BLOCK.jsonl";; esac 2>/dev/null; exit 0') or ""
--- The worker settings JSON (BRIEF-agent-settings-file, 30 Nov) goes in a file beside the hooks dir,
+-- The worker settings JSON goes in a file beside the hooks dir,
 -- <hooks_dir>/../agent-settings.json (the macros file's folder: ~/.rexcel or ~/.log), written at load (a temporary file, then a rename), and
 -- AGENT passes its path: the engine types "clear; cd '<cwd>' && CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 AGENT --model M" into
 -- a cel's shell, and the tty cuts a typed line at 1024 bytes (macOS MAX_CANON; it kept 1022): with the JSON inline (~2000
@@ -104,7 +104,7 @@ if not AGENT then
   end
   AGENT = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1 claude --settings " .. (SETTINGS_FILE or ("'" .. SETTINGS_JSON .. "'"))
 end
--- Code Mode (BRIEF-codemode-default): a Mac agent starts with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 in front
+-- Code Mode: a Mac agent starts with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 in front
 -- of AGENT, but only when ~/.claude.json says codeModeCaveatsAcceptedV1: true, read at each start (a reset or another
 -- account can clear it). Without it Claude Code shows a consent dialog at start, which a formula's message would answer
 -- ("No, start without it" is preselected), so then the agent starts without the var and stderr says why. The engine
@@ -257,9 +257,9 @@ end
 -- Whether formula t follows cel a, which it reads: a checker (a message formula that names a brief) doesn't follow a cel
 -- whose formula names only other briefs (it took another job), so it neither waits on it nor reruns when it settles.
 -- A formula there that names no brief (a follow-up to its builder: "the checker FAILED you, fix ...") or one brief the
--- checker names too, or no formula at all, is followed. 14 Nov: comparing only each formula's first *.md left the
--- PLAN-check ("verify ~/.rexcel/replan/PLAN.md ... BRIEF-replan.md") never waiting on or rerunning after its builder
--- (BRIEF-replan.md), and the explainers checker ignoring its builder's follow-up, which named no brief.
+-- checker names too, or no formula at all, is followed. Comparing only each formula's first *.md left the
+-- PLAN-check ("verify ~/.rexcel/replan/PLAN.md . BRIEF-replan.md") never waiting on or rerunning after its builder
+-- And the explainers checker ignoring its builder's follow-up, which named no brief.
 local function follows(t, a)
   local cmd = macros[t]
   if not cmd or cmd:sub(1, 1) ~= ">" then return true end
@@ -353,7 +353,7 @@ end
 
 local home = path:gsub("[^/]*$", "")
 
--- Records (BRIEF-one-record-engine) ------------------------------------------
+-- Records ------------------------------------------
 -- What the engine keeps and what others tell it are log_state records in log.sqlite (state.mjs), like everything Log
 -- writes; no side files. Lua in Rex can't open sqlite, so the engine runs /usr/bin/sqlite3: one long-lived process it
 -- asks each second (never a process per tick), and a short one (rex.exec) only for rare reads and its own writes.
@@ -555,7 +555,7 @@ local grown = mine.grown
 -- can be checked against it every time, not only when the engine starts one.
 local wants = {}
 
--- Renames and the engine's records (BRIEF-contain-closed, 24 Nov): models, dirs and the rest are keyed by address,
+-- Renames and the engine's records: models, dirs and the rest are keyed by address,
 -- and most keep their formula's text, which every lookup compares with the live formula (model_want, agent_start, want_of,
 -- keep, resends, cwds for the job watcher). A split that renamed a checker's builder rewrote "-b ADDR" in the macros
 -- file but not there, so the checker's contained start no longer matched and it started AGENT on the Mac, on Sonnet.
@@ -613,7 +613,7 @@ local function rename_files(renames)
   for _, fn in ipairs(on_rename) do fn(renames) end
 end
 
--- The macros lock (BRIEF-engine-tla-relabel-macros): $HOME/.macros.lock, a directory, the same one rexcel's set and rm
+-- The macros lock: $HOME/.macros.lock, a directory, the same one rexcel's set and rm
 -- take (rexcel with_macros_lock), so relabel's rewrite + rename_files and a set's dirs + models + macros writes
 -- never interleave (a set between them split models and macros across addresses, and agent_start failed closed).
 -- mkdir is atomic; its "at" file says when it was taken. The engine waits at most LOCK_WAIT seconds, never blocking a
@@ -707,7 +707,7 @@ local function relabel()
     -- A rename is not an edit: if the file was loaded, load it renamed, so nothing reruns. The file is read once (cur),
     -- under the macros lock, and what's loaded is exactly what rewrite made of cur (written), never the file re-read
     -- after rename_files: a formula set in between would be taken as loaded without ever running, queued forever
-    -- (BRIEF-engine-tla-relabel-macros). A write after cur leaves the file ~= text, so the next tick runs it.
+    -- A write after cur leaves the file ~= text, so the next tick runs it.
     local synced, written
     with_macros_lock(function()
       local cur = read_file()
@@ -989,7 +989,7 @@ end
 -- Whether the agent's input box is ready for typing: drawn, and the screen unchanged across two reads 0.5 s apart (no
 -- welcome, startup notice or redraw still printing). k() then. Claude Code 2.1.326 just started swallowed an Enter
 -- typed while its welcome and auto-mode notice were drawing (19:33, job 20261119-193317-.1), and lost the start of a
--- message typed while its box was redrawn (19:34, 20261119-193411-.1: only the last ~60 characters arrived). A screen
+-- message typed while its box was redrawn. A screen
 -- with no box (a stand-in agent) is ready once unchanged for 3 s; after READY_MAX s it is typed into anyway (say
 -- verifies what arrived).
 local READY_MAX = 15
@@ -1224,7 +1224,7 @@ local function model_want(t, cmd)
   return nil, true
 end
 
--- How a message formula's agent starts at a shell, decided here and nowhere else, failing closed (BRIEF-contain-closed):
+-- How a message formula's agent starts at a shell, decided here and nowhere else, failing closed:
 -- the contained start command (workers/contained and the job's record) when the models entry for this very formula
 -- has one; AGENT on the Mac (mac_agent: with Code Mode when ~/.claude.json has accepted it) only when that entry says
 -- uncontained: true (`rexcel set --uncontained`, the user's tap) and has no contained command. Anything else returns nil and
@@ -1276,7 +1276,7 @@ local function running_model(fg)
   return (" " .. args):match("%s%-%-model[%s=]+([%w%.%-]+)") or "default"
 end
 
--- Whose agent (BRIEF-no-takeover, 29 Nov: a job formula set into a cel where the user was talking to their own Claude Code
+-- Whose agent (29 Nov: a job formula set into a cel where the user was talking to their own Claude Code
 -- typed into it). launched: block_id -> { pid, addr, job, at }, the agent the engine started in that cel, recorded the
 -- first time it is seen in front after the engine typed its start (started, or an undelivered entry's fresh after a
 -- restart); rexcel set reads it and refuses a cel whose program is neither its idle shell nor the engine's (--take
@@ -1420,7 +1420,7 @@ local function message_text(cmd)
 end
 
 -- A message the agent still holds typed and unsent (its formula changed, was removed, or was given up): Ctrl-U, so it
--- can never be submitted later as a second run (BRIEF-set-enter-5: an approval re-set after such a job relies on it).
+-- can never be submitted later as a second run.
 local function clear_unsent(t, id, cmd)
   local text = message_text(cmd)
   if not (id and text and agent_in_front(id)) then return end
@@ -1430,8 +1430,8 @@ local function clear_unsent(t, id, cmd)
   agent_write(id, "\21")
 end
 
--- The watch on a message the engine typed and saw submitted (BRIEF-set-enter-5): say()'s own checks end within about
--- 2 s, and twice on 21 Nov a fresh contained Haiku cel took them in (a startup notice, "Auto mode lets Claude handle
+-- The watch on a message the engine typed and saw submitted: say's own checks end within about
+-- 2 s, and twice a fresh contained Haiku cel took them in (a startup notice, "Auto mode lets Claude handle
 -- permission prompts…", printed over the box just then) while the text stayed in the box and the job stayed queued,
 -- silently (jobs 20261121-183121-.1110, -183809-.1110). WATCH s after the send, if the agent hasn't worked since and its
 -- box holds the whole message, Enter once more; WATCH s after that, still so, it fails loudly: the box is cleared
@@ -1533,7 +1533,7 @@ local function message(t, id, cmd)
     if started[id] or fresh then own(id, t, cmd, fg) end
     -- An agent of the engine's own (owned) in another folder than --cwd gave, or on another model than --model gave,
     -- exits (/exit) and a new one starts in the right folder on the right model (the shell branch below), with or
-    -- without "/clear |" (BRIEF-no-takeover: a new job's agent belongs in its own worktree; Workers once typed /exit by
+    -- without "/clear |" (Workers once typed /exit by
     -- hand for this). The user's own agent (not owned) is never exited: the message goes to it as is, and the job's record
     -- says where and on what it ran (record_cwd's warn and modelWarn).
     local away, other
@@ -1617,7 +1617,7 @@ end
 -- landed yet), or for BOOT seconds after something was typed into it that it hasn't reported working on yet.
 
 -- block_id -> { at = its "settled" record's ms, stamp }: a cel settled on a verdict that stood with background shells
--- still open (events.mjs, BRIEF-settle-verdict). Not busy for them; a turn it then takes with no run begun by the engine
+-- still open (events.mjs). Not busy for them; a turn it then takes with no run begun by the engine
 -- since (stamp) is that work's news, not a settle, unless events.mjs writes a newer entry (a corrected verdict).
 local standing = {}
 local function busy(a)
@@ -1847,11 +1847,11 @@ if rex.args.run then
 end
 
 -- resend (jobs.mjs resend; read each second): address -> { formula, job, at }: `rexcel set --replace` with the very line the cel has,
--- on a job that never started (its message typed and never sent, BRIEF-set-enter-5). The macros file doesn't change,
+-- on a job that never started (its message typed and never sent). The macros file doesn't change,
 -- so it is run as a changed formula would be: delivered again (Ctrl-U, the text, Enter, the Enter checked, the watch).
 -- Not if the agent did work on it since the engine sent it (the record lagged): the message went, once is enough.
 -- Taken once a formula of the cel isn't being typed; an entry whose formula isn't the cel's any more is dropped, and so
--- is one for a shell formula (jobs.mjs writes none, BRIEF-set-enter-6): a command is never run again by a resend.
+-- is one for a shell formula (jobs.mjs writes none): a command is never run again by a resend.
 -- address -> the resend taken whose record couldn't be deleted: not taken again (typed twice) when the poll still has it.
 local undropped = {}
 local function resend_sig(e) return type(e) == "table" and (tostring(e.job) .. " " .. tostring(e.at) .. " " .. tostring(e.formula)) or "" end
@@ -1905,7 +1905,7 @@ rex.on("session_view_changed", function() soon("view", 0.3, relabel) end)
 -- A held cel whose verdict stood (events.mjs writes a "settled" record: block_id -> { at (ms), mark, shells, job } once the
 -- agent sat idle on a final mark, screen unchanged, for its settleMin) settles then, background shells open or not.
 -- From then on it is standing: a turn the engine didn't begin (Claude Code's news of a shell that ended or was killed)
--- doesn't settle it again, so its readers don't rerun (16 Nov 06:47); only a newer "settled" record (the news changed
+-- doesn't settle it again, so its readers don't rerun; only a newer "settled" record (the news changed
 -- the verdict) does. Standing ends with a run the engine begins there, or a minute after its background work is gone.
 local held = {} -- block_id -> ms when held
 local function settled_entry(id)
@@ -1954,7 +1954,7 @@ end)
 -- One settle timer per cel (key: its block id), shared by both handlers: an agent that quits goes idle and gives its
 -- shell back within the second, and the shared key is what makes that one settle, not two (settled() runs the cel's
 -- readers each time it is called). But the process change must not replace a pending settle_or_hold with a plain
--- settled(): that settled a turn ending with background shells (BRIEF-workers-tla-followups 2, NoBgBypass). So a
+-- settled: that settled a turn ending with background shells (NoBgBypass). So a
 -- process change defers to a pending status settle: that timer stays and settles (or holds) the turn, once. The other
 -- order is unchanged: a status idle after a process change replaces its settled() with settle_or_hold.
 rex.on("terminal.process_changed", function(ctx, ev)

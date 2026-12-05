@@ -1,4 +1,4 @@
-// Memory as rows (briefs/BRIEF-memory-rows.md): log's long-term memory is the table `memory` in log.sqlite, append-only
+// Memory as rows: log's long-term memory is the table `memory` in log.sqlite, append-only
 // like `keys` (keys.mjs). There are no Memory files: the import (scripts/memory-rows.mjs) carried every version of every
 // file from the old git repo in, and scripts/memory-rows-check.mjs proved it byte for byte before the repo was removed.
 //

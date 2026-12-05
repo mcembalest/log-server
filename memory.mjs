@@ -1,7 +1,7 @@
-// What can steer log, as one whole with one boundary (BRIEF-memory-modal.md): the parts in mind (inside the context
+// What can steer log, as one whole with one boundary: the parts in mind (inside the context
 // window, steering every reply) and the parts known (steering only when log reads them). Each part says how it
 // crosses: "always" (the prompt, pinned topics), "compaction" (the compaction text carries it), "on demand" (log reads it).
-// Long-term memory is rows of log.sqlite's `memory` table (memtable.mjs, BRIEF-memory-rows.md), not files.
+// Long-term memory is rows of log.sqlite's `memory` table (memtable.mjs), not files.
 //
 // - GET  /api/memory          { inMind, onDisk, commits, pinBudget }, cached 10 s (dropped on every write). `commits`
 //                             keeps its name: the newest memory rows, as { at, subject, files: ["memory:<topic>"] }.
@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { addPin, pinPaths, removePin } from "./pins.mjs";
-import { logHome } from "./places.mjs";
+import { logHome, placed } from "./places.mjs";
 import { hasRows, liveTopics, memoryDb, readTopic, recent, stringOf, topicOf, writeTopic } from "./memtable.mjs";
 
 const home = homedir();
@@ -26,15 +26,15 @@ export const PIN_CAP = 12_000;
 const tokens = (s) => Math.ceil(s.length / 4);
 const mem = () => memoryDb();
 
-const WORK = [
+const WORK = ([
 	{ path: "~/Code/log/analysis", label: "Analyses", dir: true },
-	// Briefs live in ~/Workers/briefs (BRIEF-safegit-8); the ones jobs committed (~/Code/log/briefs, the repo's record)
+	// Briefs live in ~/Workers/briefs; the ones jobs committed (~/Code/log/briefs, the repo's record)
 	// and any at the repo top level still count.
 	{ path: "~/Workers/briefs", also: ["~/Code/log/briefs", "~/Code/log"], label: "Briefs", glob: /^BRIEF-.*\.md$/ },
 	{ path: "~/Code/log/NIGHT.md", label: "Overnight work" },
 	{ path: "~/Code/log/workers/DESIGN.md", label: "Rexcel design" },
 	{ path: "~/Ref/README.md", label: "Ref library map" },
-];
+]).map((w) => ({ ...w, path: placed(w.path), also: w.also?.map(placed) }));
 // A topic's group is its first path segment (me/, goals/, projects/, interests/); top-level topics are "rest".
 const groupOf = (t) =>
 	t.startsWith("me/")
@@ -97,7 +97,7 @@ export const pinnedSection = async () => {
 	return parts.join("\n\n");
 };
 
-// ---- Pin deltas (BRIEF-pins-delta.md) ----
+// ---- Pin deltas ----
 //
 // pi-durable re-sends a section whole when it changes, so every change to a pinned topic used to re-send all ~12k tokens
 // of "pinned" to every warm thread. Instead each conversation's "pinned" stays byte-identical to what it last sent (the

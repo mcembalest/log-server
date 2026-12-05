@@ -1,4 +1,4 @@
-// CDP check for HTML inside markdown artifacts (briefs/BRIEF-md-html.md): against a running vite dev server (default
+// CDP check for HTML inside markdown artifacts: against a running vite dev server (default
 // http://localhost:5199, proxying a live log), open artifact 107736 at 1280 and 390 px; assert every tweet card is no wider than
 // its column and the page doesn't scroll sideways. Shots go to ~/Workers/shots/md-html/. Usage: node scripts/md-html-view.mjs [url] [id]
 import { spawn } from "node:child_process"

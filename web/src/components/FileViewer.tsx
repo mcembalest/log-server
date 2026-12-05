@@ -811,7 +811,7 @@ function Body({ loaded, line, md, go, raw, onPlace }: { loaded: Loaded; line?: n
   return <TextBody key={meta.path} meta={meta} line={line} md={md} go={go} place={place} onPlace={onPlace} />
 }
 
-const isLibrary = (path: string) => path === "~/Ref" || path === "~/Reference"
+const isLibrary = (path: string) => path === LIBRARY || path === "~/Ref" || path === "~/Reference"
 
 // A markdown document's headings, gathered when asked for.
 function Contents({ scroller }: { scroller: React.RefObject<HTMLDivElement | null> }) {

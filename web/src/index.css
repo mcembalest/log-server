@@ -200,7 +200,7 @@
     background: transparent;
     color: inherit;
 }
-/* In its bubble it draws only inside its own box (briefs/BRIEF-origin-split-3.md): nothing of it paints outside. */
+/* In its bubble it draws only inside its own box: nothing of it paints outside. */
 .live[popover]:not(:popover-open) {
     overflow: hidden;
     contain: paint;

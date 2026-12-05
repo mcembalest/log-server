@@ -1,4 +1,4 @@
-// A row's ! ($100+, UI.md §Rules 7) as a situated notification (briefs/BRIEF-cost-ack.md): CostPill's destructive Badge,
+// A row's ! ($100+, UI.md §Rules 7) as a situated notification: CostPill's destructive Badge,
 // and a tap or click opens a stock Popover with the exact dollars and its window, and Got it. Got it acknowledges the
 // item on the server (lib/cost's ackCost), so its ! leaves every row in every client until the next $100 step.
 // Rows are buttons, so the trigger is a span with role="button" (a button can't hold a button), and every event the

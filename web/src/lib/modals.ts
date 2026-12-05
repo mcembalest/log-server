@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react"
 import type { CelTarget } from "@/lib/cels"
 import { FOLDED, LESSONS, type Topic } from "@/lib/teach"
+import { REF } from "@/lib/instance"
 
 export type Modal =
   | { kind: "sheet"; cel?: CelTarget }
@@ -24,7 +25,7 @@ export type Modal =
   | { kind: "memory" }
   | { kind: "secrets" }
 
-export const LIBRARY = "~/Ref"
+export const LIBRARY = REF
 
 export function hashOf(m: Modal): string {
   switch (m.kind) {

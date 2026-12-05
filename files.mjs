@@ -59,7 +59,7 @@ const CODE = new Set(
 	".js .mjs .cjs .jsx .ts .tsx .mts .lua .py .rb .go .rs .c .h .cc .cpp .hpp .java .kt .swift .m .sh .bash .zsh .fish .css .scss .html .htm .xml .yaml .yml .toml .ini .conf .sql .graphql .diff .patch .tex .bib .r .jl .ex .exs .zig .vue .svelte .dockerfile .make .mk .nix .el .vim .astro .proto .cfg .plist .lock .gitignore .env.example".split(" "),
 );
 
-// src: a path, or a FileHandle already open (BRIEF-safegit-7: the /media route), read at position 0.
+// src: a path, or a FileHandle already open, read at position 0.
 const sniff = async (path, size, src = path) => {
 	if (!size) return false;
 	const fh = typeof src === "string" ? await open(src, "r") : src;
@@ -72,7 +72,7 @@ const sniff = async (path, size, src = path) => {
 	}
 };
 
-// BRIEF-safegit-7: a file in the media folder, which the log shell writes (its own mount there: the folder itself
+// A file in the media folder, which the log shell writes (its own mount there: the folder itself
 // can't be swapped). Opened without following a symlink anywhere: every folder on the way lstat()ed a real folder, the
 // file O_NOFOLLOW and a regular file, then the folders and the file checked again (same dev/ino), so a swap while it
 // was opened is caught. The response is served from this handle, not by path. A FileHandle, or undefined.

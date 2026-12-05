@@ -14,7 +14,7 @@ const ACC = "1e3b5ee960fd520d0dc33dac07133878";
 const sh = promisify(execFile);
 
 export const line = (n, names = {}) => {
-	// a key link's note (briefs/BRIEF-share-keys.md) carries the link's label, not an email
+	// a key link's note carries the link's label, not an email
 	const who = n.via === "key" ? `${n.from} (key link)` : names[n.email] ? `${names[n.email]} <${n.email}>` : n.email;
 	const q = (n.block?.text ?? "").replace(/\s+/g, " ");
 	return `[feedback · ${who} · on ${n.version} · "${q.length > 120 ? `${q.slice(0, 120)}…` : q}"] ${n.note}`;

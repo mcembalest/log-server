@@ -1,4 +1,4 @@
-// The embed origin (origin.mjs, briefs/BRIEF-origin-split.md): log serves what others wrote (an artifact's frame, a
+// The embed origin (origin.mjs): log serves what others wrote (an artifact's frame, a
 // memo's embedded .tsx/.html, active /media files) from another origin than this view's, so nothing there runs with
 // the view's authority. The server says where it is for this view (/api/origins: the same host at the embed port on
 // localhost, the configured EMBED_ORIGIN on the tailnet); frames are fetched from there (CORS for this origin only)

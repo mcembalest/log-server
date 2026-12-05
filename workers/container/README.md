@@ -46,7 +46,7 @@ script against a fake container CLI, takes every rw `-v` it passes, and checks e
 that writes a work tree (BRIEF-safegit-8, -9).
 Its network reaches only the Anthropic API (see Network).
 
-## Data-repo jobs (BRIEF-safegit-9)
+## Data-repo jobs
 A contained job whose `--cwd` is in ~/Artifacts. Those trees stay writable (log's threads write the user's notes
 there), so no Mac git may ever check out, merge or reset into them (a folder swapped for a symlink mid-checkout sends the
 files anywhere: the checker of job 20261124-140006-.0 on the old land, which fast-forwarded the real ~/Artifacts). So
@@ -81,7 +81,7 @@ these jobs don't land:
 - A worktree of ~/Artifacts set before -9 is never fast-forwarded: its land is refused (safegit.mjs
   `landTargetWhy`); set the job again.
 
-**Why the job has a git dir of its own (BRIEF-safegit-2):** a container that can write any part of a repo's `.git`
+**Why the job has a git dir of its own:** a container that can write any part of a repo's `.git`
 can make the Mac's next git command there run its code or write where it chose (a config line, a hook, a symlinked
 reflog or `objects/xx` folder: seven such holes in one night). So no part of any repo's `.git` is mounted, not even
 read-only. At `rexcel set` the Mac makes a bare repo for the job by fetching the repo's HEAD sha into an empty one (no

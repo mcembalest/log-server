@@ -1,15 +1,15 @@
-// Standing asks (BRIEF-standing-asks.md, BRIEF-standing-stop-guessing.md): a per-thread ledger of the user's standing
+// Standing asks: a per-thread ledger of the user's standing
 // instructions for the thread's work, in their own words, that no compaction touches. Model-written summaries of summaries
-// (log's compaction until BRIEF-lossless-switch.md) eroded old constraints: the AAF thread (46880) compacted 17 times in two days and twice lost his diagram goals.
+// (log's compaction) eroded old constraints: the AAF thread compacted 17 times in two days and twice lost his diagram goals.
 //
-// The ledger is rows of log.sqlite's table `standing` (briefs/BRIEF-standing-rows.md), append-only like `keys`
+// The ledger is rows of log.sqlite's table `standing`, append-only like `keys`
 // (keys.mjs): one row per version of a ledger line. There are no ledger files: scripts/standing-rows.mjs imported every
 // line of the old views (~/.log's standing folder, *.migrated snapshots too) and scripts/standing-rows-check.mjs proved
 // them before the folder was removed.
 //
 //   standing(id, cid, key, at, how, topic, quote, replaces, state, by, ts, history)
 //     cid       the thread (conversation id)
-//     key       the id of the user's entry that set it (48821; a second ask from the same message is 48821.2)
+//     key       the id of the user's entry that set it (a second ask from the same message is 48821.2)
 //     at        that message's local date ("2026-11-16"), as the ledger line shows it
 //     how       one of HOWS: said (the user said it outright), confirmed (the user confirmed it when asked), relayed (confirmed
 //               by the thread it came from)
@@ -169,7 +169,7 @@ const dateOf = (at) => (Number.isFinite(at) ? DAY.format(new Date(at)) : "date u
 
 // The user's own messages among hook or storage entries: [{ id, at, text, via? }], oldest first. kinds: log.third too for a
 // relayed instruction. via "card": a live block's log.send after their click (log.mjs userInput; briefs/
-// BRIEF-origin-split-2.md): the words are the block's, which a thread wrote, so they are shown marked and never quoted
+// The words are the block's, which a thread wrote, so they are shown marked and never quoted
 // as his (applyAsks).
 export const maxMessages = (entries, kinds = [USER]) =>
 	(entries ?? [])

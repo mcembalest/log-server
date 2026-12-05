@@ -1,6 +1,6 @@
 // Check 4: lifetime, last 7 days and today, from independent sums vs GET /api/cost/daily and the usage snapshots.
 // Independent sums: pi.assistant entries recomputed at published prices (lib.mjs) + telemetry spans that match no entry
-// (compaction calls and aborted requests, since 2026-11-03). Lifetime also from pi-durable's own ledger (pi.usage docs),
+// (compaction calls and aborted requests). Lifetime also from pi-durable's own ledger (pi.usage docs),
 // which counts compaction calls from day one.
 // node usage/audit/4-totals.mjs [port]
 import { abortedCalls, assistants, DAY, isQuota, ledger, localMidnight, price, requests, snapshots, usd, verdict } from "./lib.mjs";

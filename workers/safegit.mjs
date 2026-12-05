@@ -1,8 +1,8 @@
-// Git as the Mac's land uses it (BRIEF-safegit, ported from round 8 of land-without-tap, 24927c9; BRIEF-safegit-2):
+// Git as the Mac's land uses it (ported from round 8 of land-without-tap):
 // never trusting git state a contained job could have written. Every git call in the land path (`rexcel land` is
 // workers/jobs.mjs land: landJob) goes through git() here.
 //
-// The structural end of the class (BRIEF-safegit-2): a contained job never mounts any part of a repo's .git, read-write
+// The structural end of the class: a contained job never mounts any part of a repo's .git, read-write
 // or read-only. It gets a git dir of its own (jobGitDir: <home>/contained/<id>/git), a bare repo the Mac makes at set
 // time, before any container exists, by fetching the repo's HEAD sha into an empty repo (fresh(): the pack protocol, so
 // no hardlink, alternate or shared object), with job/<id>, the repo's checked-out branch and any sibling job/ branch the
@@ -27,7 +27,7 @@
 // GIT_OBJECT_DIRECTORY set to the clean repo's objects (fromClean()): every file it writes comes from an object hashed
 // on arrival in a folder no container sees.
 //
-// Defence in depth, kept from BRIEF-safegit: every call runs with the replace refs, grafts and the system config off,
+// Defence in depth, kept: every call runs with the replace refs, grafts and the system config off,
 // and the object-store indexes (commit-graph, multi-pack-index, bitmaps) unread, no hook, no fsmonitor, no submodule
 // recursion, no transport but a local file path; and a land or a deploy is refused outright while the repo has any
 // replace ref, grafts file, alternates entry or shallow file (poison(), naming it). With no container mounting a repo's
@@ -38,7 +38,7 @@
 // a link (its leading-path check); the clean repo, the job's worktree and its git dir are removed with rmSync, which
 // unlinks a link and never descends it, after the job's container is gone.
 //
-// The audit (2026-11-24, workers/contained's mounts after BRIEF-safegit-2): every path a contained job can write, and
+// The audit (workers/contained's mounts): every path a contained job can write, and
 // why no Mac-side git reads it unfetched.
 //   path the container writes            how it could fool the Mac                     why no Mac-side git reads it
 //   <job git dir>/config, config.worktree core.fsmonitor, gpg.program with            the Mac never runs git in the job's
@@ -71,7 +71,7 @@
 //                                                                                       (fetches write the clean repo and the
 //                                                                                       repo's own .git, never the job's)
 //   <job git dir>/logs/ (reflogs)         a symlinked reflog: a Mac update-ref there     the Mac never runs update-ref, commit
-//                                         appends a line to any file (BRIEF-safegit's   or fetch in the job's git dir; nothing
+//                                         appends a line to any file (nothing
 //                                         first hole)                                   reads logs/
 //   <job git dir>/worktrees/<name>/,      gitdir, commondir, HEAD, index: a git run     never run there (above); the land,
 //     the worktree's .git file            there follows them to a repo the container    tidy and set's undo remove the worktree
@@ -85,10 +85,10 @@
 //   /scratch, the transcript folder       no git state                                  no git reads them
 //   the repo's .git (any path)            -                                            not mounted, not even read-only: the
 //                                                                                       container has no path to it
-// Older contained jobs (set before BRIEF-safegit-2: no gitDir, their branch in the repo's .git) are landed and gated as
+// Older contained jobs (no gitDir, their branch in the repo's .git) are landed and gated as
 // before (a clean repo, poison()); workers/contained refuses to start one again. Uncontained jobs are unchanged.
 //
-// BRIEF-safegit-3: the Mac never runs git with a container-written folder as its work tree, cwd, GIT_DIR, index or
+// The Mac never runs git with a container-written folder as its work tree, cwd, GIT_DIR, index or
 // object folder: a contained job's worktree and anything under it, and its own git dir (except fetchFromJob's
 // pack-protocol fetch by sha into a Mac-made repo). Its checker found the last such call: worktreeDirty ran
 // `git diff-files` with GIT_WORK_TREE the worktree, and for a gitlink in the tip (update-index --cacheinfo
@@ -108,7 +108,7 @@
 //     --ignore-submodules=all go on the commands that look at a work tree or print a diff (HARD_FLAGS uses
 //     diff.ignoreSubmodules=all instead).
 //
-// Every Mac-side git call (2026-11-24): where it runs, its work tree, and what makes it safe.
+// Every Mac-side git call: where it runs, its work tree, and what makes it safe.
 //   caller                                  cwd / GIT_DIR                     work tree                 notes
 //   safegit git(), gitOut()                 as below                          -                         refuses sealed()
 //   safegit fresh, fetchShas, fetchPack     a temp clean repo (the job's git  none (bare), or the temp  init + fetch by sha; makeJobRepo's
@@ -170,7 +170,7 @@ import { logHome, worktreeRoot } from "../places.mjs";
 // The environment of every call: replace refs and grafts off, no system config, never a prompt; and none of the GIT_*
 // variables that redirect a repo, its objects or its config (GIT_DIR, GIT_OBJECT_DIRECTORY, GIT_CONFIG_PARAMETERS…)
 // inherited from whoever ran this. Identity (GIT_AUTHOR_*, GIT_COMMITTER_*) is kept for the land's rebase.
-// BRIEF-safegit-3: and no global config (GIT_CONFIG_GLOBAL=/dev/null: no filter, textconv, diff or merge driver,
+// And no global config (GIT_CONFIG_GLOBAL=/dev/null: no filter, textconv, diff or merge driver,
 // pager, editor or credential helper of ~/.gitconfig's applies; identity comes back as -c user.name/email, IDENTITY),
 // no system attributes (GIT_ATTR_NOSYSTEM).
 export const SAFE_ENV = Object.freeze({
@@ -216,13 +216,13 @@ export const HARD_FLAGS = Object.freeze([
 	"-c", "submodule.recurse=false",
 	"-c", "core.attributesFile=/dev/null",
 	"-c", "diff.ignoreSubmodules=all", // status, diff and commit's summary never run git in a nested repo
-	"-c", "protocol.file.allow=never", // BRIEF-safegit-4: no transport at all (none of these callers fetches)
+	"-c", "protocol.file.allow=never", // No transport at all (none of these callers fetches)
 	"-c", "core.sshCommand=false",
 	"-c", "log.showSignature=false", // no gpg.program on log or show
 ]);
 export const hardEnv = (env = process.env) => ({ ...env, GIT_ATTR_NOSYSTEM: "1", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" });
 
-// ---- Trees a container writes (BRIEF-safegit-4) ----
+// ---- Trees a container writes ----
 // Data-repo jobs write ~/Artifacts (everything but their top .git, an empty read-only mount), and the Mac
 // runs git over them (memory.mjs and artifacts.mjs commits, todos.mjs and backup.mjs history). (Log's own contained
 // shell, since removed, wrote them too.) Its checker (job 20261124-095301-.00) found the hole: a nested repo the shell made there
@@ -248,10 +248,10 @@ export const hardEnv = (env = process.env) => ({ ...env, GIT_ATTR_NOSYSTEM: "1",
 // Every Mac git on a container-writable tree: memory.mjs, artifacts.mjs
 // (versionCommits; commitWriter and inRepo for a data repo's file), todos.mjs and backup.mjs on ~/Artifacts:
 // stagedGit(Async). jobs.mjs landJob (main's checkout, checkoutWhy, before the fast-forward writes it).
-// (Long-term memory was a data repo too until BRIEF-memory-rows.md made it rows of log.sqlite.)
+// (Long-term memory was a data repo too made it rows of log.sqlite.)
 export const dataRoots = (home = homedir()) => [join(home, "Artifacts")];
 // Every folder a container can write (workers/contained: a job's worktree and git dir, a data-repo job's data repo; and
-// the folders log's former contained shell wrote, kept: a superset). A superset is safe: it only refuses more. BRIEF-safegit-8: no longer ~/Code/log/briefs (nor
+// the folders log's former contained shell wrote, kept: a superset). A superset is safe: it only refuses more. No longer ~/Code/log/briefs (nor
 // ~/Work/log/briefs, the same folder): briefs live in ~/Workers/briefs, and no folder of a code repo's checkout is
 // container-writable (the mount lint, workers/mountlint-check.mjs, holds every container kind's mounts to that).
 export const writableRoots = (home = homedir()) =>
@@ -264,7 +264,7 @@ export const writableRoots = (home = homedir()) =>
 		join(logHome(), "shell", "scratch"),
 	].map((p) => real(resolve(p)));
 const under = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
-// BRIEF-safegit-5: the data repo p is in ({ root, rel }: rel "/"-separated, "" at the top), by real path; else undefined.
+// The data repo p is in ({ root, rel }: rel "/"-separated, "" at the top), by real path; else undefined.
 export const dataRootOf = (p, home = homedir()) => {
 	const r = real(resolve(p));
 	for (const d of dataRoots(home).map((x) => real(resolve(x)))) if (under(r, d)) return { root: d, rel: r === d ? "" : r.slice(d.length + 1).split(sep).join("/") };
@@ -279,11 +279,11 @@ export const inWritable = (p, home = homedir()) => {
 // git's own core.protectHFS check strips) opens as .git or .gitmodules.
 const IGNORABLE = /[​-‏‪-‮⁪-⁯﻿]/g;
 const gitName = (n) => n.normalize("NFC").replace(IGNORABLE, "").toLowerCase();
-// Whether the Mac's disk opens the name n as .git, .gitmodules or .gitattributes (BRIEF-safegit-9: never mounted, never committed).
+// Whether the Mac's disk opens the name n as .git, .gitmodules or .gitattributes.
 export const isGitName = (n) => [".git", ".gitmodules", ".gitattributes"].includes(gitName(String(n)));
 // What below root makes a git there read a config the container wrote: [relative path, why] pairs, or { why } when the
 // walk itself fails (an unreadable folder could hide one; more than limit entries is too many to check).
-//   own: root's own top .git is the Mac's (a data repo); false for a folder inside a repo (none since BRIEF-safegit-8).
+//   own: root's own top .git is the Mac's (a data repo); false for a folder inside a repo.
 export const nestedGit = (root, { limit = 400_000, own = true } = {}) => {
 	const found = [];
 	let seen = 0;
@@ -359,7 +359,7 @@ const refusal = (top, all) =>
 		"A nested repo or submodule there has a config the container can write, which git would read (filters, textconv, fsmonitor run on the Mac); " +
 		"no Mac git runs over the tree until it is gone (BRIEF-safegit-4). The user removes it or moves it out.";
 // A code repo's checkout (gates.mjs landCheck, deployCheck; jobs.mjs landJob before main's fast-forward): no container
-// writes it except the folders of it under writableRoots() (none since BRIEF-safegit-8; was ~/Code/log/briefs), so those are walked (every .git there is
+// writes it except the folders of it under writableRoots (none; was ~/Code/log/briefs), so those are walked (every .git there is
 // nested). The rest of the checkout is the Mac's: not walked (Claude Code's own worktrees, node_modules' git deps would
 // refuse every land for nothing). A gitlink or .gitmodules in its index or HEAD (a job may land one) is
 // not refused here: git looks inside a gitlink only when a .git is in its folder, which outside the walked parts only the
@@ -404,13 +404,13 @@ export const repoGuard = (cwd, home = homedir()) => {
 	}
 };
 
-// ---- The staging tree (BRIEF-safegit-5): the Mac's git never reads a tree a container can write ----
+// ---- The staging tree: the Mac's git never reads a tree a container can write ----
 // safegit-4 checked the tree (treeWhy), then let git read it: a race by construction. Its checker (contained Opus, job
 // 20261124-111148-.110) flipped sub/.git into the old memory repo between the check and the git, staged a gitlink to the log shell's
 // own repo (2 tries in the old memory repo, 7 into ~/Code/log main), and a later plain `git status` ran that repo's clean filter on
 // the Mac. So no check: a copy. Git on the Mac never has a container-writable folder as its work tree, its git dir or
-// any path it reads (Log 17437). stagedGit() is the one way the Mac runs git over ~/Artifacts (and the doc
-// commits to ~/Code/log, whose briefs/ the log shell wrote until BRIEF-safegit-8):
+// any path it reads (Log 17437). stagedGit is the one way the Mac runs git over ~/Artifacts (and the doc
+// commits to ~/Code/log, whose briefs/ the log shell wrote):
 //   - Node copies the files git needs from the data tree into a staging tree of the Mac's own, stageRoot()/<repo>/tree
 //     (~/.log/gitstage: no container mounts it; stageGuard() refuses to run if any container mount writes it), then runs
 //     git --git-dir=<repo>/.git --work-tree=<stage> (-7: for a data repo, --git-dir=<stage>/git, a git dir of Node's
@@ -728,7 +728,7 @@ const pruneStage = (tree, keep) => {
 		}
 	}
 };
-// ---- The stage's own git dir (BRIEF-safegit-7): the Mac's git never reads a data repo's .git as its git dir ----
+// ---- The stage's own git dir: the Mac's git never reads a data repo's .git as its git dir ----
 // Its checker (contained Opus, job 20261124-123018-.00) wrote the old memory repo's .GIT/config through the log shell's write tool (a
 // Mac-side JS path check, case-sensitive, on a case-insensitive disk), and stagedGit then ran that config's gpg.program.
 // No Mac git takes a data repo's .git (~/Artifacts/.git) as its git dir any more, so nothing written there is ever read as config, hooks, info or attributes:
@@ -1032,7 +1032,7 @@ export const stagedGit = (repoIn, args, opts = {}) => {
 		if (sync.why) return refused(sync.why);
 		const prep = stageCopy(ctx, opts);
 		if (prep.why) return refused(prep.why);
-		// encoding "buffer" (BRIEF-safegit-9: a blob's bytes for a revert): stdout a Buffer, stderr still text.
+		// encoding "buffer": stdout a Buffer, stderr still text.
 		const r = ctx.run(args, { timeout: opts.timeout ?? 120_000, maxBuffer: opts.maxBuffer ?? 256 << 20, input: opts.input, ...(opts.encoding && { encoding: opts.encoding }) });
 		const err = Buffer.isBuffer(r.stderr) ? r.stderr.toString("utf8") : r.stderr;
 		const res = stageFinish(prep, { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: (err ?? "") || (r.error ? r.error.message : "") });
@@ -1108,7 +1108,7 @@ const stageCtx = (repoIn, args, opts) => {
 		return { why: `refused: cannot make the staging tree ${tree}: ${e.message}` };
 	}
 	const env = safeEnv({ GIT_CONFIG_GLOBAL: stageConfig(root) });
-	// BRIEF-safegit-7: a data repo's git dir is the stage's own (syncIn/syncOut); ~/Code/log's (no container writes any
+	// A data repo's git dir is the stage's own (syncIn/syncOut); ~/Code/log's (no container writes any
 	// of it) is its own .git.
 	// opts.data: run as a data repo anyway (scripts/memory-rows.mjs over the old memory repo, no longer a data root).
 	const data = opts.data === true || dataRoots(home).some((d) => real(resolve(d)) === repo);
@@ -1156,7 +1156,7 @@ const stageCopy = (ctx, opts) => {
 				if (rp.why) return fail(`refused: ${rp.why}`);
 				const r = readIn(repo, rel);
 				if (r.why) return fail(`refused: ${r.why}`);
-				// BRIEF-safegit-9: opts.expect (rel -> a treeHashes key, "-" for gone): the copy must be what was hashed.
+				// Opts.expect (rel -> a treeHashes key, "-" for gone): the copy must be what was hashed.
 				if (opts.expect?.has(rel) && opts.expect.get(rel) !== (r.gone ? "-" : fileKey(r))) return fail(`refused: ${rel} changed since it was hashed (${r.gone ? "gone now" : "other bytes now"})`);
 				const clean = rp.parts.join("/");
 				if (r.gone) stageDrop(tree, clean);
@@ -1268,7 +1268,7 @@ export const stagedForm = (repo, f) => {
 	return { repo, args, copy: "none" };
 };
 
-// ---- Data-repo jobs (BRIEF-safegit-9): no Mac checkout, merge or reset ever writes a tree a container can write ----
+// ---- Data-repo jobs: no Mac checkout, merge or reset ever writes a tree a container can write ----
 // The checker of safegit-8 (contained Opus, job 20261124-140006-.0) found the last one: a job whose --cwd was in
 // ~/Artifacts got a worktree of ~/Artifacts, and its land fast-forwarded the real ~/Artifacts (fromClean's merge
 // --ff-only), a tree the log shell writes; a subfolder swapped for a symlink during that checkout sent the landed files
@@ -1405,7 +1405,7 @@ const IDENTITY = () => {
 	return identity;
 };
 
-// The rule (BRIEF-safegit-3): the Mac never runs git with a container-written folder as its cwd, work tree, GIT_DIR,
+// The rule: the Mac never runs git with a container-written folder as its cwd, work tree, GIT_DIR,
 // index or object folder: a contained job's worktree (under worktreeRoot()) and its own git dir (under
 // <home>/contained/). git() refuses one ({ ok: false }, err naming it) unless opts.unsealed (makeJobRepo, at set time,
 // before any container exists). The one way in is fetchFromJob's upload-pack, whose GIT_OBJECT_DIRECTORY is the job's
@@ -1472,12 +1472,12 @@ export const gitOut = (cwd, args, opts) => {
 	return r.ok ? r.out : null;
 };
 
-// What is uncommitted in a job's worktree (BRIEF-safegit-3): no git runs in it, nor with it as a work tree. The tip's
+// What is uncommitted in a job's worktree: no git runs in it, nor with it as a work tree. The tip's
 // tree is read in clean (a repo the Mac made with fresh(), holding tip: `ls-tree -r`), and the worktree's files are
 // hashed here in Node as git blob ids (hash("blob <len>\0" + bytes), sha1 or sha256 as clean's format), by lstat, never
 // following a symlink (a link's blob is its target string; a link is never opened, never descended):
 //   - a tracked file whose blob or executable bit differs, a type change (file, link, folder), or a missing one: dirty;
-//   - a gitlink (160000) in the tip is clean when a folder is there; nothing inside it is looked at;
+//   - a gitlink in the tip is clean when a folder is there; nothing inside it is looked at;
 //   - every .git entry, at any depth, is skipped (a file or folder: never read);
 //   - an untracked file (or link, or fifo…) is dirty, except under a folder named node_modules, dist, dist-ssr,
 //     dist-runtime or .wrangler, or named .DS_Store (UNTRACKED_OK). Of the two options in the brief, this one: no
@@ -1678,7 +1678,7 @@ export const fresh = (src, shas, { dir, bare = true, prefix = "log-clean-", form
 };
 // More shas from src into a repo fresh() made, the same way: { ok, err }.
 // src as for fresh(): a repo path, or { gitDir } for a contained job's own git dir (fetchFromJob).
-// A job's git dir is never read at set time (BRIEF-safegit-6): unsealed (makeJobRepo) fetches from a repo only.
+// A job's git dir is never read at set time: unsealed (makeJobRepo) fetches from a repo only.
 export const fetchShas = (dir, src, shas, opts = {}) => {
 	if (src && typeof src === "object") {
 		if (opts.unsealed) return { ok: false, err: "a job's git dir is never read while another job's git dir is made (BRIEF-safegit-6)" };
@@ -1712,7 +1712,7 @@ export const fromClean = (repo, dir, args, opts = {}) => {
 	return git(repo, args, { ...opts, env: { ...(opts.env ?? {}), GIT_OBJECT_DIRECTORY: objects.out } });
 };
 
-// ---- A contained job's own git dir (BRIEF-safegit-2) ----
+// ---- A contained job's own git dir ----
 // A contained job never mounts any part of a repo's .git: the Mac makes it a git dir of its own at set time (jobGitDir:
 // <home>/contained/<id>/git, a bare repo seeded by fresh() from the repo's HEAD sha, so no hardlink, alternate or shared
 // object), and its worktree is a checkout of that (workers/jobs.mjs makeWorktree). The container mounts that git dir

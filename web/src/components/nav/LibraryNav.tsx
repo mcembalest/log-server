@@ -120,7 +120,7 @@ export default function LibraryNav({ onClose }: { onClose: () => void }) {
               </div>
             ),
           )}
-          <Button variant="link" onClick={() => openFile("~/Ref/")} className="h-auto w-fit px-2 pt-3 text-xs font-normal text-muted-foreground hover:text-foreground">
+          <Button variant="link" onClick={() => openFile(`${LIBRARY}/`)} className="h-auto w-fit px-2 pt-3 text-xs font-normal text-muted-foreground hover:text-foreground">
             All files in ~/Ref
           </Button>
         </div>

@@ -16,29 +16,29 @@
 //   exited or closed before a result; lease expired; #ERR.
 // The result line is read when a run ends from the agent's Claude Code transcript (jobs.mjs transcriptResult: the last
 // line of its last text after the job's own message, if it is a DONE:, FAILED: or VERIFIED: line), because Claude
-// Code's last redraw can lose it (13 Nov, 2.1.323: a frozen spinner, no final message). Only with no transcript found
+// Code's last redraw can lose it. Only with no transcript found
 // is it read off the cel's screen (the last such line after the last echo of the job's message). The record says
 // which (result-source: transcript, message, or fallback). A run ends only when the agent is idle with no background
-// tasks (its last Stop hook's background_tasks, hooks.mjs turnOf; BRIEF-hooks-phase2): a mark printed while they run is
-// interim, unless it stands (BRIEF-settle-verdict): idle with them still open, its last text ending on a mark (DONE:,
+// tasks (its last Stop hook's background_tasks, hooks.mjs turnOf): a mark printed while they run is
+// interim, unless it stands: idle with them still open, its last text ending on a mark (DONE:,
 // VERIFIED:, FAILED:) with nothing after it (the transcript's, else the Stop's last message), and its screen unchanged
 // for settleMin (5) minutes, the run closes on that mark with "background shells left open (k)"
-// (16 Nov: a checker's two `until … sleep 20` loops kept its VERIFIED record "running" from 00:01 to 06:50). 5 minutes:
+// 5 minutes:
 // an idle agent's screen is still (a working one redraws its spinner every second), and 5 is past any pause in a stand-in
 // or a bench that writes to the screen, yet short beside the 10-minute lease; a mark followed by more output, or a
-// screen still changing, stays interim (PLAN-check, 14 Nov 20:01). The log_state store "background" (block -> { at, n,
+// screen still changing, stays interim (PLAN-check). The log_state store "background" (block -> { at, n,
 // pending }; state.mjs, log.sqlite) tells engine.lua what the hooks say of background work; "settled" (block -> { at,
 // mark, shells, job }) tells it of a
 // verdict that stood, and it then settles the cel for its readers. Its background work's news after that (Claude Code
 // starts a turn when a shell ends or is killed) is not a new run: no rerun record, nothing told, unless the news turn
 // ends on another verdict (the record is corrected, log told, and "settled" written again). A checker's turn is a
 // new run (a rerun record) only when the engine typed it a message since its last run ended ("cwds", or a /clear
-// on screen); else it is news (16 Nov 06:47: its killed loops' news made record 20261116-064708-1.001).
+// on screen); else it is news.
 //
 // Supervision (Armstrong): a job is a lease on its todo (else its name); status and screen changes are its heartbeat.
 // Stuck for leaseMin (10) minutes in a row, the lease expires: the job closes "lease expired", one note, no restart
 // (log decides). An agent idle at its prompt with background work of its own still running (monitors, background Bash,
-// a Task) is waiting, not stuck (BRIEF-quiet-monitor-bells; 29 Nov, BRIEF-reorder-v2-heldout closed "lease expired"
+// a Task) is waiting, not stuck (BRIEF-reorder-v2-heldout closed "lease expired"
 // while its monitor ran, Claude Code's status "working · 1 monitor still running" and its idle bell read as blocked):
 // no blocked note, no lease countdown. Read from its last Stop hook (the turn ended with background_tasks), else Rex's
 // status ("N monitors still running", or a background task's own record), else the screen's footer ("· 1 monitor");
@@ -50,7 +50,7 @@
 // the note says "#ERR · ...", onError(todo, error) marks the todo; a success calls onOk(todo). Nothing is stopped or
 // closed. Settings: $REXCEL_HOME/supervise.json, { leaseMin, fails, windowHours }.
 //
-// Every record reaches a final state (BRIEF-orphans). Events can be missed (a Rex restart, a resumed agent, a split, a
+// Every record reaches a final state. Events can be missed (a Rex restart, a resumed agent, a split, a
 // formula replaced by the same line), so the watchdog also reconciles each open agent job whose cel is idle: a result
 // line in its transcript after its message closes it with that outcome (or lands as a checker's verdict), and a cel
 // back at a bare shell for SHELL_MS with no result closes it "ended" ("may have partly run"). A checker's verdict on a
@@ -69,7 +69,7 @@ import { CONTAINER, containerName, describe, failStreak, FINAL, jobId, joinUsage
 const BATCH_MS = 5_000;
 const TICK_MS = 15_000;
 const NO_STATUS_MS = 90_000;
-const JOBS_MJS = new URL("./jobs.mjs", import.meta.url).pathname; // a data-repo job's commit: jobs.mjs land (BRIEF-safegit-9)
+const JOBS_MJS = new URL("./jobs.mjs", import.meta.url).pathname; // a data-repo job's commit: jobs.mjs land
 const CONTAIN_GRACE_MS = 10_000; // a closed contained job's container lives this long after (unContain)
 const DAY_MS = 86_400_000;
 // Record fields written by others (rexcel land, cleanupJob, tidy, revert, --replace, rexcel fix) after the watcher read
@@ -235,7 +235,7 @@ export const startEvents = ({
 	// A record closed on disk since this watcher read it (rexcel stop closes one while a run end may be read here) is
 	// never written over by a copy that doesn't carry that same close.
 	// Nor does a copy read before `rexcel land`, cleanupJob, tidy, revert, --replace or `rexcel fix` wrote theirs take
-	// their fields away (BRIEF-workers-tla-locks-cleanup 2a: joinNow's save after a land wiped landed): what the disk has
+	// their fields away: what the disk has
 	// of EXTERNAL and this copy lacks is kept, and a git dir the disk says went (gitDirWas) is not written back.
 	const save = (job) => {
 		const disk = store.read(job.id);
@@ -293,7 +293,7 @@ export const startEvents = ({
 			await new Promise((r) => setTimeout(r, 250));
 		}
 	};
-	// ---- Waiting on background work of its own (BRIEF-quiet-monitor-bells) ----
+	// ---- Waiting on background work of its own ----
 	// Whether the cel still shows background work running, { n, src } or undefined: Rex's status first (its root record's
 	// "N monitors still running", or a background task's own record, working), else the screen's footer.
 	const bgShown = async (block) => {
@@ -359,7 +359,7 @@ export const startEvents = ({
 		save(job);
 	};
 	// A hold its agent's hooks say is over (a new turn: a prompt after its last Stop, or a PermissionRequest since) ends
-	// at once, before any blocked check reads job.bg (BRIEF-quiet-monitor-bells-fix: a wake turn's real prompt, seen only
+	// at once, before any blocked check reads job.bg (seen only
 	// by its PermissionRequest hook and bell, was dropped by blockedBy while job.bg held, then told 12 min later as "lease
 	// expired"). So the prompt is told once, promptly, with its own reason. Call after hooksOf.
 	const unholdOnTurn = (job, l) => {
@@ -370,7 +370,7 @@ export const startEvents = ({
 	// The open job on a block (the newest, should two claim it).
 	const jobOn = (block) => store.open().filter((j) => j.block === block).at(-1);
 
-	// ---- Continuing records (BRIEF-cruft-jobend) ----
+	// ---- Continuing records ----
 	// RESIDUE: what a record that continues another takes from it (jobs.mjs residueOf/heldBy read these).
 	const RESIDUE = ["block", "agent", "start", "cwd", "cwdAt", "brief", "todo", "from", "origin", "model", "contained", "worktree", "gitDir", "branch", "repo", "base", "briefCopy", "uncontained", "agentPid"];
 	const OWN = ["contained", "worktree", "gitDir", "branch", "repo", "base", "briefCopy", "agentPid"]; // a rerun's: the rest it has
@@ -501,7 +501,7 @@ export const startEvents = ({
 			}
 			// rexcel set writes its queued record a moment before the formula. Only its records wait for the file: one this
 			// watcher opened from the file (setBy macros or rerun, or adopted) was there already, so another formula there now
-			// replaced it. 15 Nov, seam-race 5: `echo shell-ok` written 1s after the cycle formula's job opened kept that job
+			// replaced it. `echo shell-ok` written 1s after the cycle formula's job opened kept that job
 			// (queued, under QUEUED_MS); its run went to the old job and its own job, opened 10s later, stayed queued.
 			if (job.outcome === "queued" && !job.setBy && !job.adopted && now - (job.set ?? 0) < QUEUED_MS) {
 				claimed.add(job.addr);
@@ -530,10 +530,10 @@ export const startEvents = ({
 			// A formula nobody queued: typed in the macro bar, edited by hand, or there before this watcher started.
 			const set = first ? undefined : now;
 			const job = { id: jobId(now, addr), ...describe(addr, formula), set, outcome: "queued", runs: [], events: [] };
-			// BRIEF-cruft-jobend: the engine renamed a cel and this pass missed it (its label not read yet), so the job closed
+			// The engine renamed a cel and this pass missed it (its label not read yet), so the job closed
 			// "removed" and its formula, renamed, has no record: the new record continues the old one. It carries the old
 			// one's id (continues), agent, worktree, scratch and container, so the old one's residue is held while it is
-			// open (jobs.mjs heldBy) and goes when it closes. 25 Nov 08:04: tidy took a running job's scratch this way.
+			// open (jobs.mjs heldBy) and goes when it closes. Tidy took a running job's scratch this way.
 			const sameShape = [...formulas].filter(([a, f]) => !claimed.has(a) && shape(f) === shape(formula)).length;
 			const link = continued(addr, formula, removedNow, now, sameShape);
 			if (!set) job.adopted = true;
@@ -696,7 +696,7 @@ export const startEvents = ({
 	// A screen has no timestamps, so a mark read off it is a job's only if this watcher saw the cel start working (a
 	// status change to working, a run of the job's own starting, or a run already working at reconnect that Rex says
 	// began then) at or after the job's set time (jobs.mjs resultFrom). Kept per block, across jobs: a cel working on the
-	// last job when the new one is set gives no sighting until it starts again. An exit forgets the cel's status. 13 Nov 15:22: a job 2 s old took the previous run's DONE: off the screen.
+	// last job when the new one is set gives no sighting until it starts again. An exit forgets the cel's status. A job 2 s old took the previous run's DONE: off the screen.
 	const workingAt = new Map(); // block -> when it last started working
 	const stateOf = new Map(); // block -> its last root status
 	const sighted = (block, state, at = clock()) => {
@@ -773,7 +773,7 @@ export const startEvents = ({
 	// Replaced or lease expired mid-work, its closing event says it may have partly run (jobs.mjs partlyRun).
 	const finish = (job, outcome, result, at = clock()) => {
 		if (job.closed) return;
-		// Replaced, removed, closed or expired: a result line its transcript already has is its outcome (14 Nov 19:08,
+		// Replaced, removed, closed or expired: a result line its transcript already has is its outcome (
 		// R1-R3 of re-plan: DONE in their transcripts, closed "replaced" an hour later while still "queued").
 		if (["replaced", "removed", "closed", "lease expired"].includes(outcome) && !FINAL.has(job.outcome) && settleMark(job, at, `read as it closed ${outcome}`, { final: true }) && !job.checks)
 			outcome = job.outcome;
@@ -793,11 +793,11 @@ export const startEvents = ({
 		scheduleJoin(job);
 		if (job.contained || job.worktree || job.agentPid) unContain(job);
 	};
-	// A job's own residue goes when it closes (BRIEF-cruft-jobend; jobs.mjs cleanupJob: its container, network, scratch,
+	// A job's own residue goes when it closes (jobs.mjs cleanupJob: its container, network, scratch,
 	// browsers, and by its outcome its worktree and git dir), CONTAIN_GRACE_MS later so its last turn's transcript is
 	// written; the cel keeps the screen it showed. By then a record that continues it (a rename's, a rerun's) holds the
 	// residue, and cleanupJob leaves it all. Async: `jobs.mjs cleanup ID` runs in its own process; the watcher doesn't wait.
-	// BRIEF-safegit-9: a data-repo job (job.data) that ended DONE or VERIFIED has its changes under its --cwd committed by
+	// A data-repo job (job.data) that ended DONE or VERIFIED has its changes under its --cwd committed by
 	// the Mac then, once its container is gone (`rexcel land JOB`: jobs.mjs landData, through stagedGit; nothing checked
 	// out). One that failed is left as it is: its files stay as written, uncommitted, for the user or log to look at.
 	const jobsEnv = { ...process.env, LOG_HOME: home, REXCEL_HOME: home };
@@ -830,7 +830,7 @@ export const startEvents = ({
 			);
 		}, containGrace).unref?.();
 	};
-	// BRIEF-workers-tla-locks-cleanup 3c: unContain's timer is in memory, so a watcher restarted within its grace never ran
+	// UnContain's timer is in memory, so a watcher restarted within its grace never ran
 	// that cleanup (rexcel tidy would, 7 days on). At (re)connect: every job closed in the last day with residue it may
 	// still hold and no cleanup or tidy recorded gets one, once per job per watcher.
 	const sweepClosed = () => {
@@ -887,7 +887,7 @@ export const startEvents = ({
 		by.block ??= job.block;
 		by.agent ??= job.agent;
 		if (job.cwdAt && !by.cwdAt) Object.assign(by, { cwd: job.cwd, cwdAt: job.cwdAt });
-		// BRIEF-cruft-jobend: linked like a rename's record. The agent, its container and worktree are the old record's,
+		// Linked like a rename's record. The agent, its container and worktree are the old record's,
 		// so the new one holds that residue while it is open (jobs.mjs heldBy) and its cleanup takes it when it closes.
 		if (!by.continues && !job.continuedBy) carry(by, job);
 		save(by);
@@ -920,9 +920,9 @@ export const startEvents = ({
 	// checker's run starts, kept on that run. Its verdict carries it only if the tip is still there when the verdict lands.
 	const tipOf = (j) => {
 		if (!j?.repo || !j.branch) return undefined;
-		// A contained job's branch is in its own git dir: its ref file, read by fs (no git runs there; BRIEF-safegit-2).
+		// A contained job's branch is in its own git dir: its ref file, read by fs (no git runs there).
 		if (j.gitDir) return jobRef(j.gitDir, `refs/heads/${j.branch}`) ?? undefined;
-		// safegit's git (BRIEF-safegit-3: its flags; refused in a folder a container writes).
+		// safegit's git.
 		return sgitOut(j.repo, ["rev-parse", "--verify", "-q", `refs/heads/${j.branch}^{commit}`], { timeout: 10_000 }) || undefined;
 	};
 	const pinRun = (checker, at) => {
@@ -947,7 +947,7 @@ export const startEvents = ({
 
 	// An agent job's transcript (jobs.mjs transcriptResult), once Claude Code has finished writing its turn: it writes
 	// the turn's end before it reports done, but a run end can be read a moment early, so an unfinished turn is read
-	// again for up to 8 s. A turn end older than the cel's last start of work is an earlier turn's (14 Nov 20:01, the
+	// again for up to 8 s. A turn end older than the cel's last start of work is an earlier turn's (the
 	// PLAN-check: its turn before the background work had ended, so its final FAILED: wasn't written yet and the run was
 	// taken as "stopped"): read again too. undefined: no transcript found.
 	const transcriptOpts = (job) => ({
@@ -1026,7 +1026,7 @@ export const startEvents = ({
 	// and log hear it; the watchdog counts a lease from it (tick).
 	// A prompt Claude Code times out itself ("will automatically block this request in 1:59, to avoid holding up an
 	// unattended session": its dangerous-rm check, which no permission rule can allow) goes in the record only: it settles
-	// within two minutes with no one's answer, and telling it woke the Workers thread for nothing (3 on 12-01, each gone
+	// within two minutes with no one's answer, and telling it woke the Workers thread for nothing (3, each gone
 	// before anyone looked). If the run stays stuck past that, the lease and watchdog still hear it.
 	const SELF_TIMEOUT = /will automatically block this request in \d/;
 	const blocked = async (block, job, why) => {
@@ -1180,7 +1180,7 @@ export const startEvents = ({
 				tell(job, outcome === "FAILED" ? "failed" : outcome === "VERIFIED" ? "verified" : "done", told);
 			} else {
 				// A run with no new verdict (a reply like "waiting", or its verdict printed again): idle again, so its record
-				// goes back to its last verdict, never left "running" (13 Nov, cel(10.01)); with none yet, "stopped".
+				// goes back to its last verdict, never left "running" (cel(10.01)); with none yet, "stopped".
 				job.outcome = markOutcome(job.result) ?? "stopped";
 			}
 			save(job);
@@ -1257,7 +1257,7 @@ export const startEvents = ({
 		};
 		job.block = block;
 		while (store.read(job.id)) job.id += "+";
-		// BRIEF-cruft-jobend: the rerun runs in the same worktree and container, so it holds the earlier record's residue.
+		// The rerun runs in the same worktree and container, so it holds the earlier record's residue.
 		if (old.worktree || old.contained || old.agentPid) carry(job, old, OWN);
 		event(job, "rerun", `its -b cel settled again; the run before is job ${old.id} (${old.outcome})`);
 		save(job);
@@ -1268,7 +1268,7 @@ export const startEvents = ({
 
 	// A message formula no agent took (the engine's #AGENT line): a failed run, and the job closes FAILED.
 	// One the engine typed and the agent never submitted (its watch: still in the box after an Enter again) is also told
-	// as blocked: typed, not sent, so the orchestrator hears it rather than finding it by polling (21 Nov, two Haiku jobs).
+	// as blocked: typed, not sent, so the orchestrator hears it rather than finding it by polling (two Haiku jobs).
 	const agentFailed = (job, msg, at = clock()) => {
 		const why = msg || "no agent took the message";
 		event(job, "agent-start", why);
@@ -1317,7 +1317,7 @@ export const startEvents = ({
 			await syncMacros();
 			job = jobOn(block);
 		}
-		// A turn that is background work's news after a verdict (BRIEF-settle-verdict): only its end is read (newsEnded).
+		// A turn that is background work's news after a verdict: only its end is read (newsEnded).
 		const st = p.name === "program_status_changed" && !p.payload?.id && p.payload?.record?.state;
 		const starts = st === "working" && last !== "working" && last !== "blocked";
 		if (job && news.has(block) && news.get(block) !== job.id) news.delete(block); // a new job on the cel since
@@ -1342,9 +1342,9 @@ export const startEvents = ({
 		}
 		if (!job || !eligible(block)) return;
 		// A checker (a job with -b refs) set to work again after a verdict: a new run is a new record, so each run judges
-		// the builder's run it followed and keeps its own verdict (the Log room, 14 Nov 22:33). The last one closes with
+		// the builder's run it followed and keeps its own verdict (the Log room). The last one closes with
 		// its verdict. Only when the engine typed it its message again (deliveredSince): working with no new message is
-		// its background work's news (16 Nov 06:47), not a run.
+		// its background work's news, not a run.
 		if (starts && job.checks && job.runs?.at(-1)?.end && ["VERIFIED", "FAILED", "DONE"].includes(job.outcome)) {
 			if (job.kind === "agent" && !(await deliveredSince(job, block))) {
 				news.set(block, job.id);
@@ -1424,7 +1424,7 @@ export const startEvents = ({
 				// Back at a bare shell: whatever status the program before reported is gone with it, so a new agent's first
 				// status starts a run (not read as more of a stale "working"), and the watchdog checks the job soon.
 				if (!isShell(body.foreground)) {
-					// BRIEF-cruft-jobend: an uncontained agent's pid, so its cleanup finds the browsers it started among its
+					// An uncontained agent's pid, so its cleanup finds the browsers it started among its
 					// descendants (jobs.mjs jobBrowsers). A contained one's run in its container and go with it.
 					const pid = body.foreground?.pid;
 					if (job.kind === "agent" && !job.contained && Number.isInteger(pid) && pid > 1 && job.agentPid !== pid) {
@@ -1555,7 +1555,7 @@ export const startEvents = ({
 	// Records `rexcel fix` marked: re-read from the transcript, corrected with a "fixed" event, and log told.
 	const refix = (job, now = clock()) => {
 		// A record set again with the very same formula (rexcel set --replace) ran on the message the one it replaced
-		// delivered (14 Nov 19:08, R1-R3: set at :35, set again at :57): its result may start at that one's set.
+		// delivered: its result may start at that one's set.
 		// That one: the same formula on the same cel, set before it and still open when it was set (its replacedBy and
 		// events can't be relied on: a still-open record is marked again by each later --replace, and events are capped).
 		const prior = store
@@ -1593,7 +1593,7 @@ export const startEvents = ({
 		if (!job.closed && !job.checks) finish(job, outcome, mark, now);
 	};
 
-	// A job closed "lease expired" while its agent lived on (29 Nov: BRIEF-reorder-v2-heldout, its monitor still running):
+	// A job closed "lease expired" while its agent lived on:
 	// a result line its agent ends a turn on later (its transcript, after its own message) settles it, as settleMark would
 	// have while it was open, and log and its setter's thread hear it. Within LATE_MS of the close, its cel still there and
 	// no newer record on it (whose message would be the agent's next). closedBy stays "lease expired"; settledLate says.
@@ -1636,7 +1636,7 @@ export const startEvents = ({
 			// A PermissionRequest (or AskUserQuestion) hook newer than its last Stop and prompt: blocked, once per request.
 			const hb = turnOf(job.hooks);
 			unholdOnTurn(job, l); // before blockedBy, which tells nothing while job.bg holds
-			// Not one already answered (29 Nov, 20261129-204053-.01: its answered request told again 9 s after it went working).
+			// Not one already answered.
 			if (hb?.blocked && l.hookBlocked !== hb.blockedAt && hb.blockedAt > (l.answeredAt ?? 0) && l.state === "working") {
 				l.hookBlocked = hb.blockedAt;
 				await blockedBy(job, l, hb.blocked, now);
@@ -1667,7 +1667,7 @@ export const startEvents = ({
 			// second of three siblings). Told once, with the screen, so its thread can re-set it.
 			if (job.outcome === "queued" && !job.checks && !job.runs?.length && job.set && now - job.set >= NOT_STARTED_MS && !job.notStartedTold && !(await celNow(job.block))?.busy) {
 				// Its own message sitting whole in the box (it ends with the note naming this job): one Enter, as a person
-				// would (APlang 12-03 07:36; 20261203-075233-.00 at 08:02 started on it). Told only if that doesn't start it.
+				// would (APlang 12-03 07:36). Told only if that doesn't start it.
 				const sq = (t) => String(t ?? "").replace(/\s+/g, "");
 				const tailOf = sq(job.formula).slice(-60);
 				if (!job.nudged && tailOf && sq(await screen(job.block)).includes(tailOf)) {

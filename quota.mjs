@@ -1,4 +1,4 @@
-// Quota state per provider, recorded as data only (briefs/BRIEF-usage-quota-record.md; the usage view comes later).
+// Quota state per provider, recorded as data only (the usage view comes later).
 // - Anthropic: pi-ai's `onResponse` stream option gives each HTTP response's headers; the `anthropic-ratelimit-*` ones
 //   (unified-* too, on subscription auth) become `quota.*` attributes on the request's telemetry span.
 // - Gemini AI Pro (agy): an `Individual quota reached` / 429 answer, and each pro/key plan switch, is a row of
@@ -77,7 +77,7 @@ export const unifiedWindows = (q) => {
 	return { windows: { "5h": w("5h"), "7d": w("7d"), overage: w("overage") }, representativeClaim: q["quota.unified.representative.claim"], overageInUse: String(q["quota.unified.overage.in.use"]) === "true" };
 };
 
-// One short live-state string per plan id, for the model control (briefs/BRIEF-plan-state.md). Times are New York, "Fri 05:17".
+// One short live-state string per plan id, for the model control. Times are New York, "Fri 05:17".
 const NY = (ms, withTime) => {
 	const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map((x) => [x.type, x.value]));
 	return withTime ? `${p.weekday} ${p.hour}:${p.minute}` : p.weekday;

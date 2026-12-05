@@ -5,7 +5,7 @@ FROM node:22-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git ca-certificates curl jq ripgrep less procps util-linux make unzip file python3 openssh-client nftables \
  && rm -rf /var/lib/apt/lists/*
-# A headless browser for screenshot jobs (BRIEF-chromium-in-worker-image): Debian trixie's chromium-headless-shell, pinned
+# A headless browser for screenshot jobs: Debian trixie's chromium-headless-shell, pinned
 # (bump the versions together; `apt-cache policy` in node:22-trixie-slim shows the candidates), plus emoji and a base font.
 # A headless Chrome run in here reads CHROME_BIN and adds --no-sandbox: the container is the sandbox.
 RUN apt-get update && apt-get install -y --no-install-recommends \

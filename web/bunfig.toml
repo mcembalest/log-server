@@ -1,4 +1,4 @@
-# Bun is the installer only; Node runs everything (BRIEF-off-npm). Mirrors ~/.npmrc (11-17 hardening).
+# Bun is the installer only; Node runs everything. Mirrors ~/.npmrc.
 [install]
 exact = true
 ignoreScripts = true

@@ -85,6 +85,7 @@ export function Modal({ title, sub, icon, back, actions, lesson, under, wide, co
       <Drawer open onOpenChange={onOpenChange} handleOnly={wide} repositionInputs={false}>
         <DrawerContent
           data-card
+          data-modal
           onOpenAutoFocus={focusSelf}
           onEscapeKeyDown={onEscape}
           className={cn(
@@ -107,6 +108,7 @@ export function Modal({ title, sub, icon, back, actions, lesson, under, wide, co
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         data-card
+        data-modal
         showCloseButton={false}
         onOpenAutoFocus={focusSelf}
         onEscapeKeyDown={onEscape}

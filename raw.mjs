@@ -1,4 +1,4 @@
-// The raw durable view's server side (BRIEF-raw-view): every entry of one conversation, as it is in log.sqlite's
+// The raw durable view's server side: every entry of one conversation, as it is in log.sqlite's
 // entries table, for GET /api/raw (the main chat) and GET /api/artifacts/<id>/raw (a thread). Read-only.
 //   ?before=<id>&limit=N   the N entries before id (newest first), or the newest N
 //   ?after=<id>            entries newer than id (oldest first), for the live end

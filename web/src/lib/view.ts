@@ -1,6 +1,6 @@
 // Every view's remembered state goes through useView; don't call localStorage directly.
 //
-// One store for what each view remembers (briefs/BRIEF-view-state.md): which file Ref had open, Library's sort and
+// One store for what each view remembers: which file Ref had open, Library's sort and
 // filters, the Workers sheet's view, the raw toggle, each organ's sort, folds. Kept on the server (GET/PUT /api/view,
 // view.mjs, log_state "view"), so the phone and the Mac share it, and mirrored in localStorage ("log.view") so the
 // first paint has it before the server answers. Once the server answers, its values win (except a write still on its

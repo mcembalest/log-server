@@ -1,4 +1,4 @@
-// How the user uses the view (briefs/BRIEF-usage-patterns.md), for the Usage system
+// How the user uses the view, for the Usage system
 // beside cost and telemetry. POST /api/use { events: [...] } (web/src/lib/use.ts) appends one line per event to
 // log_state "use" (state.mjs), stamped with the sending device the way /api/send tells them apart. Nothing else reads or
 // sends it: usage/use.mjs summarizes it for the Usage thread, and it leaves the mini only inside the encrypted
@@ -6,7 +6,7 @@
 //
 // Only the live view records. A POST whose Origin (else Referer) is not log's own port on localhost (4747) or Tailscale
 // serve's https://<host>.ts.net is refused (403, nothing written), so a Vite preview (:4878, proxying /api here) or a
-// script with no Origin never lands in the record (briefs/BRIEF-use-no-tests.md; use.ts also skips automated browsers).
+// script with no Origin never lands in the record (use.ts also skips automated browsers).
 //
 // An event is { t, ev, target?, where?, id?, ms?, seen? } and nothing more: no text. The whole batch is refused (400,
 // nothing written) if any event has another key, a wrong type or a value over its cap, or the body is over 64 KB.

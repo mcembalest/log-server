@@ -14,7 +14,7 @@ export const COMPACT_AT = WINDOW - BAND.reserveTokens - BAND.backgroundTokens;
 export const compaction = {
 	modelOverrides: { "anthropic/claude-opus-5-5": BAND, "anthropic/claude-fable-5-1": BAND, "agy/gemini-4-neon": BAND },
 };
-// Providers paid by a subscription's quota, not per token (BRIEF-neon-threads): their tokens are recorded like every
+// Providers paid by a subscription's quota, not per token: their tokens are recorded like every
 // model's, with cost 0, and usage reports mark them with `quota`.
 export const QUOTA = { agy: "AI Pro subscription quota" };
 const quotaOf = (key) => QUOTA[String(key).split("/")[0]];

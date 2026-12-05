@@ -1,5 +1,5 @@
-// Log's daily flow, as code (briefs/BRIEF-usage-flow.md): messages between its organs, model cost, jobs; the diagram; and the
-// triggers that wake the Usage thread (artifact 16103) only when something trips. No model calls. Reads log.sqlite and
+// Log's daily flow, as code: messages between its organs, model cost, jobs; the diagram; and the
+// triggers that wake the Usage thread only when something trips. No model calls. Reads log.sqlite and
 // $LOG_HOME/jobs read-only; writes only through state.mjs (log_state store "flow", key = the day) and the PNG.
 // Usage: node usage/flow.mjs [--days N, default 30] [--json] [--svg [file]] [--png [file]]
 //                            [--triggers [--dry]]   print the tripped notes (--dry: write nothing)
@@ -12,17 +12,17 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAIN, ORGAN_NAMES, ORGAN_THREADS as ORGAN_SET } from "../organs.mjs";
+import { MAIN, ORGAN_NAMES, ORGAN_THREADS as ORGAN_SET, dayStartMs, localDay } from "../organs.mjs";
 import { logHome } from "../places.mjs";
 import { set } from "../state.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DAY = 86_400_000, OFF = 5 * 3600e3; // days are New York standard time, as the first reading drew them
+const DAY = 86_400_000; // days are the instance's local days (organs.mjs TZ)
 const ORG = ORGAN_NAMES; // organs.mjs: this instance's organ threads, by id
 const node = (cid) => ORG[cid] ?? "work threads";
-const ymd = (t) => new Date(t - OFF).toISOString().slice(0, 10);
-const hr = (t) => new Date(t - OFF).getUTCHours();
-const dayStart = (t) => Math.floor((t - OFF) / DAY) * DAY + OFF;
+const ymd = (t) => localDay(t);
+const hr = (t) => new Date(t).getHours();
+const dayStart = (t) => dayStartMs(localDay(t));
 const fromBy = (by) => {
 	if (!by) return "other";
 	if (by.startsWith("log (main")) return "main";

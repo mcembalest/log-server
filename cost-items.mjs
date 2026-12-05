@@ -35,7 +35,7 @@
 // minute in the background for the alert), never on /api/events.
 //
 // Alert at $100 (costMark's "!"): when an item first reaches $100 (jobs and todos lifetime, artifacts and rooms their
-// week), the Todos thread (16694) is told once, in the third person (`tell`, the artifact tool's path): "<kind> <id>
+// week), the Todos thread is told once, in the third person (`tell`, the artifact tool's path): "<kind> <id>
 // <title> crossed $100 (now $X): <its top 3 parts>." Items told are kept in log_state "cost-alerts", so a restart
 // doesn't tell again. An artifact or room whose week falls back below $100 leaves the store, so it is told again only
 // when it crosses again. The main chat never alerts (it has no pill; its cost is all of Log, Usage's to watch). On first start (no store), items already
@@ -653,7 +653,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 	process.exit(0);
 }
 
-// ---- The cost gate (briefs/BRIEF-todo-cost.md; web/UI.md §Rules 7) ----
+// ---- The cost gate (web/UI.md §Rules 7) ----
 // A todo's cost is GET /api/cost/items' todos[id] (cost-items.mjs: its jobs and its parts', each once). The first time
 // it reaches COST_ALERT the server opens one gate on it, "Still worth it?", once only (costAlertAt), its detail listing
 // the biggest jobs. An item that already has a gate keeps it; the cost gate opens on the first check after that gate

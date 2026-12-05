@@ -1,4 +1,4 @@
-// When a live block's log.send may go out (briefs/BRIEF-origin-split-2.md). A ```live block is HTML a thread wrote,
+// When a live block's log.send may go out. A ```live block is HTML a thread wrote,
 // running in a sandboxed frame (App.tsx LiveBlock). Its send is forwarded only within CLICK_MS of the user's own click or key
 // inside that frame, at most once per click, and it goes out marked via "card" (the server prefixes "(via a card) " for
 // the model and keeps data.via on the entry). So a block never speaks on load, and never as the user typing.
@@ -34,7 +34,7 @@ export function maySend({ act, parentActive, focused, touchedAt, now }: LiveSend
   return touchedAt !== undefined && now - touchedAt >= 0 && now - touchedAt <= CLICK_MS
 }
 
-// A block's log.expand (round 3, briefs/BRIEF-origin-split-3.md): laying a block over the whole view is the same kind
+// A block's log.expand (round 3): laying a block over the whole view is the same kind
 // of act as a send, so it needs the same evidence of the user's own click or key in that frame (it doesn't spend the click).
 // Putting it back (on: false) and Esc always work; the view's own Expand button needs nothing from the block.
 export const mayExpand = (facts: LiveSendFacts): boolean => maySend(facts)

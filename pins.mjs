@@ -1,4 +1,4 @@
-// The pinned memory topics (briefs/BRIEF-memory-records.md, BRIEF-memory-rows.md): rows of log.sqlite's `pins` table.
+// The pinned memory topics: rows of log.sqlite's `pins` table.
 // path is the topic plus ".md" (me/preferences.md for the topic me/preferences, memtable.mjs), as when topics were
 // files. position orders them (the prompt takes them in order until the pin budget); `by` says who pinned.
 //   pins(path PRIMARY KEY, position, at ms, by)

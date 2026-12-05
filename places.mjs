@@ -1,4 +1,4 @@
-// Places: the one list of where things live on the mini (PLAN rev 4.1 §4 rule 6). files.mjs ROOTS and backup.mjs REPOS
+// Places: the one list of where things live on the mini. files.mjs ROOTS and backup.mjs REPOS
 // read it. Today it holds the CURRENT paths; an old path becomes
 // an alias here rather than a symlink on disk. Paths are relative to $HOME.
 //   key      one per place
@@ -7,10 +7,12 @@
 //   root     the file viewer may open files under it (files.mjs)
 //   backup   the key of its bundle in backup.mjs when it is a git repo it bundles (the key stays [a-z]+: prune groups by it)
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const PLACES = {
+// The design's places; an instance may move any of them with <log home>/places.json, e.g. {"ref": "Library"}.
+const DEFAULTS = {
 	state: { path: ".log", aliases: [".rexcel"], root: true },
 	ref: { path: "Ref", aliases: ["Reference"], root: true },
 	shopping: { path: "Artifacts/Shopping", aliases: ["Shopping"] },
@@ -22,6 +24,19 @@ export const PLACES = {
 
 // Log's runtime folder: LOG_HOME, else the older REXCEL_HOME, else ~/.rexcel (step 5 of the move sets LOG_HOME=~/.log).
 export const logHome = (env = process.env) => env.LOG_HOME || env.REXCEL_HOME || join(env.HOME || homedir(), ".rexcel");
+
+const moved = (() => {
+	try {
+		return JSON.parse(readFileSync(join(logHome(), "places.json"), "utf8"));
+	} catch {
+		return {};
+	}
+})();
+export const PLACES = Object.fromEntries(Object.entries(DEFAULTS).map(([k, p]) => [k, typeof moved[k] === "string" ? { ...p, path: moved[k] } : p]));
+// A place as ~/…, and text (prompts, listener notes) with the design's default places rewritten to this instance's.
+export const tilde = (key) => `~/${PLACES[key].path}`;
+export const placed = (text) =>
+	["log", "artifacts", "ref", "workers"].reduce((t, k) => (DEFAULTS[k].path === PLACES[k].path ? t : t.replace(new RegExp(`~/${DEFAULTS[k].path}(?=[/\\s\`'".,;:)]|$)`, "g"), tilde(k))), text);
 
 const abs = (p, home) => join(home, p);
 export const placePath = (key, home = homedir()) => abs(PLACES[key].path, home);

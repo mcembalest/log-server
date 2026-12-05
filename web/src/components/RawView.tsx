@@ -1,4 +1,4 @@
-// The raw durable view (BRIEF-raw-view): one toggle switches every durable thread (the main chat, rooms, artifact
+// The raw durable view: one toggle switches every durable thread (the main chat, rooms, artifact
 // threads) between its nice view and a direct listing of the entries in log.sqlite. One row per entry: time, kind,
 // a one-line preview; a large entry is cut and opens in full. Paged from the end, live at the end, read-only.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"

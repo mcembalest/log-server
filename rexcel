@@ -13,7 +13,7 @@
 #                    while the cel has a working job, unless --replace. Refused too, before anything is made or typed, when the
 #                    cel runs a program no formula started (the user's own Claude Code session, an editor: anything but its idle
 #                    shell, an agent the engine started, or a shell formula's command), naming it, unless --take; --replace
-#                    alone never overrides that (BRIEF-no-takeover). An agent the engine started that runs in another folder
+#                    alone never overrides that. An agent the engine started that runs in another folder
 #                    (or on another model) than the new formula's is restarted there by the engine itself (/exit, then a new
 #                    one), so resetting a builder's cel for its checker is just a set (--replace if its job still works); never
 #                    rex send /exit. --model: the model its agent runs on (default sonnet;
@@ -24,25 +24,25 @@
 #                    network reaches only the Anthropic API, by HTTPS; --allow HOST (repeatable; .example.com for its
 #                    subdomains) lets it reach HOST:443 too (workers/container/README.md §Network). A --cwd outside a git
 #                    repo, or a missing container CLI, image or credential, is refused, never run uncontained.
-#                    --uncontained: the agent runs on the Mac, as before 17 Nov 2026 (in a worktree only with --worktree,
+#                    --uncontained: the agent runs on the Mac, as (in a worktree only with --worktree,
 #                    which then lands itself); its formula is as given, the formula bar shows it as "[uncontained] > …"
 #                    (the models record, bar.lua), and the record has uncontained: true. For jobs that need the Mac: rex, rexcel, the log server, launchd, the
 #                    Keychain, the user's Google, Scan, the live web build, or edits outside one repo. --contained: the default
 #                    (still accepted). Shell formulas run as they always have. Briefs live in ~/Workers/briefs: a formula
 #                    naming ~/Code/log/briefs/X is set naming ~/Workers/briefs/X (refused if X isn't there), and a worktree
-#                    job's brief from there is committed on its branch as briefs/X by rexcel set (BRIEF-safegit-8).
+#                    job's brief from there is committed on its branch as briefs/X by rexcel set.
 #                    A contained job whose --cwd is in ~/Artifacts (a subfolder, e.g. ~/Artifacts/Log) is a
-#                    data-repo job (BRIEF-safegit-9): no worktree; its container mounts the repo's root read-write, whole,
-#                    .git covered by an empty folder (BRIEF-safegit-10), works in the --cwd and edits in place, and when it ends DONE the Mac commits what it
+#                    data-repo job: no worktree; its container mounts the repo's root read-write, whole,
+#                    .git covered by an empty folder, works in the --cwd and edits in place, and when it ends DONE the Mac commits what it
 #                    changed under the --cwd as one commit (Job: and Todo: trailers); nothing is ever checked out there.
 #   rexcel set --beside X 'FORMULA' [...]  the same, on an idle cel next to X (or one split from X); prints its address
 #   rexcel land JOBID  land a --worktree job: rebase job/<id> onto main, fast-forward main, remove the worktree and branch;
 #                    refuses (exit 1, "FAILED: …") on a conflict or uncommitted changes in main to files the job changed.
 #                    A data-repo job: only its commit (made by itself when the job ends DONE; again if that failed). A
-#                    worktree of ~/Artifacts (set before BRIEF-safegit-9) is never fast-forwarded: refused
+#                    worktree of ~/Artifacts is never fast-forwarded: refused
 #   rexcel revert JOBID [--force]  undo a data-repo job's commit: its files' old bytes written back from inside the job's
 #                    container (its --cwd mount), then committed; refused if a file changed since (--force: anyway)
-#   rexcel move-briefs [REPO]  briefs live in ~/Workers/briefs (BRIEF-safegit-8): move the ones left in REPO/briefs
+#   rexcel move-briefs [REPO]  briefs live in ~/Workers/briefs: move the ones left in REPO/briefs
 #                    (default ~/Code/log) there; one git tracks is copied (git keeps the record), a taken name keeps both
 #   rexcel why COMMIT [--repo DIR] [--json]  the job behind a commit: its "Job:" trailer (every commit a job makes has one,
 #                    before its last line "Todo:"), then that job's name, cel, brief, todo, log thread and Claude Code transcript
@@ -236,7 +236,6 @@ far() {
 #
 # with_macros_lock CMD...: runs CMD holding $H/.macros.lock, the lock every writer of the macros file takes (set, rm,
 # and the engine's relabel, engine.lua with_macros_lock), so no writer's mv clobbers another's whole-file write
-# (BRIEF-engine-tla-relabel-macros: a set racing a set, an rm, or the engine's renames lost a line or reversed renames).
 # The lock is a directory: mkdir is atomic, and whoever made it holds it; its "at" file says when (epoch seconds). One
 # held 30 s or more (its holder died: nothing holds it longer than a few `rex block ls`), or one this waiter has waited
 # 30 s on, is stale: it is renamed aside first (a rename is atomic, so of two waiters that both see it stale only one
@@ -383,7 +382,7 @@ is_block() {
 # close the cel): once the cel is back at its own shell, stop writes that status (error, as exit 130) onto its terminal,
 # as engine.lua write_tty does. The formula stays; `rexcel rm ADDR` then closes the cel as usual.
 term() { rex api call -s "$S" "com.superlogical.terminal.$1" "$(jq -nc --arg b "$2" --argjson a "${3:-null}" '{block_id: $b} + if $a then {args: $a} else {} end')"; }
-# foreign BLOCK: what runs in front in that block that no formula started (BRIEF-no-takeover), as "NAME (pid N)"; nothing
+# foreign BLOCK: what runs in front in that block that no formula started, as "NAME (pid N)"; nothing
 # when it is the cel's idle shell, an agent the engine started (the engine's launched record for the block names its
 # pid; or, for agents started before that record, one started as only the engine starts them: the contained agent,
 # argv0 claude-contained, or claude with the worker --settings, promptSuggestionEnabled false), or a shell formula's own
@@ -438,7 +437,7 @@ stop_() {
     fi
   fi
   [ -n "$ids" ] && echo "cel($t): $(cut -f1 <<< "$ids" | paste -sd, -) stopped" || echo "cel($t): no open job; interrupted"
-  # BRIEF-cruft-jobend: each stopped job's own residue goes now its agent is interrupted (jobs.mjs cleanupJob).
+  # Each stopped job's own residue goes now its agent is interrupted (jobs.mjs cleanupJob).
   local id
   for id in $(cut -f1 <<< "$ids"); do "$NODE" "$DIR/workers/jobs.mjs" cleanup "$id" > /dev/null || true; done
   if working; then echo "! cel($t) still reports working" >&2; return 1; fi
@@ -516,7 +515,7 @@ untrusted() {
   for d in "$@"; do
     d=$(cd "$d" 2>/dev/null && pwd -P) || continue
     # Exact folders only: Claude Code asks again in a subfolder of a trusted one (seen 2026-11-10 in ~/Code/rexcel). On
-    # 2.1.325 (15 Nov) a plain subfolder inherits, but a git repo or worktree under a trusted folder still asks.
+    # 2.1.325 a plain subfolder inherits, but a git repo or worktree under a trusted folder still asks.
     jq -e --arg d "$d" '.projects[$d].hasTrustDialogAccepted == true' "$cfg" > /dev/null || echo "$d"
   done
 }
@@ -556,7 +555,7 @@ worker() {
 # and handed to the engine in a models record (address -> { formula, model }), good for as long as that formula stays.
 # A cel whose job is working (queued, waiting or running) is refused, naming that job; --replace replaces it, and the
 # old record names its replacement (replacedBy). A cel running a program no formula started (foreign: the user's own session)
-# is refused whatever else, unless --take (BRIEF-no-takeover). A brief whose "Files:" line shares paths with a working job's brief warns
+# is refused whatever else, unless --take. A brief whose "Files:" line shares paths with a working job's brief warns
 # once per such job (its name, cel and the shared paths); the set goes on.
 # --beside X in place of ADDR: the cel is chosen next to X (see Adjacency) and printed first as "cel(ADDR): why".
 # --from THREAD: the log thread setting it (default $REXCEL_THREAD, which log's bash tool sets per thread); the job's
@@ -600,7 +599,7 @@ set_() {
     *) echo "? --model $model: haiku, sonnet or opus" >&2; return 2 ;;
   esac
   [ -z "$model" ] || [[ $f == \>* ]] || { echo "? --model is for a message formula (> …); a shell formula runs no agent" >&2; return 2; }
-  # Contained by default (runtime-safety, 17 Nov 2026): a message formula runs in a container, in a worktree, unless
+  # Contained by default (runtime-safety): a message formula runs in a container, in a worktree, unless
   # --uncontained says otherwise by name (the record and the formula bar show it). Shell formulas are as they were.
   if [ -n "$unc" ]; then
     [[ $f == \>* ]] || { echo "? --uncontained is for a message formula (> …); a shell formula runs no agent" >&2; return 2; }
@@ -654,7 +653,7 @@ set_() {
   # --replace (jobs.mjs guard prints which job; it also warns when the brief's Files overlap a working job's).
   reachable "$t" || return 1
   # A cel running a program no formula started (the user's own Claude Code, say) is refused before anything is made or
-  # typed, unless --take (BRIEF-no-takeover); --replace alone never overrides it.
+  # typed, unless --take; --replace alone never overrides it.
   if [ -z "$take" ] && b=$(block_of "$t") && [ -n "$b" ]; then
     r=$(foreign "$b"); case $? in
       0) [ -z "$r" ] || { echo "? cel($t) runs $r, which no formula started (the user's own); nothing set. --take to set it anyway" >&2; return 1; } ;;
@@ -672,7 +671,7 @@ set_() {
   fi
   q=$("$NODE" "$DIR/workers/jobs.mjs" queue "$t" "$f" --cwd "${cwd:-$PWD}" --name "$name" --task "$task" --todo "$todo" ${model:+--model "$model"} ${from:+--from "$from"} ${replace:+--replace} ${wt:+--worktree --rexcel "$lander"} ${ct:+--contained} ${allow:+--allow "$allow"} ${unc:+--uncontained}) || { [ -z "$snap" ] || rm -rf "$snap"; return 1; }
   # A worktree job: its agent opens in the worktree, on the formula jobs.mjs wrote (lines 2 and 3).
-  # A data-repo job (BRIEF-safegit-9) has no worktree to trust on the Mac: its agent starts in the container, whose own
+  # A data-repo job has no worktree to trust on the Mac: its agent starts in the container, whose own
   # config trusts its folder (workers/container/entry.sh).
   local dj=""
   [ -n "$wt" ] && jq -e '.data' "$H/jobs/$(head -1 <<< "$q").json" > /dev/null 2>&1 && dj=1
@@ -708,7 +707,7 @@ set_() {
   echo "$b"
 }
 
-# set_locked: set_'s writes, under with_macros_lock (BRIEF-engine-tla-relabel-macros). It reads set_'s locals (t, f, blk,
+# set_locked: set_'s writes, under with_macros_lock. It reads set_'s locals (t, f, blk,
 # cwd, model, ct, unc, q, and sets dprev, mprev): bash's dynamic scope. Returns 3, every write undone or none made, if
 # the --block block isn't cel $t (set_ then unqueues the job).
 set_locked() {
@@ -745,11 +744,11 @@ done_() {
   echo "rexcel done: jobs close themselves now (see rexcel jobs); to end one early, rexcel rm ADDR" >&2
 }
 
-# ---- Google (read-only except Slides, read-write since 2026-11-19, writes guarded) ----
+# ---- Google (read-only except Slides, read-write, writes guarded) ----
 # gws (~/.local/bin) does the API calls; google.mjs formats them. The OAuth client (Desktop app, Internal) lives in
 # the Keychain as rexcel-google-oauth; gws keeps the refresh token in ~/.config/gws/credentials.enc, its AES key in
 # the Keychain. Neither is ever written in plain text here: login deletes the client_secret.json gws drops.
-# AP Google, so writes are guarded (briefs/BRIEF-gws-guard.md): `rexcel google install-guard` points ~/.local/bin/gws
+# AP Google, so writes are guarded: `rexcel google install-guard` points ~/.local/bin/gws
 # at workers/gws-guard, which runs reads (get, list, export, search, schema, auth status/export) and refuses every other
 # method (exit 7) unless the caller passes --log-write "<the exact change, one line>"; each such write is appended to
 # log_state "google-writes" ($LOG_HOME/log.sqlite) first. Never pass --log-write for a change the user did not ask for. uninstall-guard puts
@@ -812,7 +811,7 @@ case ${1:-open} in
   tidy) [ "${2:-}" = worktrees ] || tidy; "$NODE" "$DIR/workers/jobs.mjs" tidy ;; # rexcel tidy [worktrees]: the sheet, then old worktrees
   # land: jobs.mjs landJob, every git call through workers/safegit.mjs (a clean repo, never the .git a container wrote)
   land) shift; "$NODE" "$DIR/workers/jobs.mjs" land "$@" ;;
-  # revert: a data-repo job's commit undone (jobs.mjs revertData; BRIEF-safegit-9)
+  # revert: a data-repo job's commit undone (jobs.mjs revertData)
   revert) shift; "$NODE" "$DIR/workers/jobs.mjs" revert "$@" ;;
   move-briefs) shift; "$NODE" "$DIR/workers/jobs.mjs" move-briefs "$@" ;; # rexcel move-briefs [REPO]: the briefs left in ~/Code/log/briefs to ~/Workers/briefs
   why) shift; "$NODE" "$DIR/workers/jobs.mjs" why "$@" ;;

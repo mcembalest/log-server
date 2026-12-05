@@ -4,7 +4,7 @@
 // Source: every pi.assistant entry in log.sqlite carries its model call's usage (tokens and cost), a timestamp and its
 // thread (conversation_id), back to log's first message, so the series covers log's whole life. Compaction summaries
 // are model calls too but leave no usage in the transcript:
-// - Since telemetry began (2026-11-03), telemetry.sqlite has every request (pi.ai.request spans); one whose response.id
+// - Since telemetry began, telemetry.sqlite has every request (pi.ai.request spans); one whose response.id
 //   matches no pi.assistant entry is a compaction call, counted at its own time, on the thread whose pi.compaction
 //   entry it wrote (ended within a few seconds of it). A call that started within 1 s of such a call and wrote no
 //   entry of its own (a parallel compaction whose summary was dropped) goes on that call's thread.
@@ -70,7 +70,7 @@ const PARTS = ["input", "output", "cacheRead", "cacheWrite"];
 export const CAUSES = ["io", "cacheRead", "turn", "idle", "compaction", "compactionCall", "warm", "aborted"];
 // A compaction call's request ends a moment before its pi.compaction entry is written.
 const COMPACTION_MATCH_MS = 5_000;
-// Parallel compaction calls start together (three within 32 ms on 2026-11-10); only one writes an entry.
+// Parallel compaction calls start together (three within 32 ms); only one writes an entry.
 const SIBLING_MS = 1_000;
 // What the ledger may differ from the series by, in dollars.
 const LEDGER_TOLERANCE = 0.01;
@@ -652,7 +652,7 @@ export const itemThreads = (read) => {
 	};
 };
 
-// ---- Acknowledging a ! (briefs/BRIEF-cost-ack.md; web/UI.md §Rules 7) ----
+// ---- Acknowledging a ! (web/UI.md §Rules 7) ----
 // The user acknowledges an item's ! from its popover (web/src/components/CostAlert.tsx), or by answering its todo's "Still
 // worth it?" gate: the ! leaves every row in every client until the item reaches the next $100 above what it was
 // acknowledged at (acknowledged at $134, it returns at $200). An artifact or room whose week falls below $80 loses its
@@ -792,7 +792,7 @@ export const costHistory = ({ home, claude = CLAUDE_ROOT, tell }) => {
 			return "-";
 		}
 	};
-	// Claude Code's whole history on disk is read once (about 1.5 s for 750 MB; 3 GB on 11-27), once ever: the index in log.sqlite (claudecode.mjs) keeps the parsed calls, so a restart
+	// Claude Code's whole history on disk is read once (about 1.5 s for 750 MB; 3 GB), once ever: the index in log.sqlite (claudecode.mjs) keeps the parsed calls, so a restart
 	// reads only what the sessions appended since, and calls whose log Claude Code deleted stay counted:
 	// read it soon after startup rather than on the first request.
 	setTimeout(() => {
@@ -842,7 +842,7 @@ export const costHistory = ({ home, claude = CLAUDE_ROOT, tell }) => {
 	};
 };
 
-// `node costhistory.mjs [home] [by] [date]` prints the summary; with a date (2026-11-09), that day's buckets and causes.
+// `node costhistory.mjs [home] [by] [date]` prints the summary; with a date, that day's buckets and causes.
 if (import.meta.url === `file://${process.argv[1]}`) {
 	const home = process.argv[2] ?? logHome();
 	const by = process.argv[3] ?? "day";

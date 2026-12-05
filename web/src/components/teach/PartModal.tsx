@@ -144,7 +144,7 @@ function Inner({ id }: { id: string }) {
       data-part-link={id}
       className={cn("h-auto min-h-12 flex-col items-start justify-start gap-0.5 rounded-xl border-[1.5px] px-3 py-2 text-left whitespace-normal shadow-none", KIND[kind])}
     >
-      {/* Wraps at spaces; only a word wider than the box breaks inside (not break-all: "web/d" / "ist", 11-15 checker). */}
+      {/* Wraps at spaces; only a word wider than the box breaks inside (not break-all: "web/d" / "ist"). */}
       <span className={cn("font-mono text-note font-semibold wrap-anywhere",(kind === "conv" || kind === "loose") && "text-brand-text")}>
         {kind === "cross" && "→ "}
         {c?.name ?? id}

@@ -7,7 +7,7 @@
 // TZ: the instance's time zone, for day boundaries and stamps: LOG_TZ, else the machine's.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { logHome } from "./places.mjs";
+import { logHome, tilde } from "./places.mjs";
 
 export const MAIN = 1;
 export const ROLES = ["log", "workers", "todos", "artifacts", "ref", "usage", "ui", "memory", "room"];
@@ -27,5 +27,14 @@ export const ORGAN_NAMES = {
 	...Object.fromEntries(ROLES.filter((r) => ORGANS[r]).map((r) => [ORGANS[r], { log: "Log", ui: "UI", room: "Log room" }[r] ?? r[0].toUpperCase() + r.slice(1)])),
 };
 export const TZ = process.env.LOG_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
+// SQLite's 'localtime' (usage/views.sql) and Date's local methods follow the process's zone, so it is the instance's.
+process.env.TZ = TZ;
+// The instance's day: YYYY-MM-DD for a time, and the ms its midnight starts (daylight saving included).
+export const localDay = (t = Date.now()) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+export const dayStartMs = (day) => {
+	const [y, m, d] = day.split("-").map(Number), guess = Date.UTC(y, m - 1, d);
+	const off = (t) => t - Date.parse(new Date(t).toLocaleString("en-US", { timeZone: TZ, hourCycle: "h23" }) + " UTC");
+	return guess + off(guess + off(guess));
+};
 // The view's copy, put into index.html as window.__log before the app runs.
-export const instanceScript = () => `<script>window.__log=${JSON.stringify({ organs: ORGANS, tz: TZ })}</script>`;
+export const instanceScript = () => `<script>window.__log=${JSON.stringify({ organs: ORGANS, tz: TZ, places: { ref: tilde("ref"), artifacts: tilde("artifacts") } })}</script>`;
