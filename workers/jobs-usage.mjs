@@ -1,10 +1,10 @@
 // A job's tokens and cost, and its result, from the Claude Code session it ran in (see the head of jobs-store.mjs).
 import { readFileSync } from "node:fs";
-import { price, readSession, sessionsSince } from "../usage/claudecode.mjs";
+import { price, readSession, sessionsSince } from "../usage/claudecode.ts";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
-export { PRICES, price } from "../usage/claudecode.mjs";
+export { PRICES, price } from "../usage/claudecode.ts";
 
 // The words of a job's message that identify it among a session's prompts: its brief's file name, else its first 40
 // characters (after a "/clear |").

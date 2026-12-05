@@ -60,7 +60,7 @@
 // own run, its own verdict on the builder's run it followed); the last one closes with its verdict.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { byKey, del, dropOlder, get as getRecord, set as setRecord } from "../server/state.mjs";
+import { byKey, del, dropOlder, get as getRecord, set as setRecord } from "../server/state.ts";
 import { gitOut as sgitOut, jobRef } from "./safegit.mjs";
 import { readHooks, turnOf } from "./hooks.mjs";
 import { CONTAINER, containerName, describe, failStreak, FINAL, jobId, joinUsage, modelOf, openStore, parseMacros, partlyRun, refsOf, resultFrom, TODO_SET_MS, traceJob, transcriptResult } from "./jobs.mjs";

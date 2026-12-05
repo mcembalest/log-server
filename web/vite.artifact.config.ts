@@ -14,6 +14,7 @@ const ENTRIES = {
   "lucide-react": "lucide-react.ts",
   xyflow: "xyflow.ts",
   elkjs: "elkjs.ts",
+  ui: "ui.ts",
 }
 
 // React Flow's stylesheet, beside the bundle (into the resolved outDir, so a trial build with --outDir stays there).
@@ -33,6 +34,7 @@ const xyflowCss = (): Plugin => {
 export default defineConfig({
   plugins: [xyflowCss()],
   publicDir: false,
+  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   build: {
     outDir: "dist-runtime",

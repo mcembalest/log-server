@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { logHome, worktreeRoot } from "../server/places.mjs";
+import { logHome, worktreeRoot } from "../server/places.ts";
 import { basename, dirname, join } from "node:path";
 import { changedPaths, dirtyAgainst, git as sgit, refSha, treeHashes } from "./safegit.mjs";
 

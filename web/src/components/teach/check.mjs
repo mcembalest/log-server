@@ -16,8 +16,8 @@
 //    every "the X thread|memo|room" (an artifact or room title now, from log's read-only GET /api/rooms).
 // 3. Links open. Every #teach/<topic>, lesson="…", topic="…" and openTeach("…") in web/src names a lesson in
 //    lib/teach.ts (or, for #teach/, a FOLDED alias).
-// 4. No line numbers in prose (log.mjs:533 drifts); cite a part's file#symbol instead.
-// 5. Nothing new left out: every module log.mjs runs (its ./ imports and children, followed) and every loaded
+// 4. No line numbers in prose (log.ts:533 drifts); cite a part's file#symbol instead.
+// 5. Nothing new left out: every module log.ts runs (its ./ imports and children, followed) and every loaded
 //    local.log.log.* launchd job is named in the pictures or their parts, or listed below with the reason.
 // 6. Pictures only, depth in part modals (data in
 //    teach/parts.ts):
@@ -59,76 +59,77 @@ const MAX = 15;
 const OFFLINE = process.argv.includes("--offline");
 const ORIGIN = process.env.LOG_ORIGIN ?? "http://localhost:4747"; // read-only GETs only
 
-// Modules log.mjs runs that no picture or part names on purpose, and why (the phrases "drawn as", "box" and "in the
+// Modules log.ts runs that no picture or part names on purpose, and why (the phrases "drawn as", "box" and "in the
 // words" date from the old Where it runs picture: each is now a thing in a part modal, or deliberately left out).
 const NOT_DRAWN = {
-	"context.mjs": "the Context modal's numbers: a view of what fills a thread, nothing moves through it",
-	"cost.mjs": "the compaction band and cache settings: inside pi-durable's box",
-	"organs.mjs": "the instance's names (organs, owner threads, local day): configuration, not a mover",
-	"clothes.mjs": "a thread's look (its garments): view state each thread writes for itself, not a mover",
+	"htmlSchema.ts": "the markdown schema the viewer, the PDF and shared pages share: a library, not a mover",
+	"context.ts": "the Context modal's numbers: a view of what fills a thread, nothing moves through it",
+	"cost.ts": "the compaction band and cache settings: inside pi-durable's box",
+	"organs.ts": "the instance's names (organs, owner threads, local day): configuration, not a mover",
+	"clothes.ts": "a thread's look (its garments): view state each thread writes for itself, not a mover",
 	"semantic.mjs": "the Meaning view's data: drawn inside the explorer, not in How Log works",
-	"compaction.mjs": "the compaction hook: inside pi-durable's box",
-	"incident.mjs": "the incident tool: one entry in log.sqlite per compaction incident",
-	"steer.mjs": "cuts a streaming answer short: part of the harness's model calls",
-	"telemetry.mjs": "drawn as telemetry.sqlite",
-	"costhistory.mjs": "the Usage view's data, from telemetry.sqlite",
-	"cost-items.mjs": "one cost per job, todo, artifact and room for the cost pills, and the $100 alert: read from the jobs and telemetry.sqlite",
-	"claudecode.mjs": "reads Claude Code's own logs for a job's tokens: part of jobs.mjs",
-	"media.mjs": "uploads: drawn as media/",
-	"files.mjs": "the file viewer: in the words",
-	"reading.mjs": "drawn as log_state reading",
-	"pdftail.mjs": "the reader's page index: in the words",
-	"rexhealth.mjs": "waits for the Rex server; no state of its own",
-	"use.mjs": "drawn as log_state use",
-	"memory.mjs": "drawn as the Memory view",
+	"compaction.ts": "the compaction hook: inside pi-durable's box",
+	"incident.ts": "the incident tool: one entry in log.sqlite per compaction incident",
+	"steer.ts": "cuts a streaming answer short: part of the harness's model calls",
+	"telemetry.ts": "drawn as telemetry.sqlite",
+	"costhistory.ts": "the Usage view's data, from telemetry.sqlite",
+	"cost-items.ts": "one cost per job, todo, artifact and room for the cost pills, and the $100 alert: read from the jobs and telemetry.sqlite",
+	"claudecode.ts": "reads Claude Code's own logs for a job's tokens: part of jobs.mjs",
+	"media.ts": "uploads: drawn as media/",
+	"files.ts": "the file viewer: in the words",
+	"reading.ts": "drawn as log_state reading",
+	"pdftail.ts": "the reader's page index: in the words",
+	"rexhealth.ts": "waits for the Rex server; no state of its own",
+	"use.ts": "drawn as log_state use",
+	"memory.ts": "drawn as the Memory view",
 	"api.mjs": "explorer/api.mjs, /api/explorer: read-only movements from log.sqlite, drawn by the explorer tab itself",
-	"memtable.mjs": "drawn as the memory table in log.sqlite",
-	"todos.mjs": "drawn as the Todos document",
-	"artifacts.mjs": "drawn as the artifact and room threads",
-	"notes.mjs": "The user's notes above ## Agent notes in a markdown artifact, and the flag when a version drops them: part of the artifact threads",
-	"writers.mjs": "who wrote a file-backed artifact's outside edit (a job's transcript or a commit of it), for its version's writer: part of the artifact threads",
-	"render.mjs": "an artifact's frame: its React/TSX compiled with esbuild and its Tailwind classes, from our own bundle: part of the artifact threads",
-	"history.mjs": "a tool only code-mode scripts call, searching a conversation's own entries: inside pi-durable's box",
-	"places.mjs": "the one list of where things live on the mini, read by files.mjs and backup.mjs: in the words",
-	"scan.mjs": "proxies /api/scan to Scan.app on 127.0.0.1:4789 for the /scan page: Scan.app is drawn in the Library",
-	"secrets.mjs": "the Give log a secret form: a value goes to the macOS Keychain, never log.sqlite; log_state keeps names and dates",
-	"sharing.mjs": "Sync live version for a shared artifact: runs share/publish.sh, records the share (log_state)",
-	"feedback.mjs": "pulls the notes left on a shared page from KV into the artifact thread, only for a day after a share's sync or when a share panel opens: part of Sync live version",
-	"mentions.mjs": "which threads mention a Library file, for the nav shell: a read of log.sqlite",
-	"tailnet.mjs": "the tailnet guard: runs tailscale up once when the backend is Stopped, one note per outage; tailscale is drawn as the phone's way in",
-	"pdf.mjs": "an artifact's Download PDF: its newest version printed on demand by headless Chrome, cached per version in <home>/pdf/",
-	"md2html.mjs": "renders markdown to HTML for pdf.mjs, the way the artifact view renders it",
+	"memtable.ts": "drawn as the memory table in log.sqlite",
+	"todos.ts": "drawn as the Todos document",
+	"artifacts.ts": "drawn as the artifact and room threads",
+	"notes.ts": "The user's notes above ## Agent notes in a markdown artifact, and the flag when a version drops them: part of the artifact threads",
+	"writers.ts": "who wrote a file-backed artifact's outside edit (a job's transcript or a commit of it), for its version's writer: part of the artifact threads",
+	"render.ts": "an artifact's frame: its React/TSX compiled with esbuild and its Tailwind classes, from our own bundle: part of the artifact threads",
+	"history.ts": "a tool only code-mode scripts call, searching a conversation's own entries: inside pi-durable's box",
+	"places.ts": "the one list of where things live on the mini, read by files.ts and backup.ts: in the words",
+	"scan.ts": "proxies /api/scan to Scan.app on 127.0.0.1:4789 for the /scan page: Scan.app is drawn in the Library",
+	"secrets.ts": "the Give log a secret form: a value goes to the macOS Keychain, never log.sqlite; log_state keeps names and dates",
+	"sharing.ts": "Sync live version for a shared artifact: runs share/publish.sh, records the share (log_state)",
+	"feedback.ts": "pulls the notes left on a shared page from KV into the artifact thread, only for a day after a share's sync or when a share panel opens: part of Sync live version",
+	"mentions.ts": "which threads mention a Library file, for the nav shell: a read of log.sqlite",
+	"tailnet.ts": "the tailnet guard: runs tailscale up once when the backend is Stopped, one note per outage; tailscale is drawn as the phone's way in",
+	"pdf.ts": "an artifact's Download PDF: its newest version printed on demand by headless Chrome, cached per version in <home>/pdf/",
+	"md2html.mjs": "renders markdown to HTML for pdf.ts, the way the artifact view renders it",
 	"trailer.mjs": "the Job trailer's text, re-exported by jobs.mjs and run as the prepare-commit-msg hook inside the contained worker image",
-	"heal.mjs": "log's self-heal: one writer lock on log.sqlite.writer, the run ledger (log_state heal), the crash-loop brake and quarantining a doc that won't load; read by /api/health: part of the process, in the words",
-	"nonce.mjs": "send-once for a retried /api/send or /api/dispatch (a nonce seen in the last 10 minutes is answered, not submitted again): in memory, in the words",
-	"raw.mjs": "the raw durable view's read of one conversation's entries (GET /api/raw): a read of log.sqlite",
-	"listeners.mjs": "a thread's watches on outside events (sources software and a daily clock, a code filter, a note to the thread): one 60 s tick in the process, rows in log.sqlite (listeners, listener_runs): in the words",
-	"harness.mjs": "the harness seam: a HarnessAdapter declares what runs a thread's model turns and its capabilities (loop, caching, measured model calls, native tools, billing): inside pi-durable's box, in the words (log/harness)",
-	"acp.mjs": "the generic external harness over ACP (an agent CLI on stdio), with mcp-shim.mjs bringing log's tools to it: inside pi-durable's box, in the words (log/harness)",
-	"agy.mjs": "Neon: the thin Antigravity preset on acp.mjs: inside pi-durable's box, in the words (log/model)",
-	"keys.mjs": "the keys trial: promise, wait and constraint keys for a trial thread, rows in log.sqlite (keys): inside pi-durable's box, like standing",
+	"heal.ts": "log's self-heal: one writer lock on log.sqlite.writer, the run ledger (log_state heal), the crash-loop brake and quarantining a doc that won't load; read by /api/health: part of the process, in the words",
+	"nonce.ts": "send-once for a retried /api/send or /api/dispatch (a nonce seen in the last 10 minutes is answered, not submitted again): in memory, in the words",
+	"raw.ts": "the raw durable view's read of one conversation's entries (GET /api/raw): a read of log.sqlite",
+	"listeners.ts": "a thread's watches on outside events (sources software and a daily clock, a code filter, a note to the thread): one 60 s tick in the process, rows in log.sqlite (listeners, listener_runs): in the words",
+	"harness.ts": "the harness seam: a HarnessAdapter declares what runs a thread's model turns and its capabilities (loop, caching, measured model calls, native tools, billing): inside pi-durable's box, in the words (log/harness)",
+	"acp.ts": "the generic external harness over ACP (an agent CLI on stdio), with mcp-shim.ts bringing log's tools to it: inside pi-durable's box, in the words (log/harness)",
+	"agy.ts": "Neon: the thin Antigravity preset on acp.ts: inside pi-durable's box, in the words (log/model)",
+	"keys.ts": "the keys trial: promise, wait and constraint keys for a trial thread, rows in log.sqlite (keys): inside pi-durable's box, like standing",
 	"safegit.mjs": "git as the Mac's land uses it, never trusting state a contained job wrote: part of landing a worker job (jobs.mjs), in the Rex words",
-	"tweets.mjs": "frozen tweet snapshots for the chat's tweet cards, kept in <home>/tweets/ with their pictures in media/tweets/: in the words",
-	"origin.mjs": "the second (embed) origin and the same-origin rule for state-changing requests: part of the HTTP server, in the words",
-	"standing.mjs": "each thread's standing-asks ledger (log.sqlite's standing table): only what the user said or confirmed, shown as a prompt section, kept by a script-only tool: inside pi-durable's box, like history",
+	"tweets.ts": "frozen tweet snapshots for the chat's tweet cards, kept in <home>/tweets/ with their pictures in media/tweets/: in the words",
+	"origin.ts": "the second (embed) origin and the same-origin rule for state-changing requests: part of the HTTP server, in the words",
+	"standing.ts": "each thread's standing-asks ledger (log.sqlite's standing table): only what the user said or confirmed, shown as a prompt section, kept by a script-only tool: inside pi-durable's box, like history",
 	"jobs-shared.mjs": "shared helpers (git, paths, container liveness) for jobs.mjs's split modules: inside jobs.mjs's box",
 	"jobs-store.mjs": "macros parsing, brief reads, job store CRUD, guards and /api/jobs: re-exported by jobs.mjs",
 	"jobs-usage.mjs": "Claude Code transcript token/cost join and result extraction: re-exported by jobs.mjs",
 	"jobs-worktree.mjs": "worktree and data-repo creation, trust and landing: re-exported by jobs.mjs",
 	"jobs-lifecycle.mjs": "container lifecycle, residue cleanup, job trailers and /api/why: re-exported by jobs.mjs",
-	"state.mjs": "the log_state table in log.sqlite (use, reading, push, shares …), the side files' one system of record: inside log.sqlite's box, in the words",
+	"state.ts": "the log_state table in log.sqlite (use, reading, push, shares …), the side files' one system of record: inside log.sqlite's box, in the words",
 	"one-record.mjs": "the one-shot import of ~/.log's side files into log_state at startup: part of the process, in the words",
-	"quota.mjs": "quota state per provider, recorded as telemetry span attributes: part of the harness's model calls, in the Usage words",
+	"quota.ts": "quota state per provider, recorded as telemetry span attributes: part of the harness's model calls, in the Usage words",
 	"hooks.mjs": "Claude Code's own hooks on a job record (a turn's end, background tasks, a permission wait): part of events.mjs, in the Rex words",
-	"http.mjs": "the HTTP helpers (content types, compression, send, json, a request's body, the build id): part of the HTTP server, in the words",
-	"embed.mjs": "the embed origin's server: part of the HTTP server, with origin.mjs",
-	"messages.mjs": "entries as the view's messages (and the recent-turns window): what /api/events carries, a read of log.sqlite",
-	"models.mjs": "the model toggle's choices and pi's shared auth.json credentials: part of the harness's model calls",
-	"codemode.mjs": "code mode's replay-safe read and write and its section's tool names: inside pi-durable's box",
-	"daily-flow.mjs": "runs usage/flow.mjs once a day and posts what tripped to the Usage thread: part of the Usage words",
-	"plugins.mjs": "thin plugin registration seam (LOG_PLUGINS filter, HTTP routes, SPA paths, stop): part of log.mjs",
-	"view.mjs": "every view's remembered state (GET/PUT /api/view), one key per view in log_state view: inside log.sqlite's box, like reading",
-	"personal.mjs": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.mjs: each organ is drawn or listed on its own",
+	"http.ts": "the HTTP helpers (content types, compression, send, json, a request's body, the build id): part of the HTTP server, in the words",
+	"embed.ts": "the embed origin's server: part of the HTTP server, with origin.ts",
+	"messages.ts": "entries as the view's messages (and the recent-turns window): what /api/events carries, a read of log.sqlite",
+	"models.ts": "the model toggle's choices and pi's shared auth.json credentials: part of the harness's model calls",
+	"codemode.ts": "code mode's replay-safe read and write and its section's tool names: inside pi-durable's box",
+	"daily-flow.ts": "runs usage/flow.mjs once a day and posts what tripped to the Usage thread: part of the Usage words",
+	"plugins.ts": "thin plugin registration seam (LOG_PLUGINS filter, HTTP routes, SPA paths, stop): part of log.ts",
+	"view.ts": "every view's remembered state (GET/PUT /api/view), one key per view in log_state view: inside log.sqlite's box, like reading",
+	"personal.mjs": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.ts: each organ is drawn or listed on its own",
 };
 // launchd jobs no picture or part names on purpose.
 const JOBS_NOT_DRAWN = { "local.log.rexcel": "runs once at login: opens Rex, the workbook and the menu bar app" };
@@ -245,7 +246,7 @@ each(/(?<![\w./-])((?:log|pi)\.[a-z][\w-]*)\b(?!\.)/g, (m, f) => {
 	if (kinds && !kinds.has(m[1])) fail(`${f}: names entry or document kind ${m[1]}, not in log.sqlite (${[...kinds].join(" ")})`);
 });
 // API routes, against the server's code.
-const serverCode = gitFiles.filter((g) => /^((workers|server|harness|memory|artifacts|ref|todos|usage)\/)?[^/]+\.mjs$/.test(g)).map((g) => { try { return committed(join(ROOT, g)); } catch { return ""; } }).join("\n");
+const serverCode = gitFiles.filter((g) => /^((workers|server|harness|memory|artifacts|ref|todos|usage)\/)?[^/]+\.(mjs|ts)$/.test(g)).map((g) => { try { return committed(join(ROOT, g)); } catch { return ""; } }).join("\n");
 each(/\/api\/[\w/-]*\w/g, (m, f) => {
 	names++;
 	if (!serverCode.includes(m[0])) fail(`${f}: names ${m[0]}, which no server file serves`);
@@ -333,12 +334,12 @@ const follow = (f) => {
 		return;
 	}
 	modules.add(f);
-	for (const m of src.matchAll(/(?:from|import) "(\.\.?\/[\w/-]+\.mjs)"|join\(dir, "([\w/-]+\.mjs)"\)/g))
+	for (const m of src.matchAll(/(?:from|import) "(\.\.?\/[\w/-]+\.m?[jt]s)"|join\(dir, "([\w/-]+\.m?[jt]s)"\)/g))
 		follow(m[1] ? join(dirname(f), m[1]) : m[2]);
 };
-follow("log.mjs");
+follow("log.ts");
 for (const m of [...modules].map((p) => basename(p))) if (!logTsx.includes(m) && NOT_DRAWN[m] === undefined) fail(`teach: log runs ${m}, but no picture or part names it (name it in a part, or add it to NOT_DRAWN with why)`);
-for (const m of Object.keys(NOT_DRAWN)) if (![...modules].some((p) => basename(p) === m)) warn(`NOT_DRAWN lists ${m}, which log.mjs no longer runs`);
+for (const m of Object.keys(NOT_DRAWN)) if (![...modules].some((p) => basename(p) === m)) warn(`NOT_DRAWN lists ${m}, which log.ts no longer runs`);
 const agents = join(HOME, "Library/LaunchAgents");
 const jobs = existsSync(agents) ? readdirSync(agents).filter((p) => p.startsWith("local.log.log")).map((p) => p.replace(/\.plist$/, "")) : [];
 let loaded = "";

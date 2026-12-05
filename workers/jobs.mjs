@@ -11,7 +11,7 @@
 // Every import of jobs.mjs (log.mjs, events.mjs, sheet.mjs, the bench) keeps working: each symbol is re-exported here.
 import { constants as fsc, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { logHome, worktreeRoot } from "../server/places.mjs";
+import { logHome, worktreeRoot } from "../server/places.ts";
 import { basename, dirname, join } from "node:path";
 import { dataRootOf } from "./safegit.mjs";
 import { acquireDirLock, containerName, realOr, short, tilde, trustWorktree, untrustWorktree } from "./jobs-shared.mjs";

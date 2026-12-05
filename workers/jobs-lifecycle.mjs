@@ -1,9 +1,9 @@
 // Containers, a job's residue, browsers it started, job-end cleanup, tidy, the Job trailer and /api/why (see the head of jobs-store.mjs).
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { sessionsSince } from "../usage/claudecode.mjs";
+import { sessionsSince } from "../usage/claudecode.ts";
 import { homedir } from "node:os";
-import { logHome, PLACES, placePath } from "../server/places.mjs";
+import { logHome, PLACES, placePath } from "../server/places.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withJobTrailer } from "./container/trailer.mjs";

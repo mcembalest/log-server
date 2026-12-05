@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { handleView, KEYS_MAX, VALUE_MAX } from "../../server/view.mjs";
+import { handleView, KEYS_MAX, VALUE_MAX } from "../../server/view.ts";
 
 const home = mkdtempSync(join(tmpdir(), "view-state-"));
 if (!home.includes("view-state-")) throw new Error(`no temp dir: ${home}`);
