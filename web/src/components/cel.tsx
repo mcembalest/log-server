@@ -4,6 +4,7 @@
 // does all the talking to Rex; frames are repainted whole at the cel's own size and scaled to fit.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Terminal as XTerm } from "@xterm/xterm"
+import { CelCanvas, isCanvasFrame } from "./celcanvas"
 import "@xterm/xterm/css/xterm.css"
 import { Check, ChevronLeft, CircleAlert, CircleHelp, Clock, Hourglass, Keyboard, Link2, LoaderCircle, Lock, Maximize2, SendHorizontal } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -501,7 +502,7 @@ const KEYMAP: Record<string, string> = { Escape: "esc", Tab: "tab", ArrowUp: "up
 
 // onBack: the cel alone, ‹ (or a swipe right) back to its panel. onExpand: ⤢ opens it alone. Embedded (a cel's panel, a
 // todo's modal): a fixed, shorter height.
-export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: string; info?: CelInfo; feed: Feed; onBack?: () => void; onExpand?: () => void; embedded?: boolean }) {
+export function Cel({ block, info, feed, onBack, onExpand, embedded, height }: { block: string; info?: CelInfo; feed: Feed; onBack?: () => void; onExpand?: () => void; embedded?: boolean; height?: number }) {
   const wide = useWide()
   const [control, setControl] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -534,6 +535,12 @@ export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: 
     },
     [block, info?.label],
   )
+  // A cel detached for a panel: its terminal takes the panel's size (workers/sheet.ts claims the block, then resizes).
+  const sizeTo = useCallback(
+    (cols: number, rows: number) =>
+      void fetch(`/api/cel/${encodeURIComponent(block)}/size`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cols, rows }) }).catch(() => {}),
+    [block],
+  )
   // Keystrokes from the terminal itself (Screen, a keyboard), sent in order and coalesced while one is in flight.
   const queue = useRef<{ busy: boolean; buf: string }>({ busy: false, buf: "" })
   const type = useCallback(
@@ -558,6 +565,8 @@ export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: 
   }
   const status = feed.status ?? info?.status
   const frame = feed.frame
+  // A full-screen app (alternate screen) is drawn as pixels, whichever view is picked: Read has nothing to re-wrap.
+  const canvas = isCanvasFrame(frame)
   return (
     <div ref={root} data-control={control || undefined} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-12 items-center gap-2 border-b px-3 py-2 md:min-h-0">
@@ -573,10 +582,10 @@ export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: 
             <TooltipContent>{copied ? "Copied" : "Copy link to this cel"}</TooltipContent>
           </Tooltip>
         )}
-        <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={view} onValueChange={(v) => v && setView(v as "read" | "screen")}>
+        {!canvas && <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={view} onValueChange={(v) => v && setView(v as "read" | "screen")}>
           <ToggleGroupItem value="read" className="px-3" title="Re-wrapped at this width">Read</ToggleGroupItem>
           <ToggleGroupItem value="screen" className="px-3" title="As the Mac draws it">Screen</ToggleGroupItem>
-        </ToggleGroup>
+        </ToggleGroup>}
         {drivable && (
           <Toggle
             variant="outline"
@@ -601,8 +610,8 @@ export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: 
           {frame && <span className="hidden shrink-0 tabular-nums opacity-60 sm:inline">{frame.cols}×{frame.rows}</span>}
         </div>
       )}
-      <div className={cn("relative min-h-0 border-2 bg-terminal p-1", embedded ? "flex-none" : "flex-1", control ? "border-brand" : "border-transparent")} style={{ height: embedded ? "min(40dvh, 420px)" : undefined }}>
-        {reading ? <CelReader block={block} tick={sentAt} onMissing={() => setView("screen")} /> : <CelTerm feed={feed} full control={control} onData={type} onPaused={setPaused} fit={wide ? "contain" : "width"} />}
+      <div className={cn("relative min-h-0 border-2 bg-terminal p-1", embedded ? "flex-none" : "flex-1", control ? "border-brand" : "border-transparent")} style={{ height: embedded && !canvas ? "min(40dvh, 420px)" : undefined }}>
+        {canvas ? <CelCanvas feed={feed} control={control} onData={type} fill={!embedded || info?.placement === "panel"} maxHeight={height} sizeTo={info?.placement === "panel" ? sizeTo : undefined} /> : reading ? <CelReader block={block} tick={sentAt} onMissing={() => setView("screen")} /> : <CelTerm feed={feed} full control={control} onData={type} onPaused={setPaused} fit={wide ? "contain" : "width"} />}
         {!frame && !reading && <div className="absolute inset-0 grid place-items-center text-note text-white/50">{feed.gone ? "This cel has closed." : "Connecting…"}</div>}
         {feed.gone && frame && <div className="absolute top-2 right-2 rounded bg-black/70 px-2 py-0.5 text-meta text-white/80">closed</div>}
         {paused && !reading && <div className="absolute right-3 bottom-3 rounded-full bg-black/80 px-3 py-1 text-xs text-white/80">paused · scroll to bottom for live</div>}
@@ -643,16 +652,19 @@ export function Cel({ block, info, feed, onBack, onExpand, embedded }: { block: 
 const noop = () => {}
 
 // One worker's cel, live, for a todo's modal: found by worker name (or block) in the sheet.
-export function WorkerCel({ worker, block: want }: { worker: string; block?: string }) {
+export function WorkerCel({ worker, block: want, height }: { worker: string; block?: string; height?: number }) {
   const { sheet, error } = useSheet()
   // want: a block id, or a cel's address (a thread's cel panel, components/Panels).
-  const block = sheet && ((want && sheet.blocks[want] ? want : undefined) ?? (want && Object.entries(sheet.blocks).find(([, i]) => i.label === want)?.[0]) ?? (worker ? Object.entries(sheet.blocks).find(([, i]) => i.worker === worker)?.[0] : undefined))
+  // Named by block id: a cel detached for this panel (rexcel detach; the sheet may list it as detached or not at all).
+  // Its terminal follows the panel, and it can be driven like any cel.
+  const loose = !!want?.startsWith("block:") && !!sheet
+  const block = loose ? want : sheet && ((want && sheet.blocks[want] ? want : undefined) ?? (want && Object.entries(sheet.blocks).find(([, i]) => i.label === want)?.[0]) ?? (worker ? Object.entries(sheet.blocks).find(([, i]) => i.worker === worker)?.[0] : undefined))
   const feed = useFeeds(block ? [block] : [])
   if (!block)
     return <div className="rounded-lg border px-3 py-2 text-note text-muted-foreground">{!sheet ? (error ? "Can't reach Rex." : "Finding its cel…") : `${worker || (want ? `cel(${want})` : "It")} has no cel now.`}</div>
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border">
-      <Cel key={block} block={block} info={sheet.blocks[block]} feed={feed(block)} embedded />
+      <Cel key={block} block={block} info={loose ? { ...sheet?.blocks[block], label: sheet?.blocks[block]?.label ?? "", placement: "panel" } : sheet?.blocks[block]} feed={feed(block)} embedded height={height} />
     </div>
   )
 }

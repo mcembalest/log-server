@@ -17,11 +17,12 @@ import { cn } from "@/lib/utils"
 const WorkerCel = lazy(() => import("@/components/Sheet").then((m) => ({ default: m.WorkerCel })))
 const Meaning = lazy(() => import("@/components/explorer/Meaning").then((m) => ({ default: m.Meaning })))
 
-export type Where = "top" | "bottom" | "side" | "behind" | "instead" | "full"
+export type Where = "top" | "bottom" | "side" | "behind" | "instead" | "full" | "room"
 export type Garment = { id: string; where: Where; title?: string; height?: number; folded?: boolean; bare?: boolean } & (
   | { artifact: number }
   | { cel: string }
   | { view: string }
+  | { url: string }
   | { html: string }
   | { svg: string }
   | { markdown: string }
@@ -30,6 +31,7 @@ export type Outfit = {
   garments: Garment[]
   theme?: { accent?: string; background?: string; foreground?: string; font?: string; radius?: string }
   css?: string
+  layout?: { split?: number; side?: "left" | "right"; stack?: boolean }
 }
 
 // ---- The store: per thread, fetched once, then kept by artifact:clothes events ----
@@ -94,9 +96,10 @@ export function Dress({ wear, className, attrs, children }: { wear: Wear; classN
   // the same paint for the window around the thread (its header, the artifact beside it), so there's no seam
   const frame = useMemo(() => {
     const v = Object.entries(style as Record<string, string>).filter(([k]) => k.startsWith("--"))
-    if (!v.some(([k]) => k === "--background")) return ""
+    const font = (style as Record<string, string>).fontFamily
+    if (!v.some(([k]) => k === "--background")) return font ? `font-family: ${font};` : ""
     const scheme = (style as Record<string, string>).colorScheme
-    return v.map(([k, x]) => `${k}: ${x};`).join(" ") + ` background: var(--background); color: var(--foreground);${scheme ? ` color-scheme: ${scheme};` : ""}`
+    return v.map(([k, x]) => `${k}: ${x};`).join(" ") + ` background: var(--background); color: var(--foreground);${scheme ? ` color-scheme: ${scheme};` : ""}${font ? ` font-family: ${font};` : ""}`
   }, [style])
   const css = !wear.plain && wear.outfit?.css
   const full = worn(wear, "full")
@@ -104,7 +107,8 @@ export function Dress({ wear, className, attrs, children }: { wear: Wear; classN
     <WearCtx.Provider value={wear}>
       <div className={cn("relative", (t?.background || t?.foreground) && "bg-background text-foreground", className)} style={style} data-dress={wear.thread} {...attrs}>
         {frame && <style>{`[data-modal]:has([data-dress="${wear.thread}"]) { ${frame} }`}</style>}
-        {css && <style>{`[data-dress="${wear.thread}"] { ${css} }`}</style>}
+        {/* the thread's css reaches its whole window: header, artifact and thread */}
+        {css && <style>{`[data-modal]:has([data-dress="${wear.thread}"]), [data-dress="${wear.thread}"]:not([data-modal] *) { ${css} }`}</style>}
         {children}
         {full.length > 0 && <Full thread={wear.thread!} garments={full} />}
       </div>
@@ -129,13 +133,36 @@ function Full({ thread, garments }: { thread: number; garments: Garment[] }) {
 }
 
 // The top or bottom garments, stacked; plus, on top, the Plain switch when the thread wears anything.
-export function Region({ where, className }: { where: "top" | "bottom"; className?: string }) {
+export function Region({ where, className, room }: { where: "top" | "bottom"; className?: string; room?: boolean }) {
   const w = useContext(WearCtx)
-  const list = worn(w, where)
+  // a thread that isn't a room has no room panel: what it wears there sits on top
+  const list = where === "top" && !room ? [...worn(w, "top"), ...worn(w, "room")] : worn(w, where)
   if (!w.thread || !list.length) return null
   return (
     <div className={cn("flex shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-2", where === "top" && "max-h-[45dvh]", where === "bottom" && "max-h-[35dvh] px-0", className)} data-region-where={where}>
       {list.map((g) => (g.bare ? <Body key={g.id} thread={w.thread!} g={g} /> : <Piece key={g.id} thread={w.thread!} g={g} />))}
+    </div>
+  )
+}
+
+// A room's own panel, the stage for canvases, visualizations and tui apps: what the room's thread wears there, above
+// the grid, sized to the panel. A garment with no height shares the panel's height with the others; one with a height
+// keeps it.
+export function RoomWear({ thread, children }: { thread: number; children: ReactNode }) {
+  const w = useWear(thread)
+  const list = worn(w, "room")
+  if (!list.length) return <>{children}</>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-room-wear>
+      {/* the stage takes room only while something on it is open; folded garments are just their title lines */}
+      <div className="flex min-h-0 flex-none flex-col gap-2 overflow-y-auto overscroll-contain p-2 has-[[aria-expanded=true]]:flex-[3]">
+        {list.map((g) => (
+          <div key={g.id} className={cn("flex flex-col", g.height || g.bare ? "shrink-0" : "has-[[aria-expanded=true]]:min-h-[200px] has-[[aria-expanded=true]]:flex-1")} data-garment={g.id}>
+            {g.bare ? <Body thread={thread} g={g} fill={!g.height} /> : <Piece thread={thread} g={g} fill={!g.height} />}
+          </div>
+        ))}
+      </div>
+      <div className="flex min-h-[140px] flex-1 flex-col border-t">{children}</div>
     </div>
   )
 }
@@ -201,14 +228,22 @@ export function ChatArea({ children }: { children: ReactNode }) {
   )
 }
 
-// A garment with chrome: a title line that folds, Open (artifacts), and ×.
-function Piece({ thread, g }: { thread: number; g: Garment }) {
+// A url garment's page over the whole screen: its frame goes full screen where the browser allows it (desktop), else
+// (iPhone Safari has no element full screen) the page opens in its own tab.
+const fullScreen = (from: HTMLElement, url: string) => {
+  const frame = from.closest("section")?.querySelector("iframe")
+  if (frame && document.fullscreenEnabled && frame.requestFullscreen) void frame.requestFullscreen().catch(() => window.open(url, "_blank"))
+  else window.open(url, "_blank")
+}
+
+// A garment with chrome: a title line that folds, Open (artifacts), full screen (pages), and ×.
+function Piece({ thread, g, fill }: { thread: number; g: Garment; fill?: boolean }) {
   const { list } = useArtifacts()
   const item = "artifact" in g ? list.find((i) => i.id === g.artifact) : undefined
   const [open, setOpen] = useView<boolean>(`clothes.${thread}.${g.id}.open`, !g.folded)
   const title = g.title ?? item?.title ?? ("cel" in g ? `cel(${g.cel})` : "view" in g ? (g.view === "meaning" ? "Meaning" : g.view) : "artifact" in g ? `artifact ${g.artifact}` : g.id)
   return (
-    <section className="shrink-0 overflow-hidden rounded-lg border bg-background" data-garment={g.id}>
+    <section className={cn("overflow-hidden rounded-lg border bg-background", fill && open ? "flex min-h-0 flex-1 flex-col" : "shrink-0")} data-garment={g.id}>
       <div className="flex items-center gap-1 px-2 py-1 text-meta">
         <button className="flex min-w-0 flex-1 items-center gap-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
@@ -219,13 +254,18 @@ function Piece({ thread, g }: { thread: number; g: Garment }) {
             <Maximize2 className="size-3.5" />
           </button>
         )}
+        {"url" in g && (
+          <button className="p-1 text-muted-foreground hover:text-foreground" aria-label="Full screen" onClick={(e) => fullScreen(e.currentTarget, g.url)}>
+            <Maximize2 className="size-3.5" />
+          </button>
+        )}
         <button className="p-1 text-muted-foreground hover:text-foreground" aria-label="Take off" onClick={() => takeOff(thread, g.id)}>
           <X className="size-3.5" />
         </button>
       </div>
       {open && (
-        <div className="border-t">
-          <Body thread={thread} g={g} />
+        <div className={cn("border-t", fill && "min-h-0 flex-1")}>
+          <Body thread={thread} g={g} fill={fill} />
         </div>
       )}
     </section>
@@ -245,7 +285,7 @@ function Body({ thread, g, fill }: { thread: number; g: Garment; fill?: boolean 
         })()
       ) : "cel" in g ? (
         <div className="[&>div]:rounded-none [&>div]:border-0">
-          <WorkerCel worker="" block={g.cel} />
+          <WorkerCel worker="" block={g.cel} height={typeof h === "number" ? h : undefined} />
         </div>
       ) : "view" in g ? (
         g.view === "meaning" ? (
@@ -253,6 +293,8 @@ function Body({ thread, g, fill }: { thread: number; g: Garment; fill?: boolean 
             <Meaning fixed={String(thread)} />
           </div>
         ) : null
+      ) : "url" in g ? (
+        <iframe title={g.title ?? g.id} src={g.url} allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads" className="block w-full border-0 bg-background" style={{ height: h ?? 480 }} />
       ) : "html" in g ? (
         <HtmlFrame title={g.title ?? g.id} html={g.html} height={h} />
       ) : "svg" in g ? (

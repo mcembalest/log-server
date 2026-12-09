@@ -62,6 +62,10 @@ const ORIGIN = process.env.LOG_ORIGIN ?? "http://localhost:4747"; // read-only G
 // Modules log.ts runs that no picture or part names on purpose, and why (the phrases "drawn as", "box" and "in the
 // words" date from the old Where it runs picture: each is now a thing in a part modal, or deliberately left out).
 const NOT_DRAWN = {
+	"atlas.ts": "the explorer's data (everything by thread): it feeds the explorer tab, which is the picture",
+	"http.ts": "the explorer's routes: plumbing, not a mover",
+	"mail.ts": "tells as mail: held in log_state until the thread wakes; drawn with the tell line in the Log part's words",
+	"jobs-usage-schema.ts": "the job usage record's schema (Effect pilot): a type, not a mover",
 	"htmlSchema.ts": "the markdown schema the viewer, the PDF and shared pages share: a library, not a mover",
 	"context.ts": "the Context modal's numbers: a view of what fills a thread, nothing moves through it",
 	"cost.ts": "the compaction band and cache settings: inside pi-durable's box",
@@ -80,7 +84,7 @@ const NOT_DRAWN = {
 	"reading.ts": "drawn as log_state reading",
 	"pdftail.ts": "the reader's page index: in the words",
 	"rexhealth.ts": "waits for the Rex server; no state of its own",
-	"use.ts": "drawn as log_state use",
+	"use-api.ts": "drawn as log_state use",
 	"memory.ts": "drawn as the Memory view",
 	"api.ts": "explorer/api.ts, /api/explorer: read-only movements from log.sqlite, drawn by the explorer tab itself",
 	"memtable.ts": "drawn as the memory table in log.sqlite",
@@ -120,6 +124,8 @@ const NOT_DRAWN = {
 	"state.ts": "the log_state table in log.sqlite (use, reading, push, shares …), the side files' one system of record: inside log.sqlite's box, in the words",
 	"one-record.ts": "the one-shot import of ~/.log's side files into log_state at startup: part of the process, in the words",
 	"quota.ts": "quota state per provider, recorded as telemetry span attributes: part of the harness's model calls, in the Usage words",
+	"signals.ts": "what an agent's own signals say (a wakeup it scheduled, a container still computing), read for events.ts: part of events.ts, in the Rex words",
+	"refs.ts": "the checks a tell carries (commit, entry, todo, path), verified when sent: part of the tell, in the words",
 	"hooks.ts": "Claude Code's own hooks on a job record (a turn's end, background tasks, a permission wait): part of events.ts, in the Rex words",
 	"http.ts": "the HTTP helpers (content types, compression, send, json, a request's body, the build id): part of the HTTP server, in the words",
 	"embed.ts": "the embed origin's server: part of the HTTP server, with origin.ts",
@@ -132,7 +138,7 @@ const NOT_DRAWN = {
 	"personal.ts": "The user's personal organs (tweets, sharing, reading, scan, night) registered via plugins.ts: each organ is drawn or listed on its own",
 };
 // launchd jobs no picture or part names on purpose.
-const JOBS_NOT_DRAWN = { "local.log.rexcel": "runs once at login: opens Rex, the workbook and the menu bar app" };
+const JOBS_NOT_DRAWN = { "local.log.rexcel": "runs once at login: opens Rex, the workbook and the menu bar app", "local.log.log.watchdog": "outside Log on purpose: asks /api/health each minute and pushes to the user when Log is down" };
 
 let failed = 0;
 let warned = 0;
@@ -168,7 +174,7 @@ const shown = (src) =>
 		.replace(/&apos;/g, "'")
 		.replace(/&gt;/g, ">")
 		.replace(/&lt;/g, "<");
-const SOURCES = [...LESSON_FILES.map((f) => join(TEACH, f)), join(TEACH, "parts.ts"), join(ROOT, "web/src/lib/teach.ts")];
+const SOURCES = [...LESSON_FILES.map((f) => join(TEACH, f)), join(TEACH, "parts.ts"), join(TEACH, "parts-more.ts"), join(ROOT, "web/src/lib/teach.ts")];
 const TEXT = SOURCES.map((f) => ({ f: f.slice(ROOT.length + 1), text: shown(read(f)) }));
 // Only what is shown as code: <code> spans and string literals (a picture's labels).
 const CODE = TEXT.map(({ f, text }) => ({ f, text: [...text.matchAll(/<code>([^<]*)<\/code>|"([^"\n]*)"|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3]).join("\n") }));

@@ -60,11 +60,16 @@ export const paragraphs = (text) => {
 	return out;
 };
 
+// Messages sent from the user's devices that aren't their words: relays from another agent ("[From Claude Code …", "Not the user
+// speaking") and old handoffs. Their shared boilerplate made them recall each other.
+const notMax = (t: string) => /^\[(From |Handoff)/.test(t.trim()) || /Not the user speaking/.test(t.slice(0, 300));
+
 export function openRecall({ dbPath, home }) {
 	const store = new DatabaseSync(`${home}/recall.sqlite`);
 	store.exec(`CREATE TABLE IF NOT EXISTS vecs (key TEXT PRIMARY KEY, kind TEXT NOT NULL, ref TEXT NOT NULL, thread INTEGER, at INTEGER, text TEXT NOT NULL, v BLOB NOT NULL)`);
 	const log = new DatabaseSync(dbPath, { readOnly: true, timeout: 5000 });
 	const mem = new Map(); // key → { kind, ref, thread, at, text, v } (all of it in RAM: a few MB)
+	store.exec("DELETE FROM vecs WHERE kind = 'max' AND (text LIKE '[From %' OR text LIKE '[Handoff%' OR substr(text, 1, 300) LIKE '%Not the user speaking%')");
 	for (const r of store.prepare("SELECT * FROM vecs").all()) mem.set(r.key, { ...r, v: new Float32Array(new Uint8Array(r.v).buffer) });
 	const put = store.prepare("INSERT OR REPLACE INTO vecs (key, kind, ref, thread, at, text, v) VALUES (?, ?, ?, ?, ?, ?, ?)");
 	const del = store.prepare("DELETE FROM vecs WHERE key = ?");
@@ -104,7 +109,7 @@ export function openRecall({ dbPath, home }) {
 				WHERE id > ? AND json_extract(record,'$.kind') = 'log.user' ORDER BY id LIMIT 2000`)
 			.all(lastEntry);
 		const items = rows
-			.filter((r) => typeof r.t === "string" && r.t.trim().split(/\s+/).length >= 4)
+			.filter((r) => typeof r.t === "string" && r.t.trim().split(/\s+/).length >= 4 && !notMax(r.t))
 			.map((r) => ({ key: `u:${r.id}`, kind: "max", ref: `e${r.id}`, thread: r.c, at: r.at, text: r.t.trim() }));
 		await add(items, "search_document: ");
 		if (rows.length) lastEntry = rows.at(-1).id;
@@ -149,7 +154,7 @@ export function openRecall({ dbPath, home }) {
 			]);
 			if (hits === null) { error = "timeout"; hits = []; }
 		} catch (e) { error = e.message; }
-		try { appendFileSync(`${home}/recall.jsonl`, JSON.stringify({ at: t0, thread, ms: Date.now() - t0, ...(error && { error }), hits: hits.map((h) => ({ ref: h.ref, s: +h.s.toFixed(3) })) }) + "\n"); } catch {}
+		try { appendFileSync(`${home}/recall.jsonl`, JSON.stringify({ at: t0, thread, ms: Date.now() - t0, ...(error && { error }), hits: hits.map((h) => ({ ref: h.ref, s: +h.s.toFixed(3), text: h.text.slice(0, 80) })) }) + "\n"); } catch {}
 		if (!hits.length) return "";
 		const lines = hits.map((h) =>
 			h.kind === "memory" ? `- memory ${h.ref}: ${clip(h.text)}` : `- the user, ${h.ref} (${day(h.at)}, thread ${h.thread}): "${clip(h.text)}"`,

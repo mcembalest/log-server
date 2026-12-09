@@ -39,8 +39,14 @@ if [ -x "$ES" ]; then
   expect "JobResidue bug (unContain lost on restart)" 13 JobResidue.tla JobResidue_BuilderRestart.cfg
   expect "BuilderCheckerLease open bug (todoGuard TOCTOU)" 12 BuilderCheckerLease.tla BuilderCheckerLease_TodoGuard.cfg
   expect "BuilderCheckerLease open bug (queued never expires)" 13 BuilderCheckerLease.tla BuilderCheckerLease_Queued.cfg
+  # Trace check: every todo's recorded history in log.sqlite is a behaviour of TodoLifecycle (todo-trace.ts).
+  BUN=${BUN:-$(command -v bun || echo "$HOME/.bun/bin/bun")}
+  if [ -f "${LOG_DB:-$HOME/.log/log.sqlite}" ] && [ -x "$BUN" ]; then
+    if out=$("$BUN" "$S/todo-trace.ts" 2>&1); then echo "ok   TodoLifecycle trace: ${out#todo trace check: }" | head -1
+    else echo "FAIL TodoLifecycle trace:"; echo "$out" | head -12; fails=$((fails + 1)); fi
+  fi
   [ "$fails" -eq 0 ] || exit 1
-  echo "PASS (everystate 17/17)"
+  echo "PASS (everystate 17/17, todo trace)"
 else
   echo "skip everystate (not installed at $ES)"
 fi

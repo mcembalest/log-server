@@ -2,7 +2,7 @@
 // talking to the artifact's conversation) and the artifact on the right: Preview | Code, the version switcher,
 // copy and full screen. On a phone, tabs: Thread | Artifact. Loaded on demand by ArtifactHost (ArtifactCard.tsx).
 // A room opens the same way: its thread on the left and its members on the right. Above either, the home path.
-import { ChatArea, Dress, PlainToggle, Region, useWear } from "@/components/Clothes"
+import { ChatArea, Dress, PlainToggle, Region, RoomWear, useWear } from "@/components/Clothes"
 import {
   Fragment,
   useCallback,
@@ -63,6 +63,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { RawBar, RawLog, useRaw } from "@/components/RawView";
 import { useView } from "@/lib/view";
 import { cn } from "@/lib/utils";
+import { Liquid } from "@/components/Liquid";
 import { markRoom } from "@/lib/use";
 import { postOnce } from "@/lib/send";
 import { usd } from "@/lib/cost";
@@ -155,7 +156,7 @@ function ArtifactBody({ id, pin }: { id: number; pin?: ReactNode }) {
 
   const threadPane = <Thread key={id} id={id} room={!!room} pin={pin} />;
   const panel = room ? (
-    <RoomPanel id={id} />
+    <RoomWear thread={id}><RoomPanel id={id} /></RoomWear>
   ) : artifact ? (
     <Panel artifact={artifact} />
   ) : (
@@ -191,16 +192,7 @@ function ArtifactBody({ id, pin }: { id: number; pin?: ReactNode }) {
         </Tabs>
       </div>
     );
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1">
-        <div className="flex w-[min(34rem,38%)] min-w-80 flex-col border-r">
-          {threadPane}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">{panel}</div>
-      </div>
-    </div>
-  );
+  return <Liquid id={id} thread={threadPane} panel={panel} />;
 }
 
 // ---- The thread ----
@@ -319,7 +311,7 @@ function Thread({ id, room, pin }: { id: number; room?: boolean; pin?: ReactNode
           <RawBar before={<PlainToggle />} context={`/api/artifacts/${id}/context`} />
           {rawOn && <RawLog base={`/api/artifacts/${id}/raw`} />}
           {!rawOn && pin}
-          {!rawOn && <Region where="top" />}
+          {!rawOn && <Region where="top" room={room} />}
           <ChatArea>
           <div
             ref={t.main}

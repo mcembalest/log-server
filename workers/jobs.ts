@@ -17,6 +17,7 @@ import { dataRootOf } from "./safegit.ts";
 import { acquireDirLock, containerName, realOr, short, tilde, trustWorktree, untrustWorktree } from "./jobs-shared.ts";
 import { ADDR, briefName, briefsDir, describe, guard, jobId, moveBriefs, openStore, readBrief, readRegular, readWaits, relTo, repoOf, resend, sameFormula, shownOutcome, stopJob, todoGuard, todoRefusal } from "./jobs-store.ts";
 import { modelShown } from "./jobs-usage.ts";
+import { showUsage } from "./jobs-usage-schema.ts";
 import { dataFormula, dataMounts, landJob, makeDataJob, makeWorktree, revertData, unmakeWorktree, worktreeFormula } from "./jobs-worktree.ts";
 import { JOB_ID, cleanupJob, installHook, jobsFile, reposOf, tidyContainers, tidyWorktrees, toplevel, trailer, why } from "./jobs-lifecycle.ts";
 export { ADDR, BRIEF_MAX, FAIL, FINAL, OK, TODO_SET_MS, WORKING, briefCommit, briefIn, briefsDir, describe, failStreak, filesOf, guard, handleJobs, heartbeat, isMessage, jobId, liveAgent, moveBriefs, neverStarted, openStore, parseMacros, partlyRun, readBrief, readWaits, refsOf, resend, sameFormula, sharedFiles, shownOutcome, stopJob, todoGuard, todoOf, todoRefusal, uncommitted, withJobTrailer, workingJobs } from "./jobs-store.ts";
@@ -126,7 +127,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 		// the record would sit queued for good (Math 12-05, cel .00). Refused, saying how to run it again.
 		if (!same && !fresh && job.kind === "shell") {
 			const last = store.all().filter((x) => x.addr === addr).at(-1);
-			if (last?.closed && last.kind === "shell" && last.formula === formula) {
+			// Only while the cel's line still holds it: once rexcel rm cleared the line, the same command is a new formula to
+			// the engine and runs (main 12-05 18:01: rm-then-set looped on this refusal).
+			const line = macros.split("\n").find((l) => l.startsWith(`${addr} = `))?.slice(addr.length + 3);
+			if (last?.closed && last.kind === "shell" && last.formula === formula && line === formula) {
 				console.error(`? cel(${addr}) already ran this command (job ${last.id}, ${last.outcome}); a command isn't run twice. To run it again: rexcel rm ${addr}, then set it`);
 				process.exit(1);
 			}
@@ -399,7 +403,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 	} else if (cmd === "ls") {
 		const waits = readWaits(home);
 		for (const j of store.all().slice(-(Number(args[0]) || 10)))
-			console.log([j.id, j.name, shownOutcome(j, waits), modelShown(j), j.verdict?.outcome ?? "", j.usage ? `${j.usage.tokens} tok $${j.usage.cost} ${j.usage.confidence}` : "", j.result ?? ""].join("\t"));
+			console.log([j.id, j.name, shownOutcome(j, waits), modelShown(j), j.verdict?.outcome ?? "", showUsage(j.usage), j.result ?? ""].join("\t"));
 	} else {
 		console.error("usage: node jobs.mjs queue ADDR FORMULA [...] | stop ADDR | fix ID... [--from THREAD] | ls [N] | land ID | tidy | root | why COMMIT [--repo DIR] [--json] | trailer MSGFILE [SOURCE]");
 		process.exit(2);

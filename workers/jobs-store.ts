@@ -56,6 +56,8 @@ import { withJobTrailer } from "./container/trailer.mjs";
 import { dirtyAgainst, fresh, git as sgit, jobRef, refSha, sealed } from "./safegit.ts";
 import { containerOf, dataChanged, git, runningContainers, short, tilde } from "./jobs-shared.ts";
 import { byKey, set as setRecord } from "../server/state.ts";
+import { readUsage } from "./jobs-usage-schema.ts";
+import { putJobRun } from "../server/runs.ts";
 export { withJobTrailer };
 
 export const ADDR = /^[01]*\.[01]*$/;
@@ -287,7 +289,9 @@ export const openStore = (home) => {
 	const file = (id) => join(dir, `${id}.json`);
 	const read = (id) => {
 		try {
-			return JSON.parse(readFileSync(file(id), "utf8"));
+			const j = JSON.parse(readFileSync(file(id), "utf8"));
+			if (j.usage !== undefined) j.usage = readUsage(j.usage);
+			return j;
 		} catch {
 			return undefined;
 		}
@@ -314,6 +318,9 @@ export const openStore = (home) => {
 		const tmp = `${file(job.id)}.${process.pid}.tmp`;
 		writeFileSync(tmp, `${JSON.stringify(job, null, 1)}\n`);
 		renameSync(tmp, file(job.id));
+		try {
+			putJobRun(job, home); // its run row in log.sqlite (server/runs.ts)
+		} catch {}
 		return job;
 	};
 	// Open: not closed yet (events.mjs closes a job once, with closed: <time> and closedBy: <why>).

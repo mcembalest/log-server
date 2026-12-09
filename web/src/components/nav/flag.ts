@@ -17,11 +17,12 @@ export const OWNER = { memory: organ("memory"), library: organ("ref") } as const
 
 // The thread a modal streams beside it, besides an artifact's own: a file opened in the shell (its owner), and with the
 // flag on the Library's shelf (the Library thread). ArtifactCard's follow streams it; Modals draws only the topmost.
-// Preview (?preview=todothread): a todo opens in its owner's thread, the todo pinned on top, instead of its modal.
+// A todo owned by a thread opens in that thread, the todo pinned on top;
+// a device with ?preview=todothread:0 keeps the old modal.
 export const todoThreadOn = (() => {
   try {
     // eslint-disable-next-line no-restricted-properties -- a developer switch (lib/preview.ts), per device
-    return localStorage.getItem("todothread") === "1"
+    return localStorage.getItem("todothread") !== "0"
   } catch {
     return false
   }

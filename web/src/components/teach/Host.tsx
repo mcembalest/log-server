@@ -4,6 +4,7 @@
 // address always names the tab and Back leaves How Log works.
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { Modal } from "@/components/Modal"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { openTeach } from "@/lib/modals"
 import { LESSONS, tabOf, type Topic } from "@/lib/teach"
@@ -34,7 +35,7 @@ function TabRow({ tab }: { tab: string }) {
       <TabsList
         variant="line"
         aria-label="Organs"
-        className="-mb-2 w-full justify-start gap-1 overflow-x-auto pb-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
+        className="-mb-2 w-full justify-start gap-1 overflow-x-auto pb-2 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] group-data-horizontal/tabs:h-auto sm:[mask-image:none] [&::-webkit-scrollbar]:hidden"
       >
         {LESSONS.map((t) => (
           <TabsTrigger key={t.topic} value={t.topic} className="flex-none px-2 py-1" data-teach-tab={t.topic}>
@@ -57,7 +58,7 @@ export function Lesson({ topic, onClose }: { topic: Topic; onClose: () => void }
         <Tabs value={tab} onValueChange={(t) => openTeach(t as Topic)} className="mb-6 gap-4">
           <TabRow tab={tab} />
         </Tabs>
-        <Suspense fallback={<div className="h-96" />}>
+        <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg bg-muted/50" />}>
           <Lessons topic={topic} />
         </Suspense>
       </div>

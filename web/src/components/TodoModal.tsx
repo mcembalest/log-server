@@ -34,6 +34,7 @@ import { groupTodos, isMine, lastSeen, parkedOf, simpleGroups } from "@/lib/brie
 import { compactDur, formatHoldup, type Live } from "@/lib/holdup"
 export type { Live }
 export { groupTodos, isMine, parkedOf, simpleGroups }
+import { Num } from "@/components/Num"
 import { CostPill } from "@/components/CostPill"
 import { CostAlert } from "@/components/CostAlert"
 import { ackCost, costKey, usd } from "@/lib/cost"
@@ -531,7 +532,7 @@ function Cost({ todo, parts }: { todo: Todo; parts: boolean }) {
     <Part label="Cost">
       <div data-cost className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note">
         <CostPill cost={cost} />
-        <span className="font-medium tabular-nums">{usd(cost)}</span>
+        <Num q="todo-cost" args={{ todo: todo.id }} className="font-medium tabular-nums">{usd(cost)}</Num>
         <span className="text-muted-foreground">
           at API list price{parts ? ", parts included" : ""}
           {todo.cap ? ` · capped at ${usd(todo.cap)}` : ""}
@@ -917,7 +918,7 @@ export function TodoModal({ id, todos, md, send, jump, onClose }: { id: string; 
   )
 }
 
-// A todo held above its owner's thread (preview todothread, components/Modals): the same body as its modal, folded to
+// A todo held above its owner's thread (components/Modals): the same body as its modal, folded to
 // its title line on demand and capped in height, so the conversation under it stays the main thing.
 export function TodoPin({ id, todos, md, send, jump }: { id: string; todos: Todo[]; md: MarkdownSetup; send: (text: string) => Promise<unknown>; jump: (id: number) => void }) {
   const mobile = useMobile()

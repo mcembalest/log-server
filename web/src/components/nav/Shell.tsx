@@ -1,20 +1,18 @@
-// One shell for Artifacts, Memory and Ref (behind the nav flag). The same frame: the organ's title
-// and icon, a small Artifacts · Memory · Ref toggle (switches organ in place, so Back still returns to the chat),
-// one search box over that organ whose hits show their path, and the organ's own groups as Collapsible headers of
-// the same rows. Each organ keeps its own pieces inside (rooms and tiles, In mind and Pin, the Annotated tab).
+// The parts Artifacts, Memory and Ref each build their own page from: the organ's title and icon, one search box over
+// that organ whose hits show their path, and its groups as Collapsible headers of the same rows. Each organ keeps its
+// own pieces inside (rooms and tiles, In mind and Pin, the Annotated tab).
 import { type ReactNode } from "react"
-import { ArrowUpDown, Brain, ChevronRight, Search } from "lucide-react"
+import { ArrowUpDown, ChevronRight, Search } from "lucide-react"
 import { Modal } from "@/components/Modal"
 import { SystemIcon } from "@/components/systems"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Item } from "@/components/ui/item"
 import { adopt, useView } from "@/lib/view"
 import { useFold } from "@/lib/fold"
-import { LIBRARY, replaceTop, type Modal as ModalKind } from "@/lib/modals"
+import { LIBRARY, type Modal as ModalKind } from "@/lib/modals"
 import type { Topic } from "@/lib/teach"
 import { cn } from "@/lib/utils"
 import { Split } from "@/components/nav/Thread"
@@ -22,8 +20,7 @@ import { Split } from "@/components/nav/Thread"
 export type Organ = "artifacts" | "memory" | "library"
 const ORGANS: { organ: Organ; title: string; icon: ReactNode; modal: ModalKind }[] = [
   { organ: "artifacts", title: "Artifacts", icon: <SystemIcon name="Artifacts" />, modal: { kind: "artifacts" } },
-  // Memory has its own top-bar icon (components/systems).
-  { organ: "memory", title: "Memory", icon: <Brain className="size-4" />, modal: { kind: "memory" } },
+  { organ: "memory", title: "Memory", icon: <SystemIcon name="Memory" />, modal: { kind: "memory" } },
   { organ: "library", title: "Ref", icon: <SystemIcon name="Ref" />, modal: { kind: "file", path: LIBRARY } },
 ]
 
@@ -65,22 +62,6 @@ export function NavShell({
   const me = ORGANS.find((o) => o.organ === organ)!
   const under = !back && (
     <div className="flex flex-col gap-1.5 px-1 pb-1">
-      <ToggleGroup
-        type="single"
-        size="sm"
-        value={organ}
-        onValueChange={(v) => v && v !== organ && replaceTop(ORGANS.find((o) => o.organ === v)!.modal)}
-        aria-label="Organ"
-        data-nav-toggle
-        className="w-fit"
-      >
-        {ORGANS.map((o) => (
-          <ToggleGroupItem key={o.organ} value={o.organ} aria-label={o.title} data-nav-organ={o.organ} className="gap-1.5 px-2.5 text-xs">
-            {o.icon}
-            {o.title}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
       <div className="flex items-center gap-1">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

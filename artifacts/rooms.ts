@@ -70,8 +70,8 @@ const roomInstructions = (ix, id) => {
 		`It contains:\n${memberLines(ix, id)}\n` +
 		`You own what is homed here: update, move, retitle and delete it with the artifact tool. Anything you can ` +
 		`read, and tell its thread (artifact tell {id, text}). Make new things here (artifact create or room, with room ${id}). ` +
-		`A message "flag for the user" from a member's thread: settle it yourself if you can, otherwise pass it up with artifact ` +
-		`flag {text} (say who it came from), which goes to this room's home and on up to the main chat. ` +
+		`When something needs the user's decision, flag it (artifact flag {text}): it goes straight to the main chat. ` +
+		`A question that waits on the user goes on a todo, as its gate if you own it or a flag {text, todo} to its owner, never only as a card in your own chat, which they may not open. ` +
 		`A message marked "third person" comes from another thread, not from the user. ` +
 		`Tell a todo's owner; don't gate or set jobs for a todo you don't own. Be brief.`
 	);

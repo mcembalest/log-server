@@ -21,6 +21,7 @@
 //   LOG_WEB_ORIGIN    more web-view origins (comma-separated), beside origins.json's "web" and the tailnet name
 //   LOG_TOKEN_FILE    the token file (default ~/.config/log/api-token, 0600)
 // origins.json sits in log's home: { "web": ["https://…"], "embed": "https://…:8443" }.
+import { MAX_LOGINS } from "./voice.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
@@ -212,7 +213,9 @@ export const toEmbed = (req, res) => {
 // /api/origins says where this view's embed origin is. True when it answered.
 export const frontDoor = (req, res, url, token) => {
 	if (embedOnly(url.pathname) || (embedFile(url) && rendersAsPage(req))) return toEmbed(req, res), true;
-	if (!writeAllowed(req, token)) {
+	// OTLP from Claude Code on the user's laptops (usage/otel.ts): no page and no token, so the user's tailnet login instead.
+	const otlp = url.pathname.startsWith("/v1/") && MAX_LOGINS.has(String(req.headers["tailscale-user-login"] ?? "").toLowerCase());
+	if (!otlp && !writeAllowed(req, token)) {
 		req.resume();
 		res.writeHead(403, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ error: "not from log's own page (Origin), and no token" }));
 		return true;

@@ -573,7 +573,7 @@ export const startArtifacts = async ({ harness, root, ctx, dir, home, toMessage,
 			if (repeated(sent.nonce)) return res.writeHead(204).end(), true;
 			const draft = await input(req, sent, t.messages, id);
 			if (!draft) return res.writeHead(204).end(), true;
-			await t.conv.submit({ ...draft, whenBusy: "followUp" }, ctx);
+			await t.conv.submit(draft, ctx); // a steer (userInput): the user never waits behind a whole turn
 			release(id);
 			res.writeHead(204).end();
 			return true;

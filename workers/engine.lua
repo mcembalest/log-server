@@ -42,11 +42,12 @@
 -- leftmost x digit or the rightmost y digit) is split, the new cel on the side its digit says.
 -- Removing the formula of a cel that was grown closes it once idle (its grown record,
 -- by block id). Cels that weren't grown and the macro bar are never closed.
---
 --   rex do engine.lua --args '{"macros": "..."}'              run until stopped
 --   rex do engine.lua --args '{"macros": "...", "run": "0.0"}' run one formula now
 local TERM = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
+-- Rex 1.0.1 runs `rex do` scripts in the server, whose stderr swallowed ours: print reaches rex do's stdout.
+io.stderr = { write = function(_, ...) print((table.concat({ ... }):gsub("\n$", ""))); return io.stderr end }
 local ADDR = "[01]*%.[01]*"
 local path = rex.args.macros
 -- Worker cels only: Claude Code rings the terminal bell on a permission prompt and when it waits for input,
@@ -137,7 +138,6 @@ local MODEL = rex.args.model or "sonnet"
 local BOOT = tonumber(rex.args.boot) or 8 -- seconds an agent that reports no status gets to start
 local GIVEUP = tonumber(rex.args.giveup) or 60 -- seconds a message formula may wait for its agent to be in front
 local addr_of, block_of = {}, {} -- block_id -> address, address -> block_id
-
 local function is_addr(s) return s ~= nil and s:match("^" .. ADDR .. "$") ~= nil end
 
 -- Macros ---------------------------------------------------------------------
@@ -713,7 +713,7 @@ local function relabel()
       written = rewrite(renames, cur)
       rename_files(renames)
     end)
-    if synced then text = written; load(text) end
+    if synced then text = written; load(text) elseif text then text = rewrite(renames, text); load(text) end -- else renamed too: an edit racing the rename must not rerun the renamed (12-06: .010->.01 redelivered)
     local moved = {}
     for a in pairs(pending) do moved[renames[a] or a] = true end
     pending = moved

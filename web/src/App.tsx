@@ -17,7 +17,7 @@ import { ModalStack } from "@/components/Modals"
 import { SYSTEMS } from "@/components/systems"
 import { useMobile } from "@/lib/mobile"
 import { RawBar, RawLog, useRaw } from "@/components/RawView"
-import { openModal } from "@/lib/modals"
+import { type Modal, openModal, useModals } from "@/lib/modals"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { initialDraft, draftNow, submit, stop, Composer } from "@/components/Composer"
 import { Replies } from "@/components/Message"
@@ -451,6 +451,11 @@ function ExpandButton() {
 const retry = () => void fetch("/api/retry", { method: "POST" })
 // The four systems' icons in the top bar (components/systems), each opening its modal. Todos carries the number of
 // gates waiting on the user and overdue items (the menu bar's count, /api/needs), or while log works through its plan, a ring of its progress.
+const sameModal = (a: Modal, b: Modal) => a.kind === b.kind && ("id" in a ? "id" in b && a.id === b.id : true) && ("path" in a ? "path" in b && a.path === b.path : true)
+// the system a window belongs to: its own button, else a todo's is Todos and an artifact's Artifacts
+const lights = (top: Modal, x: (typeof SYSTEMS)[number]) =>
+  SYSTEMS.some((y) => sameModal(top, y.modal)) ? sameModal(top, x.modal) : (top.kind === "todo" && x.name === "Todos") || (top.kind === "artifact" && x.name === "Artifacts")
+
 function SystemButton({ name, todos }: { name: (typeof SYSTEMS)[number]["name"]; todos: Todo[] }) {
   const s = SYSTEMS.find((x) => x.name === name)!
   // Overdue items (a due date passed) count with the gates, as /api/needs counts them.
@@ -703,6 +708,9 @@ export default function App() {
   useKeyboard(mobile)
   const short = useShort()
   const compact = mobile && short
+  // the system whose window is on top lights up in the rail (with pages, the page beside it)
+  const stack = useModals()
+  const top = stack.at(-1)?.modal
   const tabBar = mobile && !short
   const rail = !mobile
   const inWindow = useInWindow()
@@ -781,6 +789,7 @@ export default function App() {
                 <SystemButton name="Artifacts" todos={todos} />
                 <SystemButton name="Todos" todos={todos} />
                 <SystemButton name="Usage" todos={todos} />
+                <SystemButton name="UI" todos={todos} />
               </>
             )}
             {/* How log works and Something's wrong… (components/Dispatch); ⌘⇧E with no window open. */}
@@ -793,14 +802,16 @@ export default function App() {
         {rail && (
           <nav aria-label="Systems" className="flex w-19 shrink-0 flex-col items-center gap-3 border-r pt-4">
             {SYSTEMS.map((x) => (
-              <div key={x.name} className="flex flex-col items-center text-[11px] text-muted-foreground">
+              <div key={x.name} data-on={(top && lights(top, x)) || undefined} className="flex flex-col items-center text-[11px] text-muted-foreground transition-colors data-on:font-medium data-on:text-foreground [&[data-on]_button]:bg-muted [&[data-on]_button]:text-foreground">
                 <SystemButton name={x.name} todos={todos} />
                 {x.name}
               </div>
             ))}
           </nav>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* the pages' place (Modal.tsx Page, ?preview=pages): a window beside the rail, over the chat */}
+        <div id="log-pages" className="pointer-events-none absolute inset-0 z-40" />
         <RawBar before={<PlainToggle />} context="/api/context" />
         {rawOn && <RawLog base="/api/raw" />}
         {!rawOn && <Region where="top" className={column} />}

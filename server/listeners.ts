@@ -25,6 +25,7 @@
 //
 // The tool (log.mjs wraps listenerOp in defineTool as LISTENER_TOOL, a script-only tool like standing):
 // add / list / remove / pause / resume / test, on the calling thread's own listeners only, at most 10 per thread.
+import { mailbox } from "../harness/mail.ts";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -491,6 +492,10 @@ export const dailySource = ({ db, now = Date.now }) => {
 				todos && `${todos} owned todo${todos === 1 ? "" : "s"} touched`,
 			].filter(Boolean);
 			const open = stale(l.thread, t);
+			const mail = mailbox(l.thread).length;
+			if (mail) parts.push(`${mail} letter${mail === 1 ? "" : "s"} waiting in its mailbox`);
+			// Code first (docs/threads.md): no wake when nothing is new, nothing waits and the thread owns no open todo.
+			if (!n && !mail && !open.length) return { ids: [], cursor: next };
 			events.set(id, { id, from: "daily", subject: parts.join(", "), snippet: "", date: new Date(t).toISOString(), n, since: c.at ?? t, counts: parts.join(", "), open });
 			return { ids: [id], cursor: next };
 		},

@@ -5,7 +5,8 @@
 import { Worker } from "node:worker_threads";
 import { spawn, execFile } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const PORT = 8091;
 const LLAMA = "/opt/homebrew/bin/llama-server";
@@ -25,6 +26,15 @@ async function server() {
 const idle = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => execFile("pkill", ["-f", `llama-server.*--port ${PORT}`], () => {}), IDLE); idleTimer.unref(); };
 
 const cache = new Map(); // thread → { last, data }
+// The last chart drawn for each thread is also kept on disk beside the store, so a restart answers at once (marked
+// stale while the new turns are placed) instead of reading the thread from nothing.
+const chartFile = (storePath, thread) => join(dirname(storePath), "semantic-charts", `${thread}.json`);
+const kept = (storePath, thread) => {
+	try { return JSON.parse(readFileSync(chartFile(storePath, thread), "utf8")); } catch { return undefined; }
+};
+const keep = (storePath, thread, entry) => {
+	try { mkdirSync(dirname(chartFile(storePath, thread)), { recursive: true }); writeFileSync(chartFile(storePath, thread), JSON.stringify(entry)); } catch {}
+};
 const running = new Map(); // thread → { done, total, promise }
 
 function run({ dbPath, storePath, thread, compute }) {
@@ -36,7 +46,7 @@ function run({ dbPath, storePath, thread, compute }) {
 		w.on("message", async (m) => {
 			if (m.type === "server") { await server(); w.postMessage("ready"); }
 			else if (m.type === "progress") Object.assign(job, m);
-			else if (m.type === "result") { if (compute) cache.set(thread, { last: m.data.last, data: m.data }); ok(m.data); }
+			else if (m.type === "result") { if (compute) { const entry = { last: m.data.last, data: m.data }; cache.set(thread, entry); keep(storePath, thread, entry); } ok(m.data); }
 		});
 		w.on("error", fail);
 		w.on("exit", () => { running.delete(thread); idle(); fail(new Error("semantic worker exited")); });
@@ -52,8 +62,15 @@ const lastTurn = (dbPath, thread) => {
 };
 
 export async function semantic({ dbPath, storePath, thread }) {
-	const hit = cache.get(thread);
+	let hit = cache.get(thread);
+	if (!hit) { hit = kept(storePath, thread); if (hit) cache.set(thread, hit); }
 	if (hit && !running.has(thread) && hit.last >= lastTurn(dbPath, thread)) return hit.data;
+	// A chart already drawn answers at once, marked stale, while the new turns are placed behind it; the view asks
+	// again for the fresh one.
+	if (hit?.data) {
+		if (!running.has(thread)) run({ dbPath, storePath, thread, compute: true });
+		return { ...hit.data, stale: true };
+	}
 	const job = run({ dbPath, storePath, thread, compute: true });
 	const done = await Promise.race([job.promise.catch(() => undefined), new Promise((ok) => setTimeout(ok, 4000))]);
 	if (done) return done;

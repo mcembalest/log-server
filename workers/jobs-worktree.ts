@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { withJobTrailer } from "./container/trailer.mjs";
 import { checkoutWhy, dataCommit, dataRootOf, dataRoots, drop, fetchShas, fresh, fromClean, git as sgit, isGitName, jobGitDir, jobRef, landTargetWhy, mainBranch, poison, poisonWhy, readIn, refSha, rmJobDir, stagedGit, treeHashes, worktreeDirty } from "./safegit.ts";
 import { createHash } from "node:crypto";
-import { acquireDirLock, dataChanged, dirtyWorktree, git, realOr, removeContainer, short, tilde, untrustWorktree, withLock } from "./jobs-shared.ts";
+import { CONTAINER, acquireDirLock, dataChanged, dirtyWorktree, git, realOr, removeContainer, short, tilde, untrustWorktree, withLock } from "./jobs-shared.ts";
 import { OK, briefCommit, briefFor, isChecker, openStore } from "./jobs-store.ts";
 import { cleanupJob } from "./jobs-lifecycle.ts";
 
@@ -222,6 +222,34 @@ const dirtyPaths = (dir) => {
 // branch's objects were). Landed, its worktree and git dir go by rmSync (unlinks a symlink, never follows it). Another
 // job's worktree: dirty check by worktreeDirty (its files hashed in Node against the tip in a clean repo), rmSync and `git
 // worktree prune`, its branch deleted, as before.
+// The repo's own check, run on the job's tip before it lands (Tacit-style evidence, 12-05: code checks a DONE, not an
+// agent). Declared in main's tree, never the job's: package.json scripts["land-check"], else land-check.sh; a repo opts in
+// with a check that runs where its jobs run. A contained job's runs in its own Linux container (its code never runs on
+// the Mac; so not ~/Code/log's tsc, a darwin-only binary), an uncontained one's in its worktree. { cmd?, ok, out, why? }.
+const CHECK_MS = 180_000;
+export const landCheck = (repo, mainSha, job) => {
+	let cmd;
+	try {
+		cmd = JSON.parse(sgit(repo, ["show", `${mainSha}:package.json`]).out || "{}")?.scripts?.["land-check"];
+	} catch {}
+	if (!cmd) {
+		const sh = sgit(repo, ["show", `${mainSha}:land-check.sh`]);
+		if (sh.ok && sh.out.trim()) cmd = sh.out;
+	}
+	if (!cmd) return { ok: true, out: "" };
+	const env = "PATH=node_modules/.bin:$PATH PYTHONDONTWRITEBYTECODE=1";
+	const wt = realOr(job.worktree);
+	let r;
+	if (job.contained) {
+		const name = job.contained.name;
+		if (spawnSync(CONTAINER, ["inspect", name], { timeout: 30_000 }).status !== 0)
+			return { cmd, ok: true, out: "", why: `check not run: container ${name} is gone` };
+		r = spawnSync(CONTAINER, ["exec", "--uid", String(process.getuid()), "--gid", String(process.getgid()), "-w", wt, name, "sh", "-c", `export ${env}; ${cmd}`], { encoding: "utf8", timeout: CHECK_MS });
+	} else r = spawnSync("sh", ["-c", `export ${env}; ${cmd}`], { cwd: wt, encoding: "utf8", timeout: CHECK_MS });
+	const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-30).join("\n");
+	if (r.error?.code === "ETIMEDOUT") return { cmd, ok: false, out, why: `the check ran over ${CHECK_MS / 1000} s` };
+	return { cmd, ok: r.status === 0, out, ...(r.status !== 0 && { why: `the check failed (exit ${r.status})` }) };
+};
 export const landJob = (store, job, at = Date.now()) => {
 	if (job.landed) return { ok: true, commit: job.landed.commit, onto: job.landed.onto, count: job.landed.count, already: true };
 	// A data-repo job's land is its commit only (landData); nothing is checked out anywhere.
@@ -242,6 +270,7 @@ export const landJob = (store, job, at = Date.now()) => {
 	const noWt = !!job.cleaned?.worktreeGone && !existsSync(job.worktree);
 	if (noWt && !job.cleaned?.branchInRepo) return { ok: false, reason: `its worktree went at its close and its branch ${job.branch} was not kept in ${tilde(job.repo)} (${(job.cleaned?.stayed ?? []).join("; ") || "merged or gone"})` };
 	let gone = false;
+	let checked;
 	const r = withLock(job.repo, () => {
 		const { repo, worktree: wt, branch } = job;
 		if (!noWt && !existsSync(wt)) return { ok: false, reason: `its worktree ${wt} is gone` };
@@ -255,6 +284,12 @@ export const landJob = (store, job, at = Date.now()) => {
 		const onto = sgit(repo, ["symbolic-ref", "--short", "HEAD"]);
 		if (!onto.ok) return { ok: false, reason: `${tilde(repo)} has no branch checked out (detached HEAD)` };
 		const main = onto.out;
+		if (!noWt) {
+			const mainNow = refSha(repo, `refs/heads/${main}`);
+			const chk = mainNow ? landCheck(repo, mainNow, job) : { ok: true, out: "" };
+			checked = chk;
+			if (!chk.ok) return { ok: false, reason: `${chk.why} (${chk.cmd.split("\n")[0].slice(0, 80)}); ${branch} is kept\n${chk.out}` };
+		}
 		// Nothing writes the job's git dir or worktree from here on.
 		if (own && job.contained) removeContainer(job);
 		// The branch is read at one tip, and main fast-forwards to the sha the rebase of that tip made, not to whatever the
@@ -347,7 +382,7 @@ export const landJob = (store, job, at = Date.now()) => {
 		rec.landed = { commit: r.commit, onto: r.onto, count: r.count, tip: r.tip, at };
 		const left = [!rm.ok && `worktree kept: ${rm.err.split("\n")[0]}`, !del.ok && `${own ? "git dir" : "branch"} kept: ${del.err.split("\n")[0]}`].filter(Boolean);
 		if (left.length) rec.landed.left = left.join("; ");
-		rec.events = [...(rec.events ?? []), { at, kind: "landed", text: r.count ? `landed ${r.count} commit${r.count === 1 ? "" : "s"} on ${r.onto} at ${short(r.commit)}` : `nothing to land; ${r.onto} at ${short(r.commit)}` }];
+		rec.events = [...(rec.events ?? []), { at, kind: "landed", text: `${r.count ? `landed ${r.count} commit${r.count === 1 ? "" : "s"} on ${r.onto} at ${short(r.commit)}` : `nothing to land; ${r.onto} at ${short(r.commit)}` }${checked?.cmd ? (checked.why ? `; ${checked.why}` : "; its check passed") : ""}`}];
 	} else rec.events = [...(rec.events ?? []), { at, kind: "land", text: `not landed: ${r.reason}` }];
 	delete r.rm;
 	delete r.del;

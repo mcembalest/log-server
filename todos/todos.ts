@@ -321,7 +321,7 @@ export const closedPerDay = (dbPath, now = Date.now()) => {
 
 // Threads that keep the user's one list (the main chat's) rather than a list of their own: the Todos memo thread, which
 // runs the daily todo note, and the Workers thread. log.mjs fills it.
-export const sharedList = { root: undefined, threads: new Set(), ids: () => new Set() };
+export const sharedList = { root: undefined, threads: new Set(), ids: () => new Set(), ownedBy: (_id) => new Set() };
 export const listOwner = (id) => (sharedList.root !== undefined && sharedList.threads.has(id) ? sharedList.root : id);
 // Any other thread's todo tool keeps that thread's own small plan. A write from such a thread that carries the user's list
 // (3 or more of its ids) would go to a private copy no one sees; refuse it and point at the Todos thread instead.
@@ -351,7 +351,8 @@ const renderList = (items, changed, all) => {
 	const parts = [];
 	if (head.length) parts.push(`changed:\n${head.join("\n")}`);
 	if (gone.length) parts.push(`dropped: ${gone.join(", ")}`);
-	if (open.length) parts.push(`${head.length ? "open:\n" : ""}${open.join("\n")}`);
+	// A write answers with what it changed; the open list only on a bare read, so each write isn't a copy of the list.
+	if (open.length) parts.push(changed.length ? `${open.length} other open items not shown` : open.join("\n"));
 	if (hidden) parts.push(`${hidden} done items not shown`);
 	return parts.join("\n") || "Todo list cleared.";
 };
@@ -360,7 +361,7 @@ export const todoTool = defineTool({
 	description:
 		"Change your todo list, which people see at the top of the log. Prefer patches: set: [{id, ...fields}] and drop: [ids] change only what they name. " +
 		"With items (the whole list, in order, keeping ids) an open item you leave out is removed, but done items you leave out are kept; remove one with drop. " +
-		"A result lists the changed items and the open ones plus a count of the done ones (done: true shows them all). Mark items active while you work on them and done when finished. Optional per item: parent (id of the todo " +
+		"A write answers with the changed items; a bare call lists the open ones and a count of the done (done: true shows them all). Mark items active while you work on them and done when finished. Optional per item: parent (id of the todo " +
 		"it is part of), next (the next step, short), worker (the worker's name when a worker cel does it), gate (what you " +
 		"wait on the user to approve), owner (the thread that answers for it: a thread id or \"main\"; a new item defaults to your own thread; others tell the owner, and flags naming the todo go to it), choices (with a gate that is a choice rather than a yes, the answers they pick between, " +
 		"e.g. [\"Keep\", \"Discard\"]; each becomes a button), detail (with every gate; also allowed without a gate, for a plan or steps the user should see on the todo: markdown the user can open for context: what is decided and why now, " +
@@ -429,14 +430,23 @@ export const todoTool = defineTool({
 	replay: "safe",
 	execute: async (args, api, context) => {
 		const patch = args.items == null && (args.set || args.drop);
+		// Any other thread that owns todos on the user's list edits those, and only those, in place (set / drop by id).
+		const owner = privatePlan(api.conversationId) && sharedList.ownedBy(api.conversationId);
+		if (owner) {
+			const named = [...(args.set ?? []).map((t) => String(t?.id ?? "")), ...(args.drop ?? []).map(String)];
+			const not = named.filter((id) => !owner.has(id));
+			if (args.items != null || not.length)
+				return { output: [{ type: "text", text: `Refused: this thread changes only the todos it owns on the user's list (${[...owner].join(", ") || "none"}), by set or drop. ${not.length ? `${not.join(", ")} ${not.length > 1 ? "aren't" : "isn't"} yours: tell the owner, or ask Todos (16694) for a new one.` : "Send set: [{id, ...fields}]."}` }] };
+		}
+		const listOf = () => (owner ? sharedList.root : listOwner(api.conversationId));
 		if (args.items == null && !patch) {
 			if (args.base != null) return { output: [{ type: "text", text: "Refused: send items (the whole list), or set / drop." }] };
 			// A bare call reads: the open items, a count of the done ones, the revision.
 			let cur = [];
 			let crev = 0;
 			await api.commit(async (tx) => {
-				const doc = await tx.doc(Todos, listOwner(api.conversationId));
-				cur = JSON.parse(JSON.stringify(doc.items ?? []));
+				const doc = await tx.doc(Todos, listOf());
+				cur = JSON.parse(JSON.stringify(doc.items ?? [])).filter((t) => !owner || owner.has(t.id));
 				crev = doc.rev ?? 0;
 			}, context);
 			return { output: [{ type: "text", text: `${renderList(cur, [], args.done)}\nrevision ${crev}` }] };
@@ -444,12 +454,12 @@ export const todoTool = defineTool({
 		const sets = patch ? (args.set ?? []) : [];
 		const drops = new Set((args.drop ?? []).map(String));
 		const touchedItems = patch ? sets : args.items;
-		const stray = strayCopy(api.conversationId, touchedItems);
+		const stray = owner ? [] : strayCopy(api.conversationId, touchedItems);
 		if (stray.length >= 3)
 			return {
 				output: [{ type: "text", text: `Refused: this thread's todo tool keeps only its own plan, not the user's list (${stray.slice(0, 5).join(", ")}${stray.length > 5 ? ", ..." : ""} are their). To change their list, tell the Todos thread: artifact tell {id: 16694, text}.` }],
 			};
-		if (strayGates(api.conversationId, touchedItems).length)
+		if (!owner && strayGates(api.conversationId, touchedItems).length)
 			return {
 				output: [{ type: "text", text: `Refused: gates and the user's moves go on the user's list, which this thread can't write. Tell the Todos thread: artifact tell {id: ${ORGANS.todos ?? MAIN}, text}, with the gate, choices and detail, and it adds it.` }],
 			};
@@ -461,7 +471,7 @@ export const todoTool = defineTool({
 		let gone = [];
 		let bad;
 		await api.commit(async (tx) => {
-			const doc = await tx.doc(Todos, listOwner(api.conversationId));
+			const doc = await tx.doc(Todos, listOf());
 			const old = doc.items ?? [];
 			let next;
 			let named;
@@ -511,7 +521,7 @@ export const todoTool = defineTool({
 		// Over the cap the write still stands; the result says so (Little: more open gates only means longer waits).
 		const { cap } = gateConfig();
 		const count = gateCount(items);
-		const list = renderList(items, changed, args.done);
+		const list = renderList(owner ? items.filter((t) => owner.has(t.id) || changed.includes(t.id)) : items, changed, args.done);
 		const over = count > cap && count > before ? `\nover the gate cap (${count}/${cap}): fold new questions into an existing gate` : "";
 		const removed = gone.map((t) => `\ngate removed on ${t.id}: ${t.gate}`).join("");
 		return { output: [{ type: "text", text: (list || "Todo list cleared.") + over + removed + `\nrevision ${rev}` }] };

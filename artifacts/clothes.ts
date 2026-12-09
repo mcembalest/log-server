@@ -4,7 +4,7 @@
 //
 //   { garments: [Garment], theme?: Theme, css?: string }
 //   Garment: { id, where, title?, height?, folded?, bare?, ...one of what }
-//     where: top (above the chat) | bottom (above the composer) | side (a column beside the chat; above it on a phone)
+//     where: room (a room's own panel, above its grid; top in a thread that isn't a room) | top (above the chat) | bottom (above the composer) | side (a column beside the chat; above it on a phone)
 //            | behind (a layer under the chat's messages) | instead (in place of the chat; the user can flip back)
 //            | full (over the whole view until the user closes it)
 //     what:  artifact (id, live at its newest version) | cel (address, its terminal live) | view (meaning)
@@ -25,9 +25,9 @@ export const Clothes = defineDoc({
 	checkpointWhen: () => true, // small; each change a whole base
 });
 
-export const WHERE = ["top", "bottom", "side", "behind", "instead", "full"];
+export const WHERE = ["top", "bottom", "side", "behind", "instead", "full", "room"];
 export const VIEWS = ["meaning"];
-const WHAT = ["artifact", "cel", "view", "html", "svg", "markdown"];
+const WHAT = ["artifact", "cel", "view", "url", "html", "svg", "markdown"];
 
 // Who hears a change (artifacts.mjs sends it down every view's stream as artifact:clothes).
 const hears = new Set();
@@ -51,9 +51,15 @@ export function garment(g) {
 		if (!Number.isInteger(v) || v <= 0) throw new Error(`artifact: an artifact id, not ${g[k]}`);
 	} else if (k === "cel") {
 		v = String(v).replace(/^cel\(|\)$/g, "");
-		if (!/^\d*\.\d*$/.test(v) || v === ".") throw new Error(`cel: an address like 1.0, not ${g[k]}`);
+		// An address in the sheet, or a block id: a cel detached from the sheet (rexcel detach) for a room panel's canvas.
+		if (!/^block:[0-9a-f-]{36}$/.test(v) && (!/^\d*\.\d*$/.test(v) || v === ".")) throw new Error(`cel: an address like 1.0 or a block id, not ${g[k]}`);
 	} else if (k === "view") {
 		if (!VIEWS.includes(String(v))) throw new Error(`view: one of ${VIEWS.join(", ")}`);
+	} else if (k === "url") {
+		// A live page in its own origin (e.g. a notebook on the tailnet). Inline html is sandboxed without an
+		// origin, and a page framed inside it inherits that, so apps that need storage or sockets go blank there.
+		v = String(v);
+		if (!/^https:\/\//.test(v)) throw new Error(`url: an https address, not ${g[k]}`);
 	} else v = String(v);
 	const id = String(g.id ?? `${k}:${k === "html" || k === "svg" || k === "markdown" ? Math.random().toString(36).slice(2, 7) : v}`);
 	return {
@@ -76,7 +82,18 @@ export function outfit(o) {
 		ids.add(g.id);
 	}
 	const theme = o.theme && typeof o.theme === "object" ? Object.fromEntries(Object.entries(o.theme).filter(([k, v]) => ["accent", "background", "foreground", "font", "radius"].includes(k) && typeof v === "string" && v)) : undefined;
-	return { garments, ...(theme && Object.keys(theme).length && { theme }), ...(typeof o.css === "string" && o.css.trim() && { css: o.css }) };
+	return { garments, ...(theme && Object.keys(theme).length && { theme }), ...(typeof o.css === "string" && o.css.trim() && { css: o.css }), ...layoutOf(o.layout) };
+}
+
+// How the thread and its artifact share the window: split is the thread's share of the width (0.15-0.85), side the
+// thread's side (left | right), stack puts the thread above the artifact. The user's own drag of the divider wins.
+function layoutOf(l) {
+	if (!l || typeof l !== "object") return {};
+	const v = {};
+	if (typeof l.split === "number" && l.split >= 0.15 && l.split <= 0.85) v.split = l.split;
+	if (l.side === "left" || l.side === "right") v.side = l.side;
+	if (l.stack === true) v.stack = true;
+	return Object.keys(v).length ? { layout: v } : {};
 }
 
 // Write a thread's clothes in a commit (tx from api.commit or root.commit): the whole outfit, or a change to it.
@@ -84,7 +101,7 @@ export function outfit(o) {
 export async function dress(tx, thread, change) {
 	const doc = await tx.doc(Clothes, thread);
 	// A plain copy: the doc is the commit's overlay, unusable once the commit settles.
-	const now = JSON.parse(JSON.stringify({ garments: doc.garments ?? [], ...(doc.theme && { theme: doc.theme }), ...(doc.css && { css: doc.css }) }));
+	const now = JSON.parse(JSON.stringify({ garments: doc.garments ?? [], ...(doc.theme && { theme: doc.theme }), ...(doc.css && { css: doc.css }), ...(doc.layout && { layout: doc.layout }) }));
 	let next;
 	if (change.clothes) next = outfit(change.clothes);
 	else if (change.put) {
@@ -92,6 +109,7 @@ export async function dress(tx, thread, change) {
 		const at = now.garments.findIndex((x) => x.id === g.id);
 		next = { ...now, garments: at < 0 ? [...now.garments, g] : now.garments.map((x, i) => (i === at ? g : x)) };
 	} else if (change.take) next = { ...now, garments: now.garments.filter((x) => x.id !== String(change.take)) };
+	else if (change.layout !== undefined) next = { ...now, ...(layoutOf(change.layout).layout ? layoutOf(change.layout) : { layout: undefined }) };
 	else return now;
 	next = JSON.parse(JSON.stringify(next));
 	doc.garments = JSON.parse(JSON.stringify(next.garments));
@@ -99,15 +117,18 @@ export async function dress(tx, thread, change) {
 	else delete doc.theme;
 	if (next.css) doc.css = next.css;
 	else delete doc.css;
+	if (next.layout) doc.layout = next.layout;
+	else delete doc.layout;
 	return next;
 }
 
 // A readable line for the tool's answer.
 export const describe = (c) =>
-	c.garments.length || c.theme || c.css
+	c.garments.length || c.theme || c.css || c.layout
 		? [
 				...c.garments.map((g) => `${g.id} (${g.where}${g.title ? `, "${g.title}"` : ""})`),
 				...(c.theme ? [`theme ${JSON.stringify(c.theme)}`] : []),
 				...(c.css ? [`css ${c.css.length} chars`] : []),
+				...(c.layout ? [`layout ${JSON.stringify(c.layout)}`] : []),
 			].join("; ")
 		: "nothing (today's plain look)";

@@ -7,13 +7,15 @@
 // Esc closes the top modal only (Radix layers them), unless something inside wants it: a text field (Esc leaves the
 // field; the next Esc closes), a cel's terminal under control, an expanded live block or anything marked data-esc
 // (an artifact's full-screen preview). Close, a click outside and a swipe down close it too.
-import type { ComponentProps, ReactNode } from "react"
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { ChevronLeft, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
 import { DispatchHeader } from "@/components/Dispatch"
 import { useMobile } from "@/lib/mobile"
+import { previewDefaultOn } from "@/lib/preview"
 import type { Topic } from "@/lib/teach"
 import { cn } from "@/lib/utils"
 
@@ -40,10 +42,56 @@ function onEscape(e: KeyboardEvent) {
   }
 }
 
+// Pages (on by default; ?preview=pages:0 keeps dialogs on this device): on a desktop a window that isn't compact takes the main area beside the rail, under the
+// header, instead of laying a dialog over the chat; the chat stays mounted underneath, the stack and Back work as
+// before, and compact ones (Info, Share, Secrets) stay dialogs over it. A phone keeps its drawers.
+const pagesOn = previewDefaultOn("pages")
+const PlainTitle = ({ className, children }: { className?: string; children: ReactNode }) => <h2 className={className}>{children}</h2>
+const PlainSub = ({ className, children }: { className?: string; children: ReactNode }) => <p className={className}>{children}</p>
+
+function Page({ wide, onClose, className, children, ...rest }: { wide?: boolean; onClose: () => void; className?: string; children: ReactNode } & Omit<ComponentProps<"section">, "children">) {
+  const [root, setRoot] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => setRoot(document.getElementById("log-pages")), [])
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true })
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      const el = ref.current
+      // only the top page, and not while a dialog, menu or popover above it takes the key
+      if (!el || el.parentElement?.lastElementChild !== el) return
+      if (document.querySelector("[role=dialog]:not([data-page]), [role=alertdialog], [role=menu], [data-radix-popper-content-wrapper]")) return
+      onEscape(e)
+      if (!e.defaultPrevented) onClose()
+    }
+    window.addEventListener("keydown", key)
+    return () => window.removeEventListener("keydown", key)
+  }, [onClose, root])
+  if (!root) return null
+  return createPortal(
+    <section
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="false"
+      data-card
+      data-modal
+      data-page
+      // a transform makes the page the frame for fixed children (a reader's margin), as a Dialog's is
+      className={cn("pointer-events-auto absolute inset-0 flex flex-col bg-background outline-none [transform:translateZ(0)] animate-in fade-in-0 duration-150", className)}
+      {...rest}
+    >
+      <div className={cn("flex min-h-0 w-full flex-1 flex-col", !wide && "mx-auto max-w-3xl")}>{children}</div>
+    </section>,
+    root,
+  )
+}
+
 export function Modal({ title, sub, icon, back, actions, lesson, under, wide, compact, onClose, children, className, ...rest }: ModalProps) {
   const mobile = useMobile()
-  const Title = mobile ? DrawerTitle : DialogTitle
-  const Description = mobile ? DrawerDescription : DialogDescription
+  const page = pagesOn && !mobile && !compact
+  const Title = page ? PlainTitle : mobile ? DrawerTitle : DialogTitle
+  const Description = page ? PlainSub : mobile ? DrawerDescription : DialogDescription
   const btn = cn("shrink-0 rounded-full text-muted-foreground", mobile && "size-10")
   const header = (
     <header className="flex shrink-0 flex-col gap-1 border-b px-2 py-1.5" data-modal-header>
@@ -77,6 +125,13 @@ export function Modal({ title, sub, icon, back, actions, lesson, under, wide, co
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
   }
+  if (page)
+    return (
+      <Page wide={wide} onClose={onClose} className={className} {...(rest as Omit<ComponentProps<"section">, "children">)}>
+        {header}
+        {body}
+      </Page>
+    )
   if (mobile)
     return (
       // The keyboard: vaul's own repositionInputs moved the drawer up by the keyboard's height while iOS also scrolled

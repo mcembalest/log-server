@@ -20,12 +20,14 @@ import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite
 import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { COMPACT_AT, CONTEXT_LIMIT, compaction, recordUsageDaily, readSnapshots, stream, usageReport } from "./usage/cost.ts";
 import { compactionHook, compactionText, threadTodos } from "./harness/compaction.ts";
+import { viewHook } from "./harness/view.ts";
+import { mailer } from "./harness/mail.ts";
 import { incidentTool } from "./memory/incident.ts";
 import { standingSection, standingTool } from "./memory/standing.ts";
 import { keysSection, keysTool, openKeys } from "./memory/keys.ts";
 import { memoryDb, memoryTool } from "./memory/memtable.ts";
-import { explorer, explorerNode } from "./explorer/api.ts";
-import { keepFresh, semantic } from "./explorer/semantic.ts";
+import { handleExplorer } from "./explorer/http.ts";
+import { keepFresh } from "./explorer/semantic.ts";
 import { openRecall, withRecall } from "./memory/recall.ts";
 import { readTopic, stringOf } from "./memory/memtable.ts";
 import { repeated } from "./server/nonce.ts";
@@ -39,9 +41,11 @@ import { freshPrompt, handleMemory, pinnedSection, pinSections } from "./memory/
 import { makeMentions } from "./ref/mentions.ts";
 import { filesFor, handleUpload, imagesFor } from "./artifacts/media.ts";
 import { startSheet } from "./workers/sheet.ts";
+import { tidySheet } from "./workers/sheet-tidy.ts";
+import { landRoutine, quietNight } from "./server/night.ts";
 import { watchRex } from "./server/rexhealth.ts";
 import { openTelemetry } from "./usage/telemetry.ts";
-import { handleUse } from "./usage/use-api.ts";
+import { handleOtel, handleUse } from "./usage/use-api.ts";
 import { handleView } from "./server/view.ts";
 import { costHistory } from "./usage/costhistory.ts";
 import { claudeCodeCalls } from "./usage/claudecode.ts";
@@ -57,6 +61,7 @@ import { rawView } from "./artifacts/raw.ts";
 import { contextView } from "./harness/context.ts";
 import { CLI as TAILSCALE, startTailnet } from "./server/tailnet.ts";
 import { startArtifacts } from "./artifacts/artifacts.ts";
+import { ownersKeepTodos } from "./todos/owners.ts";
 import { THIRD, thirdInput } from "./artifacts/docs.ts";
 import { artifactExtension } from "./artifacts/tool.ts";
 import { shareLine } from "./server/sharing.ts";
@@ -68,7 +73,7 @@ import { migrate as migrateSideFiles } from "./scripts/one-record.ts";
 import { createHarnessRegistry, piAiAdapter } from "./harness/harness.ts";
 import { authPath, credentials, envModel, modelName, MODELS } from "./harness/models.ts";
 import { CODEMODE_BUDGET, codemodeNames, replaySafe } from "./harness/codemode.ts";
-import { harnessText, latentText, memoryText, preambleText, rexcelText, TODOS_ROLE, WORKERS_ROLE } from "./harness/prompt.ts";
+import { harnessText, latentText, memoryText, preambleText, rexcelText, OWNER_ROLE, TODOS_ROLE, WORKERS_ROLE } from "./harness/prompt.ts";
 import { EVENT, excerpt, sender, USER, userInput } from "./server/inputs.ts";
 import { COMPACTION, recent, text, toMessage, TURNS } from "./server/messages.ts";
 import { startFlow } from "./usage/daily-flow.ts";
@@ -220,6 +225,7 @@ const provider = anthropicProvider();
 // mid-turn compaction, the trace timeline) is asked of the registry. isRunning is Neon's watchdog check (set once the
 // Harness is open).
 export const harnesses = createHarnessRegistry();
+const mail = mailer({ conversation: (cid) => harness.conversation(cid, ctx), kind: THIRD, home, ctx });
 harnesses.register(piAiAdapter({ provider, models: [{ alias: "Opus", provider: "anthropic", modelId: "claude-opus-5-5" }] }));
 let neonRunning = async () => true;
 harnesses.register(
@@ -258,18 +264,18 @@ registry.install(
 				},
 				midTurn: (cid) => harnesses.midTurn(cid),
 			}),
+			// Each call reads a view of the record (harness/view.ts, docs/threads.md): old tool output as stubs.
+			viewHook(),
+			mail.hook, // tells wait in a mailbox until the thread wakes, or 6 h (harness/mail.ts)
 		],
 		sections: [
 			section("preamble", preambleText, { tag: false }),
 			section("rexcel", rexcelText, { tag: false }),
 			section("harness", ({ agent }) => harnessText({ agent, harnesses, dbPath, PORT, LAUNCHD, SERVER_LABEL, ENGINE_JOB, ENGINE_LABEL })),
 			section("memory", () => memoryText(dbPath)),
-			// Latent messages: in every thread (the registry is shared), notes and drop-ins fold out
-			// of the user's view, and so does a reply ending in exactly `·` (the view's quiet signal, web/src/App.tsx foldLatent).
+			// Latent: notes, drop-ins and a reply of exactly `·` fold out of the user's view (web/src/App.tsx foldLatent).
 			section("latent", latentText, { tag: false }),
-			// Pinned memory topics (memory.mjs), in full as of the conversation's last compaction, and what changed in them
-			// since as a short diff (pinSections), so a change to a pinned topic no longer re-sends ~12k
-			// tokens to every warm thread. Read before every model request.
+			// Pinned memory topics in full as of the last compaction, then what changed since as a short diff (pinSections).
 			section("pinned", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).pinned),
 			section("pinned-changes", async (input) => pinSections({ shown: input.shown, current: await pinnedSection(), fresh: freshPrompt(dbPath, input.conversationId) }).changes, { tag: false }),
 			// The user's standing asks for this thread's work, in their words (standing.mjs): rows of log.sqlite outside
@@ -289,8 +295,7 @@ registry.install(artifactExtension);
 // its own session (Neon), and that harness's own tool calls committed as entries after each response.
 registry.install(harnesses.extension());
 
-// One environment per thread, whose shell has REXCEL_THREAD=<its conversation id>: `rexcel set` records it as the job's
-// setter (from), so the job's notes reach that thread too (events.mjs).
+// One environment per thread; its shell's REXCEL_THREAD=<conversation id> makes `rexcel set` route job notes back here.
 const envs = new Map();
 const envFor = ({ conversationId } = {}) => {
 	const key = String(conversationId ?? "");
@@ -313,7 +318,7 @@ harnessRef = harness;
 neonRunning = async (thread) => (await harness.snapshot(LiveDoc, Number(thread), ctx))?.run !== undefined;
 // The Session's failure, the moment it happens (pi-durable: `failed` rejects then), and a 5 s look at it besides.
 harness.failed.catch((e) => heal("session failed", e));
-setInterval(() => harness.failure && heal("session failed", harness.failure.error), 5000).unref();
+setInterval(() => harness.failure && heal("session failed", harness.failure.error), 5000).unref(), mail.start();
 // Another process writing log.sqlite (one on code from before the writer lock): restart on a fresh Session and say so.
 watchWriters(storage, dbPath, (stored, ours) => {
 	const line = `Log found a second process writing its database (next id ${stored}, its own ${ours}) and restarted on a fresh session. Find and stop the other one.`;
@@ -572,6 +577,8 @@ const todoSnap = await harness.snapshot(Todos, root.id, ctx);
 // Todos are served as the Todos document holds them.
 const served = (items) => items;
 let todos = served(todoSnap?.items ?? []);
+const keepTodos = ownersKeepTodos({ root, ctx, todos: () => todos });
+keepTodos(todos);
 push.todos(todos);
 const todoWatch = await harness.watchDoc(Todos, root.id, ctx);
 todoWatch.start(async (call) => {
@@ -580,6 +587,7 @@ todoWatch.start(async (call) => {
 	if (JSON.stringify(next) !== JSON.stringify(todos)) broadcast({ type: "todos", todos: next });
 	push.todos(next);
 	todos = next;
+	keepTodos(next);
 });
 harness.resume();
 
@@ -676,24 +684,21 @@ const events = startEvents({
 	claude: process.env.REXCEL_CLAUDE_PROJECTS,
 	busy: () => live.busy,
 	onError: (id, error) => setError(id, error),
-	onOk: (id) => todos.some((t) => t.id === id && t.error) && setError(id, undefined),
-	// The Workers thread orchestrates: it hears every
-	// note, with its role appended; the main chat hears them only if that thread is gone. A job set from another thread
-	// (its record's from) is told there too, in the third person; one set from the main chat goes to Workers only.
+	onOk: (id, job) => (landRoutine(job, home), todos.some((t) => t.id === id && t.error) && setError(id, undefined)),
+	// A job set from another thread (its record's from) is told there, in the third person; the Workers thread
+	// hears the rest (main's, the night's, its own), with its role appended, or the main chat if Workers is gone.
 	deliver: async (note, notes, at) => {
-		const workers = await harness.conversation(WORKERS_THREAD, ctx).catch(() => undefined);
-		const text = workers ? `${note}\n${WORKERS_ROLE}` : note;
-		await (workers ?? root).submit({ type: "input", content: text, entry: { kind: EVENT, data: { text, at } }, whenBusy: "followUp" }, ctx);
 		const by = new Map();
 		for (const n of notes ?? []) if (n.from && Number(n.from) !== root.id && Number(n.from) !== WORKERS_THREAD && n.line) by.set(n.from, [...(by.get(n.from) ?? []), n]);
+		const workers = await harness.conversation(WORKERS_THREAD, ctx).catch(() => undefined);
+		const text = workers ? `${note}\n${WORKERS_ROLE}` : note;
+		if (!notes?.length || notes.some((n) => !by.has(n.from) && !quietNight(n)))
+			await (workers ?? root).submit({ type: "input", content: text, entry: { kind: EVENT, data: { text, at } }, whenBusy: "followUp" }, ctx);
 		for (const [from, ns] of by) {
 			const conv = await harness.conversation(Number(from), ctx).catch(() => undefined);
-			if (!conv) {
-				console.log(`log: job note for thread ${from}: no such thread; the main chat has it`);
-				continue;
-			}
-			const text = `${ns.map((n) => n.line).join("\n")}\n(Rexcel jobs you set. Records: ${[...new Set(ns.map((n) => `jobs/${n.id}.json`))].join(", ")})`;
-			await conv.submit({ ...thirdInput(text, "Rexcel jobs", at), whenBusy: "followUp" }, ctx);
+			const lines = ns.map((n) => n.line).join("\n");
+			if (conv) await conv.submit({ ...thirdInput(`${lines}\n(Rexcel jobs you set. Records: ${[...new Set(ns.map((n) => `jobs/${n.id}.json`))].join(", ")})`, "Rexcel jobs", at), whenBusy: "followUp" }, ctx);
+			else await (workers ?? root).submit({ type: "input", content: `${lines}\n(thread ${from} is gone)\n${WORKERS_ROLE}`, entry: { kind: EVENT, data: { text: lines, at } }, whenBusy: "followUp" }, ctx);
 		}
 	},
 });
@@ -725,6 +730,7 @@ startTailnet({
 });
 // The sheet viewer and remote control (sheet.mjs): layout, live cel streams, typing into a cel.
 const sheetView = startSheet({ home, session: SHEET, stuck: (b) => events?.stuck(b), jobs: () => jobStore.all(), todos: () => todos });
+setInterval(() => tidySheet({ home, jobs: () => jobStore.all() }), 3600_000).unref();
 // Lifetime cost per day and moments, for the Cost explorer (costhistory.mjs): GET /api/cost/daily.
 // tell: cost-items.mjs's $100 alert, a third-person note into a thread (the Todos thread), as `artifact tell` sends it.
 const costView = costHistory({
@@ -767,12 +773,16 @@ const todoWord = async (id, said, draft, { mark = true, note } = {}) => {
 				if ((doc.items ?? []).some((t) => t.id === id)) doc.items = withPending(doc.items, id, said, Date.now(), todos.find((t) => t.id === id)?.request ? ["Not now"] : []);
 			}, ctx)
 			.catch((e) => console.log("log: pending write failed", e));
-	const todosConv = await harness.conversation(TODOS_THREAD, ctx).catch(() => undefined);
-	if (!todosConv) return false;
 	const t = todos.find((x) => x.id === id);
-	const about = `${note ? `\n\n${note}` : ""}${t ? `\n\n(The todo as it stands: ${JSON.stringify(t)})\n${TODOS_ROLE}` : `\n${TODOS_ROLE}`}`;
+	// A todo owned by a thread goes straight to that thread
+	// thread); one owned by main, or by a thread that's gone, goes to the Todos thread as before.
+	const owner = typeof t?.owner === "number" && t.owner !== TODOS_THREAD && t.owner !== root.id ? await harness.conversation(t.owner, ctx).catch(() => undefined) : undefined;
+	const conv = owner ?? (await harness.conversation(TODOS_THREAD, ctx).catch(() => undefined));
+	if (!conv) return false;
+	const role = owner ? OWNER_ROLE : TODOS_ROLE;
+	const about = `${note ? `\n\n${note}` : ""}${t ? `\n\n(The todo as it stands: ${JSON.stringify(t)})\n${role}` : `\n${role}`}`;
 	const content = typeof draft.content === "string" ? draft.content + about : [...draft.content, { type: "text", text: about }];
-	await todosConv.submit({ ...draft, content, whenBusy: "followUp" }, ctx);
+	await conv.submit({ ...draft, content, whenBusy: "followUp" }, ctx);
 	return true;
 };
 // Personal organs (plugins/personal.ts: tweets, sharing + feedback, reading, scan, night), registered behind plugins.mjs;
@@ -945,8 +955,8 @@ const serve = async (req, res) => {
 			const content = typeof draft.content === "string" ? draft.content : draft.content.map((c) => (c.type === "image" ? { type: "image", mimeType: c.mimeType, bytes: c.data.length } : c));
 			return json(req, res, { content, entry: draft.entry });
 		}
-		// The user's word on a todo ([todo <id>] …, from a gate's buttons or the todo modal) goes to the Todos thread, which keeps
-		// their list (an approval is not a main-chat message when todos have their own thread). The thread gets the todo as it stands, acts, and tells the main chat if needed.
+		// The user's word on a todo ([todo <id>] …, from a gate's buttons or the todo view) goes to the todo's owner thread, or
+		// to the Todos thread for one main owns (todoWord). The thread gets the todo as it stands and acts.
 		const tagged = /^\[todo ([^\]\s]+)\]/.exec(input);
 		const said = tagged && input.slice(tagged[0].length).trim();
 		// Timed: a slow tap is logged so the cause shows next time.
@@ -1143,18 +1153,9 @@ const serve = async (req, res) => {
 		if (copy) await copy.submit({ ...thirdInput(`Copy: the user on ${on} → ${name} (${to}): ${said.replace(/\s+/g, " ").slice(0, 160)}`, "Something's wrong", at), whenBusy: "followUp" }, ctx);
 		return json(req, res, { to, name, ...(copy && { copy: LOG_ROOM }) });
 	}
-	if (url.pathname === "/api/explorer" && req.method === "GET")
-		return json(req, res, explorer({ dbPath, rooms: artifacts.rooms(), items: artifacts.list(), since: Number(url.searchParams.get("since") ?? NaN), decisions: stringOf(readTopic(memDb, "decisions")?.text ?? "") }));
-	if (url.pathname === "/api/explorer/semantic" && req.method === "GET") {
-		const thread = Number(url.searchParams.get("thread") ?? 1);
-		if (!Number.isInteger(thread)) return res.writeHead(400, { "content-type": "text/plain" }).end("thread: a thread id"), undefined;
-		return json(req, res, await semantic({ dbPath, storePath: `${home}/semantic.sqlite`, thread }));
-	}
-	if (url.pathname === "/api/explorer/node" && req.method === "GET") {
-		const id = Number(url.searchParams.get("id"));
-		if (!Number.isInteger(id)) return res.writeHead(400, { "content-type": "text/plain" }).end("id: a thread id"), undefined;
-		return json(req, res, explorerNode({ dbPath, id, todos: await openTodos(id).catch(() => []) }));
-	}
+	const allTodos = async () => (await harness.snapshot(Todos, root.id, ctx))?.items ?? [];
+	const decisions = () => stringOf(readTopic(memDb, "decisions")?.text ?? "");
+	if (await handleExplorer(req, res, url, { dbPath, home, rooms: artifacts.rooms, items: artifacts.list, decisions, openTodos, allTodos, root: root.id, json })) return;
 	if (await artifacts.handle(req, res, url, { json, body, send })) return;
 	if (await handleUpload(req, res, url, { media, json })) return;
 	if (await plugins.handle(req, res, url, { json, body, send })) return; // personal organs (plugins/personal.ts)
@@ -1163,7 +1164,7 @@ const serve = async (req, res) => {
 	if (await handleMemory(req, res, url, { json, dbPath, body })) return;
 	if (await (mentions ??= makeMentions({ dbPath, title: artifacts.title }))(req, res, url, { json })) return; // which threads mention a file (mentions.mjs)
 	if (await handleView(req, res, url, { json, body, home })) return; // every view's remembered state, to log_state "view" (view.mjs)
-	if (await handleUse(req, res, url, { home, sender })) return; // how the user uses the view, to log_state "use" (use.mjs)
+	if ((await handleUse(req, res, url, { home, sender })) || (await handleOtel(req, res, url, { home }))) return; // how the user uses the view (log_state "use"); the laptops' Claude Code, OTLP logs (log_state "cc-otel")
 	const file = normalize(join(dist, url.pathname === "/" || plugins.isSpaPath(url.pathname) ? "index.html" : url.pathname));
 	if (!file.startsWith(dist)) return res.writeHead(403).end();
 	try {

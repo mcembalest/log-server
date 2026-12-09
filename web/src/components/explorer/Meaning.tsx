@@ -18,7 +18,9 @@ import { useView } from "@/lib/view"
 
 type Turn = { id: number; at: number; who: "max" | "note" | "thread"; head: string }
 type Region = { id: string; parent: string | null; depth: number; label: string; mem: number[]; xy: number[] }
-type SData = { thread: number; turns?: Turn[]; regions?: Region[]; embedding?: { done: number; total: number } }
+type SData = { thread: number; turns?: Turn[]; regions?: Region[]; embedding?: { done: number; total: number }; stale?: boolean }
+// The last chart of each thread, so a panel reopened (or a thread revisited) draws at once and refreshes behind it.
+const seen = new Map<string, SData>()
 
 const HOURS = 2.6 * 3600e3 // the fast timescale: the hours around a moment
 const GAP = 2 * 3600e3 // a session ends at a gap this long
@@ -54,13 +56,16 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
   const [cursor, setCursor] = useState<number>()
   const [picked, setPicked] = useState<number>()
 
+  // a thread's own panel needs no picker, and the explorer's data (some 400 ms of the server's time) would hold up the
+  // chart's own request behind it
   useEffect(() => {
+    if (fixed) return
     explorerData().then((d) => setThreads(d.nodes.filter((n) => n.kind === "mind" && /^\d+$/.test(n.id))), () => {})
-  }, [])
+  }, [fixed])
   useEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout>
-    setData(undefined)
+    setData(seen.get(thread))
     setAt("r")
     setCursor(undefined)
     setPicked(undefined)
@@ -69,8 +74,9 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
         .then((r) => r.json() as Promise<SData>)
         .then((d) => {
           if (!live) return
+          if (d.regions) seen.set(thread, d)
           setData((old) => (d.regions || !old?.regions ? d : { ...old, embedding: d.embedding }))
-          if (d.embedding) timer = setTimeout(load, 3000)
+          if (d.embedding || d.stale) timer = setTimeout(load, 3000)
         }, () => live && (timer = setTimeout(load, 10e3)))
     load()
     return () => { live = false; clearTimeout(timer) }
@@ -118,16 +124,35 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
       const f = d > R + 14 ? (R + 14) / d : 1
       return { r: k.r, p: [S / 2 + (p[0] - S / 2) * f, S / 2 + (p[1] - S / 2) * f] as [number, number], rim: f < 1 }
     })
+    // Region names never overprint: each is moved down (then up) by a line until its box is clear of those placed.
+    const unclash = (ps: [number, number][], texts: string[], size: number) => {
+      const boxes: { x: number; y: number; w: number }[] = []
+      return ps.map((p, i) => {
+        const w = texts[i].length * size * 0.56 + 6
+        const x = inside(p[0], texts[i], size)
+        const clear = (y: number) => boxes.every((b) => Math.abs(b.x - x) > (b.w + w) / 2 || Math.abs(b.y - y) > size + 2)
+        let y = p[1]
+        for (let k = 1; !clear(y) && k < 12; k++) y = p[1] + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (size + 3)
+        y = Math.min(S - 4, Math.max(size, y))
+        boxes.push({ x, y, w })
+        return [x, y] as [number, number]
+      })
+    }
+    const kidAt = unclash(kids.map((k) => k.c), kids.map((k) => k.r.label || "…"), 12)
+    const centreAt = unclash(centres.map((c) => c.p), centres.map((c) => c.r.label || "…"), 12)
+    // and a date never overprints a region's name (a date's label sits right of and above its point, ~44 by 12)
+    const clearOfNames = (p: [number, number]) =>
+      centreAt.every((q, i) => { const w = (centres[i].r.label || "…").length * 12 * 0.56 + 6; return Math.abs(q[0] - (p[0] + 28)) > (w + 44) / 2 || Math.abs(q[1] - (p[1] - 9)) > 14 })
     // Date labels: the first, the last and any day clear of the ones already named.
     const named: [number, number][] = []
     const show = new Set<string>()
     const dated = new Set<string>()
     for (const d of [days.at(-1), days[0], ...days].filter((d): d is (typeof days)[number] => !!d))
-      if (!show.has(d.k) && !dated.has(day(d.at)) && named.every((q) => Math.abs(q[0] - d.p[0]) > 46 || Math.abs(q[1] - d.p[1]) > 16)) { dated.add(day(d.at)); show.add(d.k); named.push(d.p) }
-    return { pos, kids, days, dots, centres, mag, show, first: turns[region.mem[0]]?.at ?? 0, last: turns[region.mem[region.mem.length - 1]]?.at ?? 0 }
+      if (!show.has(d.k) && !dated.has(day(d.at)) && named.every((q) => Math.abs(q[0] - d.p[0]) > 46 || Math.abs(q[1] - d.p[1]) > 16) && clearOfNames(d.p)) { dated.add(day(d.at)); show.add(d.k); named.push(d.p) }
+    return { pos, kids, kidAt, days, dots, centres, centreAt, mag, show, first: turns[region.mem[0]]?.at ?? 0, last: turns[region.mem[region.mem.length - 1]]?.at ?? 0 }
   }, [region, data, turns])
 
-  const name = threads.find((n) => n.id === thread)?.name ?? (thread === "1" ? "Main chat" : `thread ${thread}`)
+  const name = threads.find((n) => n.id === thread)?.name ?? (thread === "1" ? "Main chat" : fixed ? "this thread" : `thread ${thread}`)
   const trail: Region[] = []
   for (let r = region; r; r = r.parent ? regions.get(r.parent) : undefined) trail.unshift(r)
 
@@ -168,7 +193,8 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
             <p className="text-meta text-muted-foreground">Reading {name} on this Mac: {e.done} of {e.total} turns</p>
           </div>
         ) : (
-          <div className="h-96" />
+          // the chart's own square, quietly breathing, so nothing jumps when it arrives
+          <div className="mx-auto aspect-square w-full max-w-[420px] animate-pulse rounded-sm bg-muted/40" />
         )}
       </div>
     )
@@ -191,7 +217,7 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
   return (
     <div className="flex flex-col gap-3" data-meaning data-region={region.id}>
       {head}
-      <svg viewBox={`0 0 ${S} ${S}`} width="100%" style={{ maxWidth: S }} className="mx-auto touch-manipulation" role="img" aria-label={`${name}: its turns by meaning, its days and the hours around ${dateLabel(t)}`} onClick={onTap}>
+      <svg viewBox={`0 0 ${S} ${S}`} width="100%" style={{ maxWidth: S }} className="mx-auto touch-manipulation animate-in fade-in duration-500" role="img" aria-label={`${name}: its turns by meaning, its days and the hours around ${dateLabel(t)}`} onClick={onTap}>
         {view.kids.map(({ r, h }) => (
           <polygon key={`h${r.id}`} points={h.map((p) => p.join(",")).join(" ")} fill="none" strokeWidth={0.7} strokeLinejoin="round" className="stroke-muted-foreground/35" />
         ))}
@@ -205,11 +231,11 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
           return <circle key={`n${n}`} cx={x} cy={y} r={2.6} className={turns[n].who === "max" ? "fill-brand" : "fill-foreground"} />
         })}
         {pick && view.pos.get(picked!) && <circle cx={view.pos.get(picked!)![0]} cy={view.pos.get(picked!)![1]} r={6} fill="none" strokeWidth={1.4} className="stroke-brand" />}
-        {view.kids.map(({ r, c }) => (
+        {view.kids.map(({ r }, i) => (
           <text
             key={`l${r.id}`}
-            x={inside(c[0], r.label || "…", 12)}
-            y={c[1]}
+            x={view.kidAt[i][0]}
+            y={view.kidAt[i][1]}
             fontSize={12}
             textAnchor="middle"
             className="cursor-pointer fill-foreground font-medium"
@@ -231,8 +257,8 @@ export function Meaning({ fixed }: { fixed?: string } = {}) {
         Above: the {near.length === 1 ? "one turn" : `${near.length} turns`} in these hours, in order, over all {region.mem.length.toLocaleString()} here. Below: each session's centre (dots) and the thread's slow path through them, older fainter{view.mag >= 1.5 ? `, magnified ×${view.mag.toFixed(0)}` : ""}; a region named in italics lies beyond, that way.
       </p>
       <svg viewBox={`0 0 ${S} ${S}`} width="100%" style={{ maxWidth: S }} className="mx-auto" role="img" aria-label={`${name}: its path across days`}>
-        {view.centres.map(({ r, p, rim }) => (
-          <text key={`c${r.id}`} x={inside(p[0], r.label || "…", 12)} y={Math.min(S - 4, Math.max(12, p[1]))} fontSize={12} textAnchor="middle" fontStyle={rim ? "italic" : undefined} className="cursor-pointer fill-muted-foreground" onClick={() => { setAt(r.id); setPicked(undefined); setCursor(undefined) }}>
+        {view.centres.map(({ r, rim }, i) => (
+          <text key={`c${r.id}`} x={view.centreAt[i][0]} y={view.centreAt[i][1]} fontSize={12} textAnchor="middle" fontStyle={rim ? "italic" : undefined} className="cursor-pointer fill-muted-foreground" onClick={() => { setAt(r.id); setPicked(undefined); setCursor(undefined) }}>
             {r.label || "…"}
           </text>
         ))}

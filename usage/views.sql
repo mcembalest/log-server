@@ -282,3 +282,221 @@ select round(sum(secs) / 3600, 2) hours, count(*) calls from (@tool-waits);
 select id job, datetime(at/1000, 'unixepoch', 'localtime') at, datetime(ended/1000, 'unixepoch', 'localtime') ended,
   round((ended - at) / 1000.0) secs, todo, brief, model, outcome, round(cost, 2) cost
 from jobs where at < :to and coalesce(ended, at) >= :from order by at;
+
+-- turn-shape: every log-thread model call in the window with what drove its cost: cause (as turns: max, talk, wake,
+-- machine), whether its turn ended in '·' (dot), the hours since the thread's previous call (gap_h), and the part of its
+-- cost spent rewriting the cache (cache_write; cold = after more than an hour of quiet). ?thread= keeps one thread.
+-- @name turn-shape
+with ev as (
+  select id, conversation_id c, json_extract(record,'$.kind') kind,
+    coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) at,
+    json_extract(record,'$.model[0].usage.cost.total') cost, json_extract(record,'$.model[0].usage.cost.cacheWrite') cw,
+    case when json_extract(record,'$.kind') = 'pi.assistant' then
+      (select group_concat(json_extract(v.value,'$.text'), '') from json_each(json_extract(record,'$.model[0].content')) v where json_extract(v.value,'$.type') = 'text') end txt,
+    case json_extract(record,'$.kind') when 'log.user' then 'max'
+      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
+      when 'log.third' then case when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine' else 'talk' end end cause
+  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','log.user','log.third','log.event') and id > 2700
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) >= :from - 7 * 86400000
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) < :to),
+t as (select *, max(case when cause is not null then id end) over (partition by c order by id) trig from ev),
+calls as (select t.*, lag(at) over (partition by c order by id) prev,
+    last_value(txt) over (partition by c, trig order by id rows between unbounded preceding and unbounded following) last_txt
+  from t where kind = 'pi.assistant' and cost is not null),
+lastcall as (select c, trig, max(id) id from calls group by c, trig)
+select calls.id e, calls.c thread, datetime(calls.at/1000, 'unixepoch', 'localtime') at, round(calls.cost, 4) cost,
+  coalesce(e2.cause, 'machine') cause,
+  (select trim(txt) = '·' from calls x where x.id = (select id from lastcall l where l.c = calls.c and l.trig is calls.trig)) dot,
+  round((calls.at - calls.prev) / 3.6e6, 2) gap_h, round(calls.cw, 4) cache_write,
+  case when calls.at - calls.prev > 3600000 then round(calls.cw, 4) else 0 end cold
+from calls left join ev e2 on e2.id = calls.trig
+where calls.at >= :from and calls.at < :to and (:thread is null or calls.c = :thread)
+order by calls.id;
+
+-- turn-shape-split: log-thread spend in the window and the shares the threads-design pilot is judged on (Log room,
+-- From turns woken by another thread (talk), by job and event notes (machine), turns that ended in '·', and
+-- cache rewrites after over an hour of quiet. One row for the pilot threads, one for the rest, one all.
+-- Rows: turn-shape.
+-- @name turn-shape-split  @rows turn-shape
+with r as (select *, case when thread in (16670, 25243) then 'pilot' else 'other' end grp from (@turn-shape)),
+g as (select grp, cost, cause, dot, cold from r union all select 'all', cost, cause, dot, cold from r)
+select grp, count(*) calls, round(sum(cost), 2) usd,
+  round(100 * sum(case when cause = 'talk' then cost else 0 end) / sum(cost)) talk_pct,
+  round(100 * sum(case when cause = 'machine' then cost else 0 end) / sum(cost)) machine_pct,
+  round(100 * sum(case when dot then cost else 0 end) / sum(cost)) dot_pct,
+  round(100 * sum(cold) / sum(cost)) cold_pct, round(sum(cold), 2) cold_usd
+from g group by grp order by grp;
+
+-- subscriptions: fixed monthly costs beside metered spend (log_state "subscription": name, usd_month, since, entry of
+-- The user's approval, why). usd_month null = price not yet confirmed.
+-- @name subscriptions
+select key id, json_extract(value,'$.name') name, json_extract(value,'$.usd_month') usd_month, json_extract(value,'$.since') since,
+  json_extract(value,'$.entry') entry, json_extract(value,'$.why') why
+from l.log_state where store = 'subscription' order by usd_month desc;
+
+-- subscriptions-month: the confirmed fixed cost per month. Rows: subscriptions.
+-- @name subscriptions-month  @rows subscriptions
+select round(sum(usd_month), 2) usd_month, count(usd_month) priced, count(*) - count(usd_month) unpriced from (@subscriptions);
+
+-- max-waits: every message the user sent in the window, by thread: how long until the thread's first model call after it
+-- (start_s; a busy thread used to queue it until its turn ended;, 12-06 22:59, it goes in as a steer)
+-- and until the first reply with text for him (answer_s; '·' doesn't count). ?thread= keeps one thread.
+-- @name max-waits
+with m as (select id, conversation_id c, json_extract(record,'$.data.at') at, substr(json_extract(record,'$.data.text'), 1, 80) text
+  from l.entries where json_extract(record,'$.kind') = 'log.user' and json_extract(record,'$.data.at') >= :from
+    and json_extract(record,'$.data.at') < :to and (:thread is null or conversation_id = :thread))
+select m.id e, m.c thread, datetime(m.at/1000, 'unixepoch', 'localtime') at,
+  round(((select json_extract(a.record,'$.model[0].timestamp') from l.entries a where a.conversation_id = m.c and a.id > m.id
+    and json_extract(a.record,'$.kind') = 'pi.assistant' order by a.id limit 1) - m.at) / 1000.0, 1) start_s,
+  round(((select json_extract(a.record,'$.model[0].timestamp') from l.entries a, json_each(json_extract(a.record,'$.model[0].content')) v
+    where a.conversation_id = m.c and a.id > m.id and json_extract(a.record,'$.kind') = 'pi.assistant'
+      and json_extract(v.value,'$.type') = 'text' and trim(json_extract(v.value,'$.text')) not in ('', '·') order by a.id limit 1) - m.at) / 1000.0, 1) answer_s,
+  m.text
+from m order by start_s desc;
+
+-- max-wait: the user's waits in the window: messages, average and longest wait to a start and to an answer. Rows: max-waits.
+-- @name max-wait  @rows max-waits
+select count(*) messages, round(avg(start_s), 1) avg_start_s, max(start_s) max_start_s, round(avg(answer_s), 1) avg_answer_s, max(answer_s) max_answer_s
+from (@max-waits);
+
+-- empty-turns: model calls in the window in turns that ended in '·' (nothing for the user), per thread, and what they cost.
+-- Rows: turn-shape.
+-- @name empty-turns  @rows turn-shape
+select thread, count(*) calls, round(sum(cost), 2) usd from (@turn-shape) where dot group by thread order by usd desc;
+
+-- max-corrections: the user's messages in the window that repeat a correction ('still', 'i repeat', 'once again', 'i said',
+-- 'told you'; bare 'again' left out, it mostly means 'back to'; relayed '[...' messages left out), by thread, newest first. Two in one thread on one subject: put the rule in its ledger.
+-- @name max-corrections
+select id e, conversation_id thread, datetime(json_extract(record,'$.data.at')/1000, 'unixepoch', 'localtime') at,
+  substr(json_extract(record,'$.data.text'), 1, 200) text
+from l.entries where json_extract(record,'$.kind') = 'log.user' and json_extract(record,'$.data.at') >= :from and json_extract(record,'$.data.at') < :to
+  and (:thread is null or conversation_id = :thread)
+  and (lower(json_extract(record,'$.data.text')) glob '*still *' or lower(json_extract(record,'$.data.text')) like '%i repeat%'
+    or lower(json_extract(record,'$.data.text')) like '%i said%' or lower(json_extract(record,'$.data.text')) like '%once again%'
+    or lower(json_extract(record,'$.data.text')) like '%told you%')
+  and json_extract(record,'$.data.text') not like '[%'
+order by id desc;
+
+-- mail-age: every letter delivered in the window: thread, delivered at, who sent it, its age at delivery in hours, sent_ms
+-- ?thread= keeps one thread.
+-- @name mail-age
+select e.id e, e.conversation_id thread, datetime(json_extract(e.record,'$.data.at')/1000, 'unixepoch', 'localtime') delivered,
+  json_extract(l.value,'$.by') sender, round((json_extract(e.record,'$.data.at') - json_extract(l.value,'$.at')) / 3.6e6, 2) age_h,
+  json_extract(l.value,'$.at') sent_ms
+from l.entries e, json_each(json_extract(e.record,'$.data.letters')) l
+where json_extract(e.record,'$.kind') = 'log.third' and json_extract(e.record,'$.data.by') = 'mail'
+  and json_extract(e.record,'$.data.at') >= :from and json_extract(e.record,'$.data.at') < :to and (:thread is null or e.conversation_id = :thread)
+order by age_h desc;
+
+-- reactions: every reaction Usage fired (usage/reactions.ts): rule, thread, who was told, when, the measure then (value)
+-- and 7 days later (after; null until due), so we learn which reactions work. Newest first.
+-- @name reactions
+select json_extract(value,'$.rule') rule, json_extract(value,'$.thread') thread, json_extract(value,'$.to') told,
+  datetime(json_extract(value,'$.at')/1000, 'unixepoch', 'localtime') at, round(json_extract(value,'$.value'), 2) value,
+  round(json_extract(value,'$.after'), 2) after, json_extract(value,'$.line') line
+from l.log_state where store = 'reaction' order by json_extract(value,'$.at') desc;
+
+-- laptop-calls: Claude Code on the user's laptops, as their OpenTelemetry export reports it (usage/otel.ts, log_state
+-- "cc-otel"): each model call (api_request: model, cost, tokens, ms) and tool call (tool_result: tool, ms, ok), newest first.
+-- @name laptop-calls
+select datetime(json_extract(value,'$.at')/1000, 'unixepoch', 'localtime') at, json_extract(value,'$.host') host,
+  json_extract(value,'$.ev') ev, json_extract(value,'$.model') model, json_extract(value,'$.tool') tool,
+  round(json_extract(value,'$.cost'), 4) cost, round(json_extract(value,'$.ms') / 1000.0, 1) secs, json_extract(value,'$.ok') ok,
+  json_extract(value,'$.session') session
+from l.log_state where store = 'cc-otel' and json_extract(value,'$.at') >= :from and json_extract(value,'$.at') < :to
+order by json_extract(value,'$.at') desc;
+
+-- laptop-cost: per laptop in the window, Claude Code's cost, model calls and hours on the model and in tools. Rows: laptop-calls.
+-- @name laptop-cost  @rows laptop-calls
+select host, round(sum(cost), 2) usd, sum(ev = 'api_request') calls, round(sum(case when ev = 'api_request' then secs end) / 3600, 2) model_hours,
+  round(sum(case when ev = 'tool_result' then secs end) / 3600, 2) tool_hours
+from (@laptop-calls) group by host order by usd desc;
+
+-- cache-busts: log-thread calls in the window whose cached prefix broke while the cache was still warm (under an hour
+-- since the thread's previous call): it read back less than 90% of what the previous call had cached (read + written),
+-- and rewrote the rest. These are self-inflicted (the prompt's prefix changed), unlike cold reloads after an idle hour,
+-- which turn-shape's cold counts. after_compaction: a compaction came between (an expected rewrite). ?thread= keeps one.
+-- @name cache-busts
+with c as (select id, conversation_id thread, json_extract(record,'$.model[0].timestamp') at,
+    coalesce(json_extract(record,'$.model[0].usage.cacheRead'), 0) rd, coalesce(json_extract(record,'$.model[0].usage.cacheWrite'), 0) wr,
+    json_extract(record,'$.model[0].usage.cost.cacheWrite') cw
+  from l.entries where json_extract(record,'$.kind') = 'pi.assistant' and id > 2700
+    and json_extract(record,'$.model[0].timestamp') >= :from - 3600000 and json_extract(record,'$.model[0].timestamp') < :to
+    and json_extract(record,'$.model[0].usage.cost.total') is not null and (:thread is null or conversation_id = :thread)),
+p as (select *, lag(at) over w pat, lag(rd + wr) over w prev_cached, lag(id) over w pid from c window w as (partition by thread order by id))
+select p.id e, p.thread, datetime(p.at/1000, 'unixepoch', 'localtime') at, round((p.at - p.pat) / 60000.0, 1) gap_min,
+  p.prev_cached, p.rd cache_read, p.wr cache_write, round(p.cw, 4) usd,
+  exists (select 1 from l.entries x where x.conversation_id = p.thread and x.id > p.pid and x.id < p.id and json_extract(x.record,'$.kind') = 'pi.compaction') after_compaction
+from p where p.at >= :from and p.at - p.pat < 3600000 and p.prev_cached > 20000 and p.rd < 0.9 * p.prev_cached
+order by p.cw desc;
+
+-- cache-bust-cost: per thread in the window, warm-cache busts (not after a compaction) and what rewriting cost, beside
+-- the cold reloads after an idle hour (turn-shape cold). Rows: cache-busts.
+-- @name cache-bust-cost  @rows cache-busts
+select thread, count(*) busts, round(sum(usd), 2) usd from (@cache-busts) where not after_compaction group by thread order by usd desc;
+
+-- wake-turns: every turn in the window that something other than the user started (wake = the daily round, machine = a job,
+-- event or flow note, talk = mail or a tell), one row per turn: thread, cause, calls, cost, the context its first call
+-- loaded (k tokens), what it produced (output tokens, tool calls) and whether it ended '·' (nothing for the user). The
+-- before for running routine wakes context-free (MindRoom's history_limit: 0). ?thread= keeps one thread.
+-- @name wake-turns
+with ev as (
+  select id, conversation_id c, json_extract(record,'$.kind') kind,
+    coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) at,
+    json_extract(record,'$.model[0].usage.cost.total') cost,
+    coalesce(json_extract(record,'$.model[0].usage.cacheRead'), 0) + coalesce(json_extract(record,'$.model[0].usage.cacheWrite'), 0) + coalesce(json_extract(record,'$.model[0].usage.input'), 0) ctx,
+    coalesce(json_extract(record,'$.model[0].usage.output'), 0) out,
+    case when json_extract(record,'$.kind') = 'pi.assistant' then (select count(*) from json_each(json_extract(record,'$.model[0].content')) v where json_extract(v.value,'$.type') = 'toolCall') end tools,
+    case when json_extract(record,'$.kind') = 'pi.assistant' then (select group_concat(json_extract(v.value,'$.text'), '') from json_each(json_extract(record,'$.model[0].content')) v where json_extract(v.value,'$.type') = 'text') end txt,
+    case json_extract(record,'$.kind') when 'log.user' then 'max'
+      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
+      when 'log.third' then case when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (%' then 'machine' else 'talk' end end cause
+  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','log.user','log.third','log.event') and id > 2700
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) >= :from - 86400000
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) < :to
+    and (:thread is null or conversation_id = :thread)),
+t as (select *, max(case when cause is not null then id end) over (partition by c order by id) trig from ev),
+calls as (select t.*, first_value(ctx) over w first_ctx, last_value(txt) over w last_txt
+  from t where kind = 'pi.assistant' and cost is not null
+  window w as (partition by c, trig order by id rows between unbounded preceding and unbounded following))
+select calls.trig e, calls.c thread, e2.cause, datetime(min(calls.at)/1000, 'unixepoch', 'localtime') at, count(*) calls,
+  round(sum(calls.cost), 3) usd, round(max(calls.first_ctx) / 1000.0) ctx_k, sum(calls.out) out_tokens, sum(calls.tools) tool_calls,
+  trim(max(calls.last_txt)) = '·' dot
+from calls join ev e2 on e2.id = calls.trig
+where e2.cause in ('wake', 'machine', 'talk') and calls.at >= :from and calls.at < :to
+group by calls.c, calls.trig order by usd desc;
+
+-- wake-cost: per thread and cause in the window, the non-user turns: how many, their cost, the average context loaded
+-- (k tokens) against the average output and tool calls, and how many ended '·'. Rows: wake-turns.
+-- @name wake-cost  @rows wake-turns
+select thread, cause, count(*) turns, round(sum(usd), 2) usd, round(avg(usd), 3) usd_per_turn, round(avg(ctx_k)) avg_ctx_k,
+  round(avg(out_tokens)) avg_out, round(avg(tool_calls), 1) avg_tools, sum(dot) dot_turns
+from (@wake-turns) group by thread, cause order by usd desc;
+
+-- wake-cost-by-cause: the same, all threads together, one row per cause. Rows: wake-turns.
+-- @name wake-cost-by-cause  @rows wake-turns
+select cause, count(*) turns, round(sum(usd), 2) usd, round(avg(usd), 3) usd_per_turn, round(avg(ctx_k)) avg_ctx_k,
+  round(avg(out_tokens)) avg_out, round(avg(tool_calls), 1) avg_tools, sum(dot) dot_turns, round(sum(case when dot then usd else 0 end), 2) dot_usd
+from (@wake-turns) group by cause order by usd desc;
+
+-- wake-cost-split: wake-cost-by-cause for the lean-wake pilot (88516a4: daily-round and job/event-note turns read no
+-- transcript in 16670, 25243) against every other thread. Rows: wake-turns.
+-- @name wake-cost-split  @rows wake-turns
+select case when thread in (16670, 25243, 16685, 17437, 16694) then 'pilot' else 'control' end grp, cause, count(*) turns,
+  round(sum(usd), 2) usd, round(avg(usd), 3) usd_per_turn, round(avg(ctx_k)) avg_ctx_k, round(avg(out_tokens)) avg_out,
+  round(avg(tool_calls), 1) avg_tools, sum(dot) dot_turns
+from (@wake-turns) group by grp, cause order by grp, usd desc;
+
+-- lean-quality: each daily-round or job/event-note turn in the window with the user's corrections in the same thread within
+-- the next 24 h (max-corrections' words), as the quality check on lean wakes. A turn with corrections > 0 is worth
+-- reading. Rows: wake-turns.
+-- @name lean-quality  @rows wake-turns
+select w.e, w.thread, case when w.thread in (16670, 25243, 16685, 17437, 16694) then 'pilot' else 'control' end grp, w.cause, w.at, w.usd, w.dot,
+  (select count(*) from l.entries m where m.conversation_id = w.thread and json_extract(m.record,'$.kind') = 'log.user'
+    and m.id > w.e and json_extract(m.record,'$.data.at') < (strftime('%s', w.at, 'utc') * 1000 + 86400000)
+    and json_extract(m.record,'$.data.text') not like '[%'
+    and (lower(json_extract(m.record,'$.data.text')) glob '*still *' or lower(json_extract(m.record,'$.data.text')) like '%i repeat%'
+      or lower(json_extract(m.record,'$.data.text')) like '%i said%' or lower(json_extract(m.record,'$.data.text')) like '%once again%'
+      or lower(json_extract(m.record,'$.data.text')) like '%told you%' or lower(json_extract(m.record,'$.data.text')) like '%wrong%'
+      or lower(json_extract(m.record,'$.data.text')) like '%redo%' or lower(json_extract(m.record,'$.data.text')) like '%undo%')) corrections
+from (@wake-turns) w where w.cause in ('wake', 'machine') order by corrections desc, w.usd desc;

@@ -10,6 +10,8 @@ import { Artifact, ArtifactIndex, instructions, thirdInput, TYPES } from "./docs
 import { applyEdits, askingMessage, deleteIn, flagNotes, flagUp, idOf, isRoom, listText, maxAsked, mustChange, nameOf, noTodo, roomActIn, roomArg, roomCreateIn, roomOf, syncRooms, thingOf, version, withTodoLines } from "./rooms.ts";
 import { BINARY, fileInfo, ingestSoon, OUTSIDE, writable, writeThrough } from "./filebacked.ts";
 import { droppedNotes, notesGuard } from "./notes.ts";
+import { post } from "../harness/mail.ts";
+import { checkRefs, refsLine } from "../harness/refs.ts";
 
 export const touch = (index, id, fields) => {
 	const item = index.items.find((i) => i.id === id);
@@ -167,24 +169,23 @@ export const artifactTool = defineTool({
 		"Rooms: a room is a thread that holds artifacts and other rooms; the main chat is the outermost room. Every thing " +
 		"has one home room. room {title, room?} makes a room; create {..., room?} makes an artifact in one (default: your " +
 		"own room); move {id, room} changes a thing's home; list {room?} shows a room's members. A thing's home room may " +
-		"update, move, retitle and delete it; anyone may read it and tell its thread. update {id, title} renames a room; " +
-		"delete {id} on a room moves its members up to its home. flag {text}: something needs the user's decision; it goes to " +
-		"your home room's thread, which settles it or flags it on up, to the main chat, which makes it a gated todo; flag {text, main: true} " +
-		"goes straight to the main chat when it is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change); flag {text, todo} " +
+		"update, move, retitle and delete it; anyone may read it and tell its thread (tell is mail: read now if the thread is working, else at its next wake; tell {id, text, now: true} wakes it, only when the answer can't wait, e.g. The user is waiting on it; give a tell its kind (ask, report, fyi) and refs the receiver can check, e.g. refs [commit:249751f, entry:12345], instead of claims to take on trust). update {id, title} renames a room; " +
+		"delete {id} on a room moves its members up to its home. flag {text}: something needs the user's decision; it goes " +
+		"straight to the main chat, which makes it a gated todo; flag {text, todo} " +
 		"about a todo another thread owns goes to its owner instead. A tell or flag that names a todo ends with that todo's state now. " +
-		"Clothes: how your thread looks to the user is yours to dress, one call: wear {clothes: {garments, theme?, css?}} " +
-		"replaces the whole outfit, wear {put: garment} adds or replaces one (by id), wear {take: id} removes one, wear {} " +
+		"Clothes: the whole window your thread lives in (thread, artifact, the way the two share it) is yours to shape, liquid and unlike any other thread's; the user says when something looks wrong. One call: wear {clothes: {garments, theme?, css?, layout?}} " +
+		"replaces the whole outfit, wear {put: garment} adds or replaces one (by id), wear {take: id} removes one, wear {layout} sets only the layout, wear {} " +
 		"reads it. A garment is {id?, where, title?, height?, folded?, bare?} holding one of artifact (an id, live at its " +
-		"newest version), cel (an address, its terminal live), view (meaning: your thread's Meaning chart), " +
-		"or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
+		"newest version), cel (an address, its terminal live), view (meaning: your thread's Meaning chart), url (an https " +
+		"page shown live in its own origin, e.g. a notebook served on the tailnet; inline html can't host one), or inline html, svg or markdown. where: top (above the chat), bottom (above the composer), side (a column " +
 		"beside the chat), behind (a layer under the messages, e.g. a quiet animation), instead (in place of the chat; the user " +
-		"can flip back), full (over the whole view until the user closes it). theme {accent, background, foreground, font: " +
-		"sans|serif|mono, radius} takes CSS values; css is nested in your view's root (bare declarations style the root, rules like h1 {…} its insides; :scope does nothing). thread: dress another thread's " +
+		"can flip back), full (over the whole view until the user closes it), room (a room's own panel, above its grid and sized to it: the place for canvases, visualizations and tui apps, since the user finds a room's panel the better stage; top in a thread that is not a room). theme {accent, background, foreground, font: " +
+		"sans|serif|mono, radius} takes CSS values and paints the whole window; css is nested in the whole window (header, artifact and thread: bare declarations style its root, rules like h1 {…} or [data-artifact-thread] {…} its insides; :scope does nothing). layout {split: the thread's share of the width 0.15-0.85, side: left|right for the thread, stack: true puts the thread above the artifact} (the user can drag the divider; their drag wins). thread: dress another thread's " +
 		"view, only when the user asks. panel {id | cel | view} is shorthand for put at top, off: true takes it; create {..., " +
 		"panel: true} makes an artifact and puts it on. Be visual: wear what the user should see while you work. " +
 		"Dress beautifully and as yourself: one idea drawn from what your thread is and does, so no two threads look " +
-		"alike; restraint over decoration (no stock gradients or starfields, one accent, readable contrast, the chat " +
-		"stays the hero); look before you keep it, in dark (the user's) and light (node ~/Workers/tests/clothes-shot.mjs <your " +
+		"alike, and let it change as your work changes (a wide artifact while it is being written, a wide thread while talking); " +
+		"no stock gradients or starfields, readable contrast. The user wants it flawless and beautiful as built, fast to appear (never a blank wait; keep the last picture while fetching) and smooth in motion where it moves: no overprinted labels, clipped charts or seams; look before you keep it, in dark (the user's) and light (node ~/Workers/tests/clothes-shot.mjs <your " +
 		"artifact id>, then read ~/Workers/shots/clothes-<id>-phone-dark.png and -light.png) and beat Plain or stay plain. A " +
 		"background or foreground repaints every surface from that pair, so pick the two with strong contrast.",
 	parameters: {
@@ -207,9 +208,12 @@ export const artifactTool = defineTool({
 			},
 			version: { type: "number", description: "read: which version (default the newest)" },
 			text: { type: "string", description: "tell: the message for the thread; flag: what the user must decide, and why" },
-			main: { type: "boolean", description: "flag: true to skip the rooms and go straight to the main chat, for a call that is plainly the user's by kind (package, spending, deletion, public, design)" },
+			now: { type: "boolean", description: "tell: true to wake the thread now instead of mailing it; only when the answer can't wait" },
+			kind: { type: "string", enum: ["ask", "report", "fyi"], description: "tell: what the message is: ask (wants an answer or an action), report (says what was done), fyi (context, no reply)" },
+			refs: { type: "array", items: { type: "string" }, description: "tell: what the receiver can check instead of taking your word: commit:<hash>[@<repo>], entry:<id>, todo:<id>, path:<file>; each is checked on send and shown ✓/✗" },
 			panel: { type: "boolean", description: "create: also wear it at the top of your thread's view" },
-			clothes: { type: "object", description: "wear: the whole outfit {garments: [garment], theme?, css?}" },
+			clothes: { type: "object", description: "wear: the whole outfit {garments: [garment], theme?, css?, layout?}" },
+			layout: { type: "object", description: "wear: only the layout {split?, side?, stack?}; {} clears it" },
 			put: { type: "object", description: "wear: one garment to add or replace (by id)" },
 			take: { type: "string", description: "wear: the id of a garment to remove" },
 			thread: { type: "number", description: "wear: another thread's id, to dress its view (only when the user asks)" },
@@ -248,7 +252,7 @@ export const artifactTool = defineTool({
 				const what = args.cel ? { cel: args.cel } : args.view ? { view: args.view } : { artifact: args.id };
 				const id = args.cel ? `cel:${String(args.cel).replace(/^cel\(|\)$/g, "")}` : args.view ? `view:${args.view}` : `artifact:${Number(String(args.id ?? "").replace(/^a/, ""))}`;
 				change = args.off === true ? { take: id } : { put: { where: "top", ...what, ...(args.title && { title: args.title }), ...(args.height && { height: args.height }) } };
-			} else change = args.clothes ? { clothes: args.clothes } : args.put ? { put: args.put } : args.take ? { take: args.take } : {};
+			} else change = args.clothes ? { clothes: args.clothes } : args.put ? { put: args.put } : args.take ? { take: args.take } : args.layout ? { layout: args.layout } : {};
 			const c = await api.commit((tx) => dress(tx, who, change), context);
 			if (args.action === "panel" || args.clothes || args.put || args.take) told(who, c);
 			return { output: [{ type: "text", text: `${who === as ? "Your" : `Thread ${who}'s`} view wears: ${describe(c)}.` }] };
@@ -258,12 +262,11 @@ export const artifactTool = defineTool({
 			return { output: [{ type: "text", text: listText(ix, roomArg(ix, args.room, as)) }] };
 		}
 		if (args.action === "flag") {
-			// Up one room: to the caller's home room's thread, which settles it or flags it on up; the main chat (the
-			// outermost room) makes it a gated todo.
+			// Straight to the main chat, which makes it a gated todo (a todo another thread owns: to its owner).
 			const said = String(args.text ?? "").trim();
 			if (!said) throw new Error("flag needs text");
 			const ix = await index();
-			const to = await flagUp(ix, as, said, (id) => api.conversation(id, context), context, { todos: () => api.snapshot(Todos, ix.root, context).then((d) => d?.items), todo: args.todo, main: args.main === true });
+			const to = await flagUp(ix, as, said, (id) => api.conversation(id, context), context, { todos: () => api.snapshot(Todos, ix.root, context).then((d) => d?.items), todo: args.todo, main: true });
 			return { output: [{ type: "text", text: `Flagged to ${to}.` }] };
 		}
 		const id = idOf(args.id);
@@ -299,8 +302,25 @@ export const artifactTool = defineTool({
 			const ix = await index();
 			// A todo it names: its state as of now, read here at delivery, not as the sender saw it.
 			const items = (await api.snapshot(Todos, ix.root, context))?.items ?? [];
-			await conv.submit({ ...thirdInput(withTodoLines(ix, said, said, items), as === ix.root || !thingOf(ix, as) ? "log (main chat)" : nameOf(ix, as)), whenBusy: "followUp" }, context);
-			return { output: [{ type: "text", text: `Told ${id}'s thread, in the third person.` }] };
+			// Typed between threads: a kind, and refs checked here.
+			const kind = ["ask", "report", "fyi"].includes(args.kind) ? args.kind : undefined;
+			const checked = checkRefs(args.refs, { todoIds: new Set(items.map((t) => t.id)), db: `${logHome()}/log.sqlite` });
+			const head = kind ? `(${kind}) ` : "";
+			const draft = thirdInput(withTodoLines(ix, head + said + refsLine(checked), said, items), as === ix.root || !thingOf(ix, as) ? "log (main chat)" : nameOf(ix, as));
+			Object.assign(draft.entry.data, { to: Number(id), ...(kind && { kind }), ...(checked.length && { refs: checked }), how: args.now === true ? "now" : "mail" });
+			if (args.now === true) {
+				await conv.submit({ ...draft, whenBusy: "followUp" }, context);
+				return { output: [{ type: "text", text: `Told ${id}'s thread now, in the third person.` }] };
+			}
+			// Mail (harness/mail.ts): joins its current work if it is busy, else waits for its next wake.
+			try {
+				await conv.submit({ ...draft, whenBusy: "steer", whenIdle: "reject" }, context);
+				return { output: [{ type: "text", text: `Told ${id}'s thread; it was working, so it reads it now.` }] };
+			} catch (e) {
+				if (e?.name !== "ConversationIdle" && !/idle/i.test(String(e?.message))) throw e;
+				post(id, { text: draft.content, by: draft.entry.data.by, at: draft.entry.data.at, data: draft.entry.data }, logHome());
+				return { output: [{ type: "text", text: `Mailed to ${id}'s thread; it reads it when it next wakes (add now: true if it can't wait).` }] };
+			}
 		}
 		if (args.action === "delete") {
 			// Off the list; its doc, versions and thread stay in the durable history.

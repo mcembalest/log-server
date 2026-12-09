@@ -15,6 +15,7 @@
 // GET  /api/cel/stream?block=ID,ID  SSE, one stream for any number of cels, each message tagged with its block: {type:"frame", cols, rows, vt} whenever the cel's screen+scrollback changes
 //                                  (com.superlogical.terminal.format as escape sequences, polled while someone watches),
 //                                  {type:"status", ...} on program status changes, {type:"gone"} if the block closes.
+// POST /api/cel/:block/size        {cols, rows}: asks Rex to resize the terminal (applies at once for a detached block).
 // POST /api/cel/:block/write       {text, enter?}: types text (then presses Enter) via com.superlogical.terminal.write.
 // POST /api/cel/:block/key         {key}: one terminal key (esc, tab, shift_tab, up, down, left, right, ctrl_c, enter,
 //                                  backspace, y, n) as a block.event key press.
@@ -24,14 +25,20 @@
 // The view never resizes or re-themes a cel: the Rex app owns sizes, and the view renders at the reported size.
 // Writes are accepted only for blocks placed in the session's windows, never the detached log block, and the macro bar
 // only when asked for by name ({allowMacro: true}). Each write is logged to $REXCEL_HOME/control.log (key names and text lengths, never the text).
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync } from "node:fs";
 import { turnOf } from "./hooks.ts";
 import { refsOf } from "./jobs.ts";
 
 const SESSION = process.env.REXCEL_SESSION || "rexcel";
 const POLL_MS = 500;
-const SIZE_EVERY = 4; // polls between size/status checks
+// A cel whose screen is moving (a frame changed in the last MOVING_MS) is read every FAST_MS instead, as fast as one
+// `rex api call` per frame allows (~40 ms each; w.busy skips a tick that would overlap): a tui canvas at ~15 fps. Rex's
+// own stream (data.connect, WebSocket /api/data, rex.data.terminal.v1) would do better, but its wire format isn't
+// documented and `rex block stream` says "not implemented" (1.0.1).
+const FAST_MS = 66;
+const MOVING_MS = 2_000;
+const SIZE_MS = 2_000; // between size/status checks
 const SHEET_CACHE_MS = 800;
 const MAX_VT = 900_000;
 
@@ -371,14 +378,14 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 		return value ?? sheetCache.value;
 	};
 
-	// Blocks that may be typed into: placed in a window of the session; never the detached log; macro only by name.
+	// Blocks that may be typed into: placed in a window of the session, or detached by rexcel with its job open; never the log; macro only by name.
 	const writable = async (block, allowMacro) => {
 		if (!BLOCK_ID.test(block)) return { error: "bad block id" };
 		sheetCache.at = 0; // a fresh look before any write
 		const s = await sheet();
 		const b = s?.blocks[block];
-		const placed = s?.windows.some((w) => w.cels.some((c) => c.block === block));
-		if (!b || !placed) return { error: "not a cel of the rexcel sheet" };
+		const placed = b && s.windows.some((w) => w.cels.some((c) => c.block === block));
+		if (!placed) return jobs().some((j) => j.block === block && !j.closed) ? { label: "detached" } : { error: "not a cel of the rexcel sheet" }; // rexcel detach keeps its job open
 		if (b.label === "log") return { error: "not the log block" };
 		if (b.label === "macro" && !allowMacro) return { error: "the macro bar needs allowMacro" };
 		return { label: b.label };
@@ -428,7 +435,8 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 		if (w.busy) return;
 		w.busy = true;
 		try {
-			if (w.n++ % SIZE_EVERY === 0 || !w.size) {
+			if (Date.now() - (w.sizedAt ?? 0) >= SIZE_MS || !w.size) {
+				w.sizedAt = Date.now();
 				const [size, status] = await Promise.all([term("size", block), call("com.superlogical.terminal.program_status", { block_id: block })]);
 				if (!size) {
 					// Gone (closed) or Rex unreachable: say so after a few misses.
@@ -448,6 +456,7 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 			if (!r || typeof r.content !== "string") return;
 			if (r.content !== w.vt) {
 				w.vt = r.content;
+				w.movedAt = Date.now();
 				broadcast(w, { type: "frame", ...w.size, vt: r.content, truncated: !!r.id });
 			}
 		} finally {
@@ -459,7 +468,7 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 		if (!w) {
 			w = { block, clients: new Set(), n: 0, misses: 0 };
 			watchers.set(block, w);
-			w.timer = setInterval(() => poll(block, w).catch((e) => log("sheet: poll", e)), POLL_MS);
+			stream(block, w);
 		}
 		w.clients.add(res);
 		// Instant paint for a later viewer; the first one gets it from the first poll.
@@ -471,9 +480,59 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 			w.clients.delete(res);
 			if (!w.clients.size) {
 				clearInterval(w.timer);
+				w.proc?.kill();
 				watchers.delete(block);
 			}
 		};
+	};
+	// The cel's frames from workers/frames.lua, one `rex do` for as long as anyone watches (~30 fps, read in-process);
+	// if it can't run or dies, polling as before (fast while it moves, else every POLL_MS).
+	const pollEvery = (block, w) => {
+		if (w.timer) return;
+		w.timer = setInterval(() => {
+			if (Date.now() - (w.movedAt ?? 0) > MOVING_MS && Date.now() - (w.polledAt ?? 0) < POLL_MS) return;
+			w.polledAt = Date.now();
+			poll(block, w).catch((e) => log("sheet: poll", e));
+		}, FAST_MS);
+	};
+	const stream = (block, w) => {
+		let p;
+		try {
+			p = spawn("rex", ["do", "-s", SESSION, new URL("./frames.lua", import.meta.url).pathname, "--args", JSON.stringify({ block })], { stdio: ["ignore", "pipe", "ignore"] });
+		} catch {
+			return pollEvery(block, w);
+		}
+		w.proc = p;
+		let buf = "";
+		p.stdout.setEncoding("utf8");
+		p.stdout.on("data", (d) => {
+			buf += d;
+			let i;
+			while ((i = buf.indexOf("\n")) >= 0) {
+				const line = buf.slice(0, i);
+				buf = buf.slice(i + 1);
+				if (!line.startsWith("{")) continue;
+				let m;
+				try {
+					m = JSON.parse(line);
+				} catch {
+					continue;
+				}
+				if (m.type === "frame") {
+					w.size = { cols: m.cols, rows: m.rows };
+					w.vt = m.vt;
+					w.movedAt = Date.now();
+					broadcast(w, { type: "frame", ...w.size, vt: m.vt, truncated: !!m.truncated });
+				} else if (m.type === "status") {
+					const st = m.status && Object.keys(m.status).length ? m.status : undefined;
+					if (JSON.stringify(st) !== JSON.stringify(w.status)) broadcast(w, { type: "status", status: (w.status = st) });
+				} else if (m.type === "gone") broadcast(w, { type: "gone" });
+			}
+		});
+		p.on("exit", () => {
+			if (w.proc === p) w.proc = undefined;
+			if (watchers.get(block) === w && w.clients.size) pollEvery(block, w);
+		});
 	};
 
 	const readBody = (req) =>
@@ -522,6 +581,24 @@ export const startSheet = ({ home, stuck = () => undefined, jobs = () => [], tod
 			if (!r || typeof r.content !== "string") return res.writeHead(404).end(), true;
 			json(req, res, { html: r.content, truncated: !!r.id });
 			return true;
+		}
+		// POST /api/cel/:block/size {cols, rows}: that terminal size for a canvas sized to its panel (resize.lua claims the
+		// block, then resizes). Meant for a detached block (rexcel detach); a cel tiled in the Mac's sheet is sized back by
+		// the app. Answers {applied, cols, rows}: the size after.
+		const sz = url.pathname.match(/^\/api\/cel\/(block:[0-9a-f-]{36})\/size$/);
+		if (sz && req.method === "POST") {
+			const block = sz[1];
+			const b = await readBody(req);
+			const cols = Math.trunc(Number(b.cols)), rows = Math.trunc(Number(b.rows));
+			if (!(cols >= 10 && cols <= 500 && rows >= 4 && rows <= 300)) return json(req, res, { error: "cols 10-500, rows 4-300" }), true;
+			const ok = await writable(block, false);
+			if (ok.error) return json(req, res, { error: ok.error }), true;
+			const out = await rex(["do", "-s", SESSION, new URL("./resize.lua", import.meta.url).pathname, "--args", JSON.stringify({ block, cols, rows })]);
+			let now = {};
+			try {
+				now = JSON.parse(String(out ?? "").split("\n").filter((l) => l.startsWith("{")).at(-1) ?? "{}");
+			} catch {}
+			return json(req, res, { applied: now.cols === cols && now.rows === rows, cols: now.cols, rows: now.rows }), true;
 		}
 		const m = url.pathname.match(/^\/api\/cel\/(block:[0-9a-f-]{36})\/(write|key)$/);
 		if (m && req.method === "POST") {

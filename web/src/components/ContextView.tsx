@@ -1,11 +1,13 @@
 // A thread's context, live: what the model reads on every call, how full it is, and what fills it (context.mjs). The
 // button sits beside Raw; the modal polls while open, so a thread filling too fast, or rules piling up, can be felt.
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useCallback, useEffect, useState } from "react"
 import { Gauge } from "lucide-react"
 import { Modal } from "@/components/Modal"
 import { cn } from "@/lib/utils"
+import { openModal } from "@/lib/modals"
 
-type Part = { key: string; group: "rules" | "tools" | "conversation" | "results"; label: string; tokens: number; n: number; text?: string; sample?: string }
+type Item = { label: string; tokens: number; text?: string; rest?: boolean; source?: { kind: "memory"; topic: string } | { kind: "standing"; key: string } | { kind: "key"; name: string } }
+type Part = { key: string; group: "rules" | "tools" | "conversation" | "results"; label: string; tokens: number; n: number; text?: string; sample?: string; items?: Item[] }
 type Ctx = { now: number; estimated: number; compactAt: number; limit: number; parts: Part[]; calls: { at: number; tokens: number }[] }
 
 const GROUPS = [
@@ -53,6 +55,147 @@ function ContextModal({ url, onClose }: { url: string; onClose: () => void }) {
 }
 
 function Body({ d }: { d: Ctx }) {
+  const [view, setView] = useState<"bars" | "map">(() => (localStorage.getItem("context-view") === "map" ? "map" : "bars"))
+  const pick = (v: "bars" | "map") => (localStorage.setItem("context-view", v), setView(v))
+  return (
+    <>
+      <div className="flex gap-1 text-xs">
+        {([["bars", "Bars"], ["map", "Map (new)"]] as const).map(([v, name]) => (
+          <button key={v} onClick={() => pick(v)} className={cn("rounded border px-2 py-0.5", view === v ? "bg-foreground text-background" : "text-muted-foreground")}>{name}</button>
+        ))}
+      </div>
+      {view === "map" ? <MapBody d={d} /> : <BarsBody d={d} />}
+    </>
+  )
+}
+
+// ---- Map: every token in the context as area. Parts are blocks, the pieces inside them (a pinned rule, a standing
+// ask, a sentence of harness text, one tool result) are tiles; a tap opens the piece and where it comes from.
+type Rect = { x: number; y: number; w: number; h: number }
+function squarify<T>(items: T[], size: (t: T) => number, r: Rect): (Rect & { item: T })[] {
+  const total = items.reduce((s, t) => s + size(t), 0)
+  if (!total || r.w <= 0 || r.h <= 0) return []
+  const scale = (r.w * r.h) / total
+  const list = items.map((item) => ({ item, a: size(item) * scale })).filter((x) => x.a > 0).sort((a, b) => b.a - a.a)
+  const out: (Rect & { item: T })[] = []
+  let { x, y, w, h } = r
+  const worst = (row: number[], side: number) => {
+    const s = row.reduce((a, b) => a + b, 0)
+    return Math.max(...row.map((a) => Math.max((side * side * a) / (s * s), (s * s) / (side * side * a))))
+  }
+  let row: typeof list = []
+  const lay = () => {
+    const s = row.reduce((a, b) => a + b.a, 0)
+    if (w >= h) {
+      const cw = s / h
+      let yy = y
+      for (const c of row) out.push({ x, y: yy, w: cw, h: c.a / cw, item: c.item }), (yy += c.a / cw)
+      x += cw, (w -= cw)
+    } else {
+      const ch = s / w
+      let xx = x
+      for (const c of row) out.push({ x: xx, y, w: c.a / ch, h: ch, item: c.item }), (xx += c.a / ch)
+      y += ch, (h -= ch)
+    }
+    row = []
+  }
+  for (const c of list) {
+    const side = Math.min(w, h)
+    if (row.length && worst([...row.map((r) => r.a), c.a], side) > worst(row.map((r) => r.a), side)) lay()
+    row.push(c)
+  }
+  if (row.length) lay()
+  return out
+}
+
+const SOURCE = (s?: Item["source"]) =>
+  !s ? null : s.kind === "memory" ? `Memory topic ${s.topic}` : s.kind === "standing" ? `Standing ask ${s.key} (this thread's ledger)` : `Key ${s.name} (this thread's keys)`
+
+function MapBody({ d }: { d: Ctx }) {
+  const [sel, setSel] = useState<{ part: Part; item: Item } | null>(null)
+  const [W, setW] = useState(0)
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(Math.round(el.clientWidth)))
+    ro.observe(el)
+    setW(Math.round(el.clientWidth))
+  }, [])
+  const H = Math.round(W < 600 ? W * 1.15 : W * 0.6)
+  const parts = d.parts.filter((p) => p.tokens > 0)
+  const blocks = squarify(parts, (p) => p.tokens, { x: 0, y: 0, w: W, h: H })
+  const byGroup = GROUPS.map((g) => ({ ...g, tokens: d.parts.filter((p) => p.group === g.id).reduce((s, p) => s + p.tokens, 0) }))
+  return (
+    <>
+      <p>
+        <b>{k(d.now)}</b> tokens on the last call ({Math.round((100 * d.now) / d.limit)}% of {k(d.limit)}; compaction at {k(d.compactAt)}).{" "}
+        {byGroup.map((g, i) => (
+          <span key={g.id}>
+            {i ? (i === byGroup.length - 1 ? " and " : ", ") : ""}
+            <span className={cn("mr-1 inline-block size-2.5 rounded-sm align-middle", g.color)} />
+            {g.name.toLowerCase()} {k(g.tokens)}
+          </span>
+        ))}
+        . Every tile is its share of the context; tap one to read it.
+      </p>
+      <div ref={ref} className="w-full">
+      {W > 0 && <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="rounded border">
+        {blocks.map((b) => {
+          const g = GROUPS.find((x) => x.id === b.item.group)!
+          const items = b.item.items?.length ? b.item.items : [{ label: b.item.label, tokens: b.item.tokens, text: b.item.text ?? b.item.sample }]
+          const pad = b.w > 40 && b.h > 34 ? 16 : 0
+          const tiles = squarify(items, (t) => t.tokens, { x: b.x + 1, y: b.y + pad + 1, w: b.w - 2, h: b.h - pad - 2 })
+          return (
+            <g key={b.item.key}>
+              {tiles.map((t, i) => {
+                const on = sel?.part.key === b.item.key && sel.item === t.item
+                return (
+                  <g key={i} className="cursor-pointer" onClick={() => setSel({ part: b.item, item: t.item })}>
+                    <rect x={t.x} y={t.y} width={Math.max(0, t.w - 0.6)} height={Math.max(0, t.h - 0.6)} fill={g.stroke} fillOpacity={on ? 0.75 : t.item.rest ? 0.12 : 0.28} stroke="white" strokeWidth={0.8}>
+                      <title>{`${b.item.label} · ${t.item.label} · ${k(t.item.tokens)}`}</title>
+                    </rect>
+                    {t.w > 70 && t.h > 18 && (
+                      <text x={t.x + 4} y={t.y + 13} fontSize={11} className="pointer-events-none fill-foreground" opacity={0.8}>
+                        {t.item.label.slice(0, Math.floor(t.w / 6.5))}
+                      </text>
+                    )}
+                  </g>
+                )
+              })}
+              <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="currentColor" strokeOpacity={0.55} strokeWidth={1.2} className="pointer-events-none" />
+              {pad > 0 && (
+                <text x={b.x + 4} y={b.y + 12} fontSize={11.5} fontWeight={600} className="pointer-events-none fill-foreground">
+                  {`${b.item.label} ${k(b.item.tokens)}`.slice(0, Math.floor(b.w / 6.8))}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>}
+      </div>
+      {sel ? (
+        <div className="rounded border p-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <b>{sel.item.label}</b>
+            <span className="shrink-0 tabular-nums text-muted-foreground">{k(sel.item.tokens)} tokens</span>
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            in {sel.part.label}
+            {SOURCE(sel.item.source) && <> · from {SOURCE(sel.item.source)}</>}
+            {sel.item.source?.kind === "memory" && (
+              <button className="ml-2 underline" onClick={() => openModal({ kind: "memory" })}>Open Memory</button>
+            )}
+          </div>
+          {sel.item.text && <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{sel.item.text}</pre>}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Big blocks are where the tokens go. Rules are sent on every call; tool output and conversation grow until compaction.</p>
+      )}
+      <Calls d={d} />
+    </>
+  )
+}
+
+function BarsBody({ d }: { d: Ctx }) {
   const byGroup = GROUPS.map((g) => ({ ...g, tokens: d.parts.filter((p) => p.group === g.id).reduce((s, p) => s + p.tokens, 0) }))
   const pct = (n: number) => `${(100 * n) / d.limit}%`
   return (

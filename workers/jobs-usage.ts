@@ -132,7 +132,9 @@ export const markOf = (text) => {
 	const last = lines.at(-1);
 	if (last && MARK_LINE.test(last) && !/^VERIFIED: or FAILED:/.test(last)) return last.slice(0, 400);
 	const lead = lines[0]?.match(LEAD_MARK);
-	return lead && !/^or FAILED/.test(lead[2]) ? `${lead[1]}: ${lead[2]}`.trim().slice(0, 400) : undefined;
+	if (lead && !/^or FAILED/.test(lead[2])) return `${lead[1]}: ${lead[2]}`.trim().slice(0, 400);
+	// Else a mark line of its own amid the text, the last one (vet-memos 12-08: a lead sentence, DONE:, then its checks).
+	return lines.findLast((l) => MARK_LINE.test(l) && !/^(?:VERIFIED|DONE): or FAILED:/.test(l))?.slice(0, 400);
 };
 // One session file, read whole: what follows the last typed prompt starting with `words` sent in [from, until].
 const turnAfter = (path, words, from, until, others) => {

@@ -34,12 +34,13 @@ Init ==
   /\ gate = FALSE /\ parked = FALSE /\ tap = "none" /\ err = FALSE
   /\ star = FALSE /\ cap = FALSE /\ alerted = FALSE /\ alerts = 0
 
-\* todoTool: an item new to the list (merge with no prev): pending or active, a gate or not.
+\* todoTool: an item new to the list (merge with no prev), a gate or not. It may arrive already done: a thread
+\* recording work it just finished (seen 32 times in the record, 12-05 trace check); merge keeps no cap on a done item.
 Add ==
   /\ status = "none"
-  /\ status' \in {"pending", "active"}
+  /\ status' \in {"pending", "active", "done"}
   /\ gate' \in BOOLEAN
-  /\ cap' \in BOOLEAN
+  /\ cap' \in (IF status' = "done" THEN {FALSE} ELSE BOOLEAN)
   /\ UNCHANGED <<parked, tap, err, star, alerted, alerts>>
 
 \* todoTool: a write of an item already on the list. merge carries parked only while the same gate stays open,

@@ -188,3 +188,8 @@ when `rexcel tidy` removes its worktree (7 days after it ended), as it stayed th
 The isolation and egress findings above came from the contained bench, removed with the rest of the benches
 (BRIEF-bench-delete); a change to the mounts or the firewall is checked by hand in the job that makes it. The mount lint stays: `node workers/mountlint-check.mjs live` on the Mac (or
 `fixture DIR` with `HOME=DIR/home`).
+
+- **Land check:** `rexcel land` runs main's `package.json` `land-check` (`tsc -p .` here) inside the job's container
+  before it lands. TypeScript 7 is a native binary, so the container needs `@typescript/typescript-linux-arm64` in
+  ~/Code/log/node_modules (an optionalDependency pinned like typescript; bun skips it on the Mac, so after a fresh
+  `bun install` run `bun install --os=linux --cpu=arm64` once and remove any other platforms' binaries it adds).

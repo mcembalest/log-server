@@ -4,7 +4,8 @@
 // Usage: node usage/flow.mjs [--days N, default 30] [--json] [--svg [file]] [--png [file]]
 //                            [--triggers [--dry]]   print the tripped notes (--dry: write nothing)
 //                            [--daily]              the 06:00 run: store the 30 days, redraw the PNG, print {notes} as JSON
-// log.mjs runs --daily once a day and posts each note to the Usage thread (by: "Usage (flow)"), as backup.mjs is run.
+// log.mjs runs --daily once a day (which also runs usage/reactions.ts) and posts each note to the Usage thread (by: "Usage (flow)"), as backup.mjs is run.
+import { react } from "./reactions.ts";
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -287,7 +288,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	if (daily) {
 		const d30 = days === 30 ? F : { ...summarize(data, to - 30 * DAY, to, 30), to: ymd(to - DAY) };
 		set("flow", ymd(now), d30, home);
-		console.log(JSON.stringify({ notes: triggers(data, now, pngDefault), png: pngDefault }));
+		// Reactions (usage/reactions.ts): owners get their mail directly; this thread hears only how many fired.
+		const notes = triggers(data, now, pngDefault);
+		try {
+			const { fired, afters } = react({ now, home });
+			if (fired.length || afters.length) notes.push(`Reactions: ${fired.length} fired (${[...new Set(fired.map((f) => f.rule))].join(", ") || "none"}), ${afters.length} re-measured. View: reactions.`);
+		} catch (e) { notes.push(`Reactions failed: ${e.message}`); }
+		console.log(JSON.stringify({ notes, png: pngDefault }));
 	} else if (has("--triggers")) {
 		const notes = triggers(data, now, pngDefault);
 		console.log(notes.length ? notes.join("\n") : "nothing tripped");

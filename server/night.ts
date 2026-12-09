@@ -414,3 +414,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	for (const j of cfg.jobs) console.log(`- ${j.name}: rexcel ${setArgs(j, cfg, j.brief ? nightDir(home, D, j.name) : undefined).map(quote).join(" ")}`);
 	console.log(nightResults(0, home).join("\n"));
 }
+
+// The night's jobs land themselves once DONE (Workers landed them by hand each morning): `rexcel land`, then the web
+// build when the job was on ~/Code/log. events.ts calls it a minute after the DONE, once the record has closed.
+export const landRoutine = (job, home = logHome(), jobs = ROUTINE) => {
+	if (!job?.id || job.landed || !jobs.some((r) => r.todo === job.todo)) return false;
+	const env = { ...process.env, REXCEL_HOME: home, LOG_HOME: home, PATH: `${homedir()}/.bun/bin:${process.env.PATH}` };
+	setTimeout(() => {
+		execFile("rexcel", ["land", job.id], { env, timeout: 300_000 }, (e, out, err) => {
+			console.log(`night: land ${job.id}: ${String(e ? err || out || e.message : out).trim().split("\n")[0]}`);
+			if (!e && /Code\/log$/.test(String(job.repo ?? job.cwd ?? "")))
+				execFile("bun", ["run", "build"], { cwd: join(homedir(), "Code/log/web"), env, timeout: 300_000 }, (b) => b && console.log(`night: web build after ${job.id} failed`, b.message));
+		});
+	}, 60_000).unref();
+	return true;
+};
+// A night job's DONE note needs nobody (it lands itself; the morning list carries it): no Workers wake for it.
+export const quietNight = (note, jobs = ROUTINE) => note?.kind === "done" && jobs.some((r) => r.todo === note.todo);

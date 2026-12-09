@@ -3,12 +3,23 @@
   "private": true,
   "type": "module",
   "description": "Log's server code. The pi packages used to resolve from a stray install in ~/Work (PLAN rev 4.1, step 3).",
+  "scripts": {
+    "check": "tsc -p .",
+    "land-check": "tsc -p ."
+  },
   "dependencies": {
     "@earendil-works/chord": "1.8.0",
     "@earendil-works/pi-ai": "1.8.0",
     "@earendil-works/pi-durable": "1.8.0",
     "@mozilla/readability": "0.6.0",
+    "effect": "4.2.0",
     "turndown": "7.2.5",
     "wrangler": "4.162.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "optionalDependencies": {
+    "@typescript/typescript-linux-arm64": "7.0.2"
   }
 }

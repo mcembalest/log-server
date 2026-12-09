@@ -9,7 +9,7 @@
 #   rexcel daemon   the same, as launchd runs it (local.log.rexcel.log), outside Rex so it survives a Rex restart
 #   rexcel set ADDR 'FORMULA' [--cwd DIR] [--model haiku|sonnet|opus] [--name NAME] [--task FILE] [--todo ID] [--from THREAD]
 #                    [--block BLOCK_ID]
-#                    [--replace] [--take] [--worktree] [--uncontained | --allow HOST...]  give a cel its job (grows the cel if new); refused
+#                    [--replace] [--restart] [--take] [--worktree] [--uncontained | --allow HOST...]  give a cel its job (grows the cel if new); refused
 #                    while the cel has a working job, unless --replace. Refused too, before anything is made or typed, when the
 #                    cel runs a program no formula started (the user's own Claude Code session, an editor: anything but its idle
 #                    shell, an agent the engine started, or a shell formula's command), naming it, unless --take; --replace
@@ -48,6 +48,7 @@
 #                    before its last line "Todo:"), then that job's name, cel, brief, todo, log thread and Claude Code transcript
 #   rexcel cels     the addresses of the cels in the layout, one a line (the night routine's beside fallback)
 #   rexcel adjacent F G   whether frames [x0,y0,x1,y1] share an edge
+#   rexcel detach ADDR  the cel's block out of the sheet, still running, for a room panel's canvas; prints the block
 #   rexcel rm ADDR [--block BLOCK_ID]  remove a cel's formula (its job closes); a cel a formula grew then closes once
 #                    idle. --block (set takes it too): refused, exit 3, unless cel ADDR is that block now (a set checks
 #                    again just before it writes; a block that moved meanwhile gets nothing, its job closes "removed")
@@ -109,6 +110,30 @@ rec_put() { rec "INSERT OR REPLACE INTO log_state (store, key, value, at) VALUES
 rec_get() { rec "SELECT value FROM log_state WHERE store = $(sq "$1") AND key = $(sq "$2")"; }
 rec_del() { rec "DELETE FROM log_state WHERE store = $(sq "$1") AND key = $(sq "$2")"; }
 rec_keys() { rec "SELECT json_group_array(key) FROM log_state WHERE store = $(sq "$1")"; }
+
+# --restart (main 12-05): a shell formula marked safe to rerun after a Rex restart. Rex resumes it, not rexcel: one
+# exact-match detect rule per command in $H/resume.lua (store "restart": the command's words, keyed by their hash),
+# which ~/.config/rex/init.lua loads. Only a plain command (no | ; & < > ` $( ), ~ expanded, a leading exec dropped.
+restart_words() {
+  case $1 in *'|'*|*';'*|*'&'*|*'<'*|*'>'*|*'`'*|*'$('*) return 1 ;; esac
+  python3 -c 'import json,os,shlex,sys
+w=[os.path.expanduser(x) for x in shlex.split(sys.argv[1])]
+w=w[1:] if w[:1]==["exec"] else w
+sys.exit(1) if not w else print(json.dumps(w))' "$1"
+}
+restart_lua() {
+  local f="$H/resume.lua" tmp
+  tmp=$(mktemp "$f.XXXXXX") || return 1
+  { echo "-- Written by rexcel (rexcel set --restart): shell formulas Rex may rerun after a restart. Don't edit by hand."
+    rec "SELECT key, value FROM log_state WHERE store = 'restart' ORDER BY key" | while IFS='|' read -r k v; do
+      [ -n "$k" ] || continue
+      printf 'rex.set("resume.trust.rexcel_%s", { command = { %s }, detect = true })\n' "$k" "$(jq -r 'map(tojson) | join(", ")' <<< "$v")"
+    done; } > "$tmp" && mv "$tmp" "$f" && rex config reload > /dev/null 2>&1 || true
+}
+restart_mark() { local w k; w=$(restart_words "$1") || { echo "? --restart needs a plain command (no | ; & < > \` \$( ): $1" >&2; return 2; }
+  k=$(printf '%s' "$w" | shasum | cut -c1-12); rec_put restart "$k" "$w" && restart_lua; }
+restart_unmark() { local w k; w=$(restart_words "$1" 2>/dev/null) || return 0
+  k=$(printf '%s' "$w" | shasum | cut -c1-12); [ -n "$(rec_get restart "$k")" ] || return 0; rec_del restart "$k" && restart_lua; }
 
 engine() { rex do -s "$S" "$DIR/workers/engine.lua" --args "$(jq -nc --arg macros "$M" "$@" '$ARGS.named')"; }
 
@@ -355,7 +380,20 @@ rm_formula() {
   shift
   if [ "${1:-}" = --block ]; then is_block "$t" "${2:-}" || return 3
   elif [ $# -gt 0 ]; then echo "usage: rexcel rm ADDR [--block BLOCK_ID]" >&2; return 2; fi
+  local was; was=$(sed -nE "s/^[[:space:]]*${t//./\.}[[:space:]]*=[[:space:]]?//p" "$M" 2>/dev/null | head -1)
+  with_macros_lock remove_formula "$t" || return
+  [ -z "$was" ] || [[ $was == \>* ]] || restart_unmark "$was"
+}
+
+# detach_cel ADDR: takes the cel's block out of the sheet, still running (Rex session.detach_block), for a canvas app a
+# room's panel shows sized to itself (POST /api/cel/:block/size). Its formula line goes (the sheet closes up around it);
+# its job record stays open, with the block id it keeps. Prints the block. Close it with `rex block close BLOCK`.
+detach_cel() {
+  local t=$1 b
+  b=$(block_of "$t") && [ -n "$b" ] || { echo "? cel($t) is not in the layout" >&2; return 1; }
+  rex api call -s "$S" session.detach_block "$(jq -nc --arg b "$b" '{block_id: $b}')" > /dev/null || { echo "? cel($t): Rex refused to detach $b" >&2; return 1; }
   with_macros_lock remove_formula "$t"
+  echo "$b"
 }
 
 # remove_formula ADDR: rm's write, under with_macros_lock: the file without ADDR's line, written whole (a temporary file,
@@ -568,7 +606,7 @@ worker() {
 # notes go to that thread as well as the main chat.
 # Prints the cel's block once it exists.
 set_() {
-  local t="" f cwd="" model="" name="" task="" todo="" b x="" r replace="" take="" wt="" ct="" unc="" allow="" q blk="" from=${REXCEL_THREAD:-}
+  local t="" f cwd="" model="" name="" task="" todo="" b x="" r replace="" restart="" take="" wt="" ct="" unc="" allow="" q blk="" from=${REXCEL_THREAD:-}
   local usage="usage: rexcel set ADDR|--beside X 'FORMULA' [--cwd DIR] [--model haiku|sonnet|opus] [--name NAME] [--task FILE] [--todo ID] [--from THREAD] [--block BLOCK_ID] [--replace] [--take] [--worktree] [--uncontained | --allow HOST...]
   A cel running a program no formula started (the user's own session) is refused unless --take; --replace doesn't override it.
   A message formula (> …) runs contained, in a worktree of the repo --cwd is in. --uncontained runs it on the Mac (the
@@ -588,6 +626,7 @@ set_() {
       --from) from=$2; shift 2 ;;
       --block) blk=${2:-}; shift 2 ;;
       --replace) replace=1; shift ;;
+      --restart) restart=1; shift ;;
       --take) take=1; shift ;;
       --worktree) wt=1; shift ;;
       --contained) ct=1 wt=1; shift ;; # the default now; kept for older formulas
@@ -605,6 +644,10 @@ set_() {
     *) echo "? --model $model: haiku, sonnet or opus" >&2; return 2 ;;
   esac
   [ -z "$model" ] || [[ $f == \>* ]] || { echo "? --model is for a message formula (> …); a shell formula runs no agent" >&2; return 2; }
+  if [ -n "$restart" ]; then
+    [[ $f != \>* ]] || { echo "? --restart is for a shell formula; an agent resumes through Rex already" >&2; return 2; }
+    restart_words "$f" > /dev/null || { echo "? --restart needs a plain command (no | ; & < > \` \$( ): $f" >&2; return 2; }
+  fi
   # Contained by default (runtime-safety): a message formula runs in a container, in a worktree, unless
   # --uncontained says otherwise by name (the record and the formula bar show it). Shell formulas are as they were.
   if [ -n "$unc" ]; then
@@ -717,6 +760,7 @@ set_() {
   if [ "$sr" = 3 ]; then unqueue "$(head -1 <<< "$q")" "$snap"; return 3; fi
   [ -z "$snap" ] || rm -rf "$snap"
   [ "$sr" = 0 ] || return 1
+  [ -z "$restart" ] || restart_mark "$f" || echo "! --restart: its resume rule was not written" >&2
   for _ in $(seq 20); do b=$(block_of "$t"); [ -n "$b" ] && break; sleep 0.5; done
   [ -n "$b" ] || { echo "? cel($t) didn't appear; is the engine running?" >&2; return 1; }
   echo "$b"
@@ -846,13 +890,15 @@ case ${1:-open} in
     caffeinate -is -w $$ &
     if [ "$(cat "$H/runtime" 2>/dev/null)" != node ] && [ -x "$BUN" ]; then
       t0=$(date +%s)
-      "$BUN" "$DIR/log.ts" & pid=$!
+      L=$DIR; [ -f "$H/live/log.ts" ] && L=$H/live # the last deployed commit (scripts/deploy.ts), else this checkout
+      "$BUN" "$L/log.ts" & pid=$!
       trap 'kill $pid 2>/dev/null; wait $pid; exit 0' TERM INT
       wait $pid; code=$?
       [ $(( $(date +%s) - t0 )) -lt 60 ] && echo node > "$H/runtime" && echo "rexcel: log on bun exited ($code) within a minute; next start is on node" >&2
       exit $code
     fi
-    exec "$NODE" --no-warnings=ExperimentalWarning "$DIR/log.ts" ;;
+    L=$DIR; [ -f "$H/live/log.ts" ] && L=$H/live
+    exec "$NODE" --no-warnings=ExperimentalWarning "$L/log.ts" ;;
   engine) shift; engine "$@" ;;
   worker) shift; worker "$@" ;;
   jobs) shift; "$NODE" "$DIR/workers/jobs.ts" ls "$@" ;;
@@ -862,6 +908,7 @@ case ${1:-open} in
   cels) frames | jq -r 'keys[]' ;; # rexcel cels: the addresses of the cels in the layout, one a line (night.mjs's beside fallback)
   adjacent) shift; jq -nre --argjson f "$1" --argjson g "$2" "$GEO"' adjacent($f; $g)' ;; # rexcel adjacent F G: frames [x0,y0,x1,y1] share an edge
   rm) shift; t=$(addr "${1:-}") || { echo "usage: rexcel rm ADDR [--block BLOCK_ID]" >&2; exit 2; }; shift; rm_formula "$t" "$@" ;;
+  detach) shift; t=$(addr "${1:-}") || { echo "usage: rexcel detach ADDR" >&2; exit 2; }; detach_cel "$t" ;;
   stop) shift
     # stop JOBID: closes that record whatever its outcome (a cel renamed away from it, or none), then its cleanup; no keys.
     if [[ ${1:-} =~ ^[0-9]{8}-[0-9]{6}-[01]*\.[01]*\+*$ ]]; then

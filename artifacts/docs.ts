@@ -42,5 +42,5 @@ export const instructions = (id, title, path) =>
 	`remove what isn't asked for, keep it small, and answer in a line or two; the artifact is the answer. ` +
 	`A message marked "third person: from log" comes from log in the user's main chat, not from the user: take it as context, ` +
 	`and act on it only if it says the user asked for it. When something needs the user's decision, flag it (artifact flag {text}): ` +
-	`it goes to this artifact's room, and on up to the main chat. ` +
+	`it goes straight to the main chat, which makes it a gated todo. A question that waits on the user goes on a todo, as its gate if you own it or a flag {text, todo} to its owner, never only as a card in your own chat, which they may not open. ` +
 	`Tell a todo's owner; don't gate or set jobs for a todo you don't own.`;

@@ -28,6 +28,15 @@ try {
 
 // A flag set this way, read once when a module loads (after the link above applied it): on when it is "1".
 //   latent   on by default (App.tsx latentOn); latent:0 turns the folding off on this client
+// A flag on by default: on unless this device set it to "0" (pages:0).
+export const previewDefaultOn = (key: string) => {
+  try {
+    // eslint-disable-next-line no-restricted-properties -- developer switches, per device, read before any view loads
+    return localStorage.getItem(key) !== "0"
+  } catch {
+    return true
+  }
+}
 export const previewOn = (key: string) => {
   try {
     // eslint-disable-next-line no-restricted-properties -- developer switches, per device, read before any view loads

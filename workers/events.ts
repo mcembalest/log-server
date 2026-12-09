@@ -63,6 +63,7 @@ import { readFileSync } from "node:fs";
 import { byKey, del, dropOlder, get as getRecord, set as setRecord } from "../server/state.ts";
 import { gitOut as sgitOut, jobRef } from "./safegit.ts";
 import { readHooks, turnOf } from "./hooks.ts";
+import { containerBusy, wakeupOf } from "./signals.ts";
 import { CONTAINER, containerName, describe, failStreak, FINAL, jobId, joinUsage, modelOf, openStore, parseMacros, partlyRun, refsOf, resultFrom, TODO_SET_MS, traceJob, transcriptResult } from "./jobs.ts";
 
 const BATCH_MS = 5_000;
@@ -662,7 +663,7 @@ export const startEvents = ({
 				Object.assign(job, { outcome: "waiting", waitingOn: on });
 				event(job, "waiting", `waiting on ${on}`);
 				save(job);
-			} else if (!on && job.outcome === "waiting") {
+			} else if (!on && job.outcome === "waiting" && job.waitingOn) {
 				event(job, "wait over", `${job.waitingOn ?? "its inputs"} settled`);
 				job.outcome = job.waitedFrom ?? "queued";
 				delete job.waitingOn;
@@ -756,7 +757,7 @@ export const startEvents = ({
 		const cfg = settings();
 		const key = job.todo ?? job.name;
 		if (ok) {
-			if (job.todo) Promise.resolve(onOk?.(job.todo)).catch((e) => log("events: onOk failed", e));
+			if (job.todo) Promise.resolve(onOk?.(job.todo, job)).catch((e) => log("events: onOk failed", e));
 			return undefined;
 		}
 		save(job);
@@ -1190,6 +1191,13 @@ export const startEvents = ({
 			save(job);
 			tell(job, outcome === "FAILED" ? "failed" : "done", told);
 			finish(job, outcome, mark, at);
+		} else if (wakeupOf(tr?.path)) {
+			// Its turn ended on a ScheduleWakeup (Claude Code's /loop: an hourly check of a long run): it waits on itself,
+			// not on anyone; no note.
+			const w = wakeupOf(tr?.path);
+			job.outcome = "waiting";
+			event(job, "waiting", `its own wakeup in ${Math.round(w.delaySeconds / 60)} min${w.reason ? ` (${oneLine(w.reason, 80)})` : ""}`);
+			save(job);
 		} else {
 			// Ended its turn without a mark: a question, a dialog, or a stop. The screen says which; log decides.
 			job.outcome = "stopped";
@@ -1533,6 +1541,17 @@ export const startEvents = ({
 	// An idle cel's open agent job: its transcript's result line closes it (or is a checker's verdict); a bare shell in
 	// front for SHELL_MS, with no result and nothing for the engine still to deliver, closes it "ended". Every RECONCILE_MS.
 	const reconcile = async (job, l, now) => {
+		// A running shell formula whose cel sits at a bare shell for SHELL_MS died without its done report (a Rex restart
+		// killed its command; main 12-05 cel .001): closed "ended" rather than shown running. --restart ones Rex reruns.
+		if (job.kind === "shell" && job.outcome === "running") {
+			if (now - (l.reconciledAt ?? 0) < RECONCILE_MS && !l.shellSince) return;
+			l.reconciledAt = now;
+			const cel = await celNow(job.block);
+			if (!cel?.shell || cel.busy) return void delete l.shellSince; // a script's bash in front still reports working
+			l.shellSince ??= now;
+			if (now - l.shellSince >= SHELL_MS) ended(job, now);
+			return;
+		}
 		if (job.kind !== "agent" || ["waiting", "#CYCLE"].includes(job.outcome)) return;
 		if (now - (l.reconciledAt ?? 0) < RECONCILE_MS && !l.shellSince) return;
 		l.reconciledAt = now;
@@ -1628,6 +1647,7 @@ export const startEvents = ({
 		for (const job of store.open()) {
 			if (!job.block || !blocks.has(job.block)) continue;
 			const l = liveFor(job.block, job);
+			if (job.kind === "shell") await reconcile(job, l, now); // as long as it likes, but not after its command died
 			if (job.kind !== "agent") continue; // a shell formula may run as long as it likes
 			if (hooksOf(job)) save(job);
 			// A PermissionRequest (or AskUserQuestion) hook newer than its last Stop and prompt: blocked, once per request.
@@ -1725,8 +1745,19 @@ export const startEvents = ({
 			}
 			if (l.state !== "working") continue;
 			const s = await screen(job.block);
-			if (s !== l.screen) Object.assign(l, { screen: s, screenAt: now, stuck: undefined });
-			else if (now - l.screenAt > STUCK_MS) {
+			if (s !== l.screen) Object.assign(l, { screen: s, screenAt: now, stillSince: undefined, stuck: undefined });
+			else if (
+				now - l.screenAt > STUCK_MS &&
+				((job.contained?.name && (await containerBusy(job.contained.name))) ||
+					(now - (l.stillSince ?? l.screenAt) < 10 * STUCK_MS &&
+						/\b\d+ (shells?|background tasks?)\b.*esc to interrupt|esc to interrupt.*\b\d+ (shells?|background tasks?)\b/.test(tail(s, 3))))
+			) {
+				// A still screen over a tool call still running (its footer shows a shell or background task, or its container
+				// is computing; APlang E30 12-06) is a long command, not a stuck job: the lease counts again from now. A computing
+				// container holds it for as long as it computes; a footer alone for 20 min of stillness, then the lease as before.
+				if (!l.busyTold) event(job, "busy", "screen unchanged, but a command it started is still running; lease extended");
+				Object.assign(l, { stillSince: l.stillSince ?? l.screenAt, screenAt: now, busyTold: true });
+			} else if (now - l.screenAt > STUCK_MS) {
 				stuckNow(job, l, `${l.state}, screen unchanged`, l.screenAt, now);
 				await expire(job.block, job, l, now);
 			}

@@ -496,7 +496,9 @@ export const hookText = (node = hookNode(), file = jobsFile) =>
 	`[ -n "$REX_BLOCK" ] || exit 0\n"${node}" "${file}" trailer "$@" 2>/dev/null\nexit 0\n`;
 // Install (or refresh) the hook in repo; { hook } | { error }.
 export const installHook = (repo, home = logHome()) => {
-	const hooks = git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]).out;
+	// The common dir's hooks/: --git-path hooks would answer git()'s own core.hooksPath=/dev/null.
+	const common = git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).out;
+	const hooks = common && join(common, "hooks");
 	if (!hooks) return { error: `${repo}: no hooks folder` };
 	const file = join(hooks, "prepare-commit-msg");
 	let old;

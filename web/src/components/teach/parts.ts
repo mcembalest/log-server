@@ -33,6 +33,8 @@ export const SPECS: Record<string, { file: string; all?: boolean }> = {
 const REPO = "~/Code/log/"
 export const fileOf = (l: { file: string }) => ({ path: l.file.startsWith("~") ? l.file : REPO + l.file })
 
+import { MORE } from "./parts-more.ts"
+
 export const PARTS: Part[] = [
   // ---- Log: the whole ----
   {
@@ -46,7 +48,7 @@ export const PARTS: Part[] = [
     id: "log/talks",
     name: "talks · reads · taps",
     sub: "The user and the main chat",
-    lines: ["A message goes in as POST /api/send and becomes a log.user entry; every entry log commits comes back to every open view over /api/events.", "A tap on a gate's choice goes to the Todos thread as [todo <id>]; a voice memo (POST /api/voice or the recorder's drop box) is transcribed and goes in as their message."],
+    lines: ["A message goes in as POST /api/send and becomes a log.user entry; every entry log commits comes back to every open view over /api/events.", "A tap on a gate's choice goes to the todo's owner as [todo <id>]; a voice memo (POST /api/voice or the recorder's drop box) is transcribed and goes in as their message."],
     links: [
       { file: "server/inputs.ts", sym: "userInput", does: "The user's message and its log.user entry" },
       { file: "server/voice.ts", sym: "startVoice", does: "a voice memo, transcribed, as their message" },
@@ -113,9 +115,9 @@ export const PARTS: Part[] = [
     id: "log/tools",
     name: "tools",
     sub: "how the main chat reaches the organs",
-    lines: ["bash, read, edit and write; todo edits the user's list; artifact makes, tells and flags threads; keys, standing, history and incident are script-only tools."],
+    lines: ["bash, read, edit and write; todo edits the user's list (a thread outside the organs, only the todos it owns); artifact makes, tells, flags and dresses; keys, standing, history and incident are script-only."],
     links: [
-      { file: "todos/todos.ts", sym: "todoTool", does: "the todo tool" },
+      { file: "todos/todos.ts", sym: "todoTool", does: "the todo tool" }, { file: "todos/owners.ts", sym: "ownersKeepTodos", does: "a thread that owns a todo edits its own items, no relay" },
       { file: "artifacts/tool.ts", sym: "artifactTool", does: "the artifact tool" },
       { file: "memory/history.ts", sym: "historyTool", does: "searches a thread's own verbatim entries" },
       { file: "memory/incident.ts", sym: "incidentTool", does: "records a compaction incident as an entry" },
@@ -125,7 +127,7 @@ export const PARTS: Part[] = [
     id: "log/bus",
     name: "message bus",
     sub: "tell · flag · job notes · listener events",
-    lines: ["How threads reach each other and Workers: a tell into any thread, a flag up one room, a job note from Workers, a listener's event to the thread that set it.", "Each arrives as an input; a busy thread takes it after its turn."],
+    lines: ["Threads mail each other: a tell carries its kind (ask, report, fyi) and refs checked on sending; a flag goes straight to the main chat; job notes and listener events reach whoever set them.", "A working thread reads mail at once; an idle one at its next wake, or now when it can't wait."],
     links: [
       { part: "artifacts/tell" },
       { part: "workers/notes" },
@@ -186,8 +188,8 @@ export const PARTS: Part[] = [
   {
     id: "log/process",
     name: "where it runs",
-    sub: "one Node process",
-    lines: ["One Node process, launchd's local.log.log.server, serves the app, runs the harness, keeps the job records and the timers, and is started again whenever it exits.", "The workers' engine runs in Rex under local.log.log.engine, so a restart of log leaves it alone."],
+    sub: "one Bun process, the last good commit",
+    lines: ["One Bun process, launchd's local.log.log.server, serves the app, the harness and the timers from ~/.log/live, a worktree pinned at the commit deploy.ts put live.", "A watchdog checks it every minute and pushes the user; a dead-man on Cloudflare pushes them if the mini itself goes quiet."],
     links: [
       { file: "log.ts", sym: "SERVER_LABEL", does: "the server's launchd job" },
       { file: "launchd/local.log.log.engine.plist", does: "the engine's launchd job" },
@@ -252,7 +254,7 @@ export const PARTS: Part[] = [
     id: "ref/log",
     name: "log, workers",
     sub: "add sources, keep the catalog",
-    lines: ["They fetch a source when the work needs it, with a .txt beside each PDF to search, legal free copies only; the catalog entry is set with ref-catalog.ts, never by hand."],
+    lines: ["They fetch the closest, most reputable copy when the work needs it, a .txt beside each PDF to search; the catalog entry is set with ref-catalog.ts, never by hand."],
     links: [{ part: "ref/sets" }, { part: "ref/free-copies" }, { file: "log.ts", sym: "preamble", does: "the prompt points log at ~/Ref/README.md" }],
   },
   {
@@ -277,7 +279,7 @@ export const PARTS: Part[] = [
   {
     id: "ref/sets",
     name: "sets catalog records",
-    lines: ["node scripts/ref-catalog.ts set or rm changes one record of the log_state store ref-catalog; render then writes the README from all of them."],
+    lines: ["bun scripts/ref-catalog.ts set or rm changes one record of the store ref-catalog; render writes the README from all of them, and check diffs disk against the catalog both ways."],
     links: [
       { file: "scripts/ref-catalog.ts", sym: "STORE", does: "the store" },
       { file: "scripts/ref-catalog.ts", sym: "records", does: "the records, in order" },
@@ -412,7 +414,7 @@ export const PARTS: Part[] = [
     sub: "what rides along with the user's message",
     lines: [
       "With each message of the user's, the unpinned topic paragraphs and past messages of their nearest in meaning ride along, each with its source.",
-      "Local embeddings, about 35 ms, free; in the message, not the prompt, so the cache holds. On in the threads listed in ~/.log/recall.json.",
+      "Local embeddings, about 35 ms, free; in the message, not the prompt, so the cache holds. On in every thread.",
     ],
     links: [
       { file: "memory/recall.ts", sym: "openRecall", does: "the index and the search" },
@@ -424,14 +426,14 @@ export const PARTS: Part[] = [
     id: "memory/table",
     name: "memory",
     sub: "a table in log.sqlite",
-    lines: ["One topic per fact area, grouped by the first part of its path; every version is a row, each citing the entries it rests on.", "Imported from the old git repo, every version byte for byte (2026-11-29)."],
+    lines: ["One topic per fact area, grouped by the first part of its path; every version is a row, each citing the entries it rests on.", "The old git history came in version for version; most of it is still uncited, and gets cited as it is touched."],
     links: [{ file: "memory/memtable.ts", sym: "writeTopic", does: "every write is a new row" }, { file: "scripts/memory-rows-check.ts", does: "the import's proof" }, { part: "log/files" }],
   },
   {
     id: "memory/pinned",
     name: "pins",
     sub: "which topics are always in mind",
-    lines: ["Rows of the pins table in log.sqlite, in order: the prompt takes the pinned topics in full, in that order, until a 12k-token budget is spent."],
+    lines: ["Rows of the pins table in log.sqlite; today only core is pinned, about 455 tokens, every line quoting the user with its entry id, in every prompt."],
     links: [
       { file: "memory/pins.ts", sym: "pinPaths", does: "the pinned paths, in order" },
       { file: "memory/memory.ts", sym: "PIN_CAP", does: "the budget" },
@@ -503,22 +505,22 @@ export const PARTS: Part[] = [
   {
     id: "todos/todo",
     name: "a todo",
-    sub: "its own window",
-    lines: ["What was done comes first, under the outcome: the jobs that worked it and every commit in any repo whose Todo: trailer names it."],
+    sub: "its owner's thread, the todo on top",
+    lines: ["A thread's todo opens as that thread, the todo pinned above the chat; only the main chat's keep a window of their own.", "What was done comes first, under the outcome: the jobs that worked it and every commit in any repo whose Todo: trailer names it."],
     links: [{ file: "todos/todos.ts", sym: "todoView", does: "GET /api/todos/<id>" }, { file: "todos/todos.ts", sym: "declared", does: "the commits that name it" }],
   },
   {
     id: "todos/max",
     name: "User",
     sub: "taps a choice",
-    lines: ["His tap marks the todo at once, so every open view shows it landed, and goes to the Todos thread with the todo as it stands."],
+    lines: ["His tap marks the todo at once, so every open view shows it landed, and goes to the todo's owner with the todo as it stands."],
     links: [{ part: "todos/tap" }],
   },
   {
     id: "todos/tap",
     name: "a tap",
-    sub: "[todo <id>] → the Todos thread",
-    lines: ["The tap is kept as pending until the Todos thread acts; after 30 minutes untouched it shows as not handled."],
+    sub: "[todo <id>] → its owner",
+    lines: ["The tap goes to the thread that owns the todo, the Todos thread when main owns it.", "It stays pending until the owner writes the todo; after 30 minutes untouched it shows as not handled."],
     links: [
       { file: "log.ts", sym: "todoWord", does: "marks it and sends it on" },
       { file: "todos/todos.ts", sym: "withPending", does: "pending" },
@@ -527,10 +529,10 @@ export const PARTS: Part[] = [
   },
   {
     id: "todos/threads",
-    name: "two threads",
-    sub: "the main chat and the Todos thread",
-    lines: ["Both write the user's one list; any other thread's todo tool keeps only its own small plan and must tell the Todos thread instead.", "A write from an older copy that would undo another's change is refused."],
-    links: [{ file: "todos/todos.ts", sym: "sharedList", does: "the two writers" }, { file: "todos/todos.ts", sym: "staleIds", does: "the refusal" }],
+    name: "its writers",
+    sub: "each owner writes its own",
+    lines: ["The main chat and the Todos thread write the user's one list, and every owner thread edits its own items there.", "The Todos thread is no middleman: it answers for main's todos and the list's hygiene. A question waiting on the user goes on a todo as a gate, never only as a card in a chat."],
+    links: [{ file: "todos/todos.ts", sym: "sharedList", does: "the shared list" }, { file: "todos/owners.ts", sym: "ownersKeepTodos", does: "owners edit their own" }, { file: "todos/todos.ts", sym: "staleIds", does: "the refusal" }],
   },
   {
     id: "todos/tool",
@@ -678,7 +680,7 @@ export const PARTS: Part[] = [
   {
     id: "artifacts/tell",
     name: "tell · flag",
-    lines: ["artifact tell drops a third-person message into any thread; artifact flag goes to the room above, which settles it or flags it on, and at the main chat it becomes a gated todo.", "A flag naming a todo goes straight to its owner."],
+    lines: ["artifact tell mails a third-person message to any thread (read at its next wake, or at once with now); artifact flag goes straight to the main chat, where it becomes a gated todo.", "A flag naming a todo goes straight to its owner."],
     links: [{ part: "artifacts/others" }, 
       { file: "artifacts/docs.ts", sym: "thirdInput", does: "a third-person message" },
       { file: "artifacts/rooms.ts", sym: "flagUp", does: "a flag, up one room" },
@@ -760,8 +762,8 @@ export const PARTS: Part[] = [
     id: "workers/sheet",
     name: "Workers",
     sub: "the top bar's grid",
-    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one they take control of."],
-    links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.ts", sym: "startSheet", does: "streams every cel" }],
+    lines: ["Every job's terminal, live, grouped Needs you, Working, Waiting and Idle; the user can type into one they take control of.", "Hourly, code removes a cel whose latest job closed 6 hours ago, so the sheet shows only work in flight."],
+    links: [{ part: "workers/costs" }, { part: "workers/todo" }, { file: "web/src/components/Sheet.tsx", sym: "STATES", does: "the groups" }, { file: "workers/sheet.ts", sym: "startSheet", does: "streams every cel" }, { file: "workers/sheet-tidy.ts", sym: "tidySheet", does: "removes closed cels" }],
   },
   {
     id: "workers/costs",
@@ -792,8 +794,8 @@ export const PARTS: Part[] = [
   {
     id: "workers/checker",
     name: "a checker",
-    sub: "optional",
-    lines: ["A second job that reads the builder and answers VERIFIED or FAILED, set only where it earns its cost: the engine and the seams."],
+    sub: "retired",
+    lines: ["Separate checker jobs ended on 30 November: the thread that does the work tests it itself, and the spec still allows one builder per todo."],
     links: [{ file: "specs/tla/BuilderCheckerLease.tla", sym: "AtMostOneBuilderForTodo", does: "one builder per todo" }],
   },
   {
@@ -865,14 +867,14 @@ export const PARTS: Part[] = [
     id: "workers/jobs",
     name: "jobs/<id>.json",
     sub: "~/.log/jobs/, one record per job",
-    lines: ["Cel, brief, todo, worktree, timing, outcome, the checker's verdict, tokens and cost: the one thing a job leaves behind for log."],
-    links: [{ file: "workers/jobs.ts", does: "jobs.ts and its modules keep the records" }, { file: "workers/jobs-store.ts", sym: "openStore", does: "the record store" }, { part: "workers/lifecycle" }],
+    lines: ["Cel, formula, todo, worktree, timing, outcome, tokens and cost, each also a row of runs in log.sqlite, failures and their lineage kept: the one thing a job leaves behind."],
+    links: [{ file: "workers/jobs.ts", does: "jobs.ts and its modules keep the records" }, { file: "workers/jobs-store.ts", sym: "openStore", does: "the record store" }, { file: "server/runs.ts", sym: "putJobRun", does: "each record is also a row of runs in log.sqlite" }, { part: "workers/lifecycle" }],
   },
   {
     id: "workers/lifecycle",
     name: "a job record's life",
     sub: "JobConform.tla",
-    lines: ["The record's states and the spec's eight actions, exactly: every action drawn is in the spec, and every action in the spec is drawn."],
+    lines: ["The record's states and the spec's eight actions: every action drawn is in the spec. Replaying 220 real records found five paths the spec lacks (uncontained jobs, stop, a late result among them)."],
     links: [{ file: "specs/tla/JobConform.tla", sym: "Next", does: "the actions" }, { part: "workers/holds" }],
   },
   { id: "workers/start", name: "Start", lines: ["An open record starts running."], links: [{ file: "specs/tla/JobConform.tla", sym: "Start", does: "in the spec" }] },
@@ -887,110 +889,6 @@ export const PARTS: Part[] = [
     name: "always holds",
     lines: ["CheckerCleaned: a cleaned checker keeps no worktree or container. NoZombieContainer: a cleaned, closed job keeps no container running."],
     links: [{ file: "specs/tla/JobConform.tla", sym: "CheckerCleaned", does: "in the spec" }, { file: "specs/tla/JobConform.tla", sym: "NoZombieContainer", does: "in the spec" }],
-  },
-
-  // ---- Usage ----
-  {
-    id: "usage/view",
-    name: "Usage",
-    sub: "Today · Lifetime · Workers",
-    lines: ["It opens on today: one bar per hour, an hour opens its minutes, and the total opens the rows it adds up.", "Lifetime, a toggle away, is every week, day or hour since the first message, with the moments that explain the jumps."],
-    links: [{ file: "web/src/components/CostExplorer.tsx", sym: "CostModal", does: "the window" }, { file: "usage/costhistory.ts", sym: "dailyCost", does: "its numbers" }, { part: "usage/causes" }, { part: "usage/pills" }, { part: "usage/gate" }],
-  },
-  {
-    id: "usage/causes",
-    name: "each dollar's cause",
-    lines: ["Output and input, cache reads, and cache writes for a new turn, after an idle hour, or after a compaction."],
-    links: [{ file: "usage/costhistory.ts", sym: "CAUSES", does: "the causes" }],
-  },
-  {
-    id: "usage/pills",
-    name: "cost pills",
-    sub: "only where the user goes looking",
-    lines: ["Every job, todo, artifact and room has one cost, shown as ¢ to $$$$ in a preview or Info, never in a default list; ! at $100 shows anywhere until acknowledged."],
-    links: [{ file: "usage/cost-items.ts", sym: "costItems", does: "one cost per item" }, { file: "web/src/components/CostPill.tsx", sym: "CostPill", does: "the pill" }],
-  },
-  {
-    id: "usage/gate",
-    name: "Still worth it?",
-    sub: "a todo's first $100",
-    lines: ["The first time a todo's work reaches $100, or its cap, the server opens a gate: Keep going, Cap at $N, or Stop. The $100 one opens once."],
-    links: [{ file: "usage/cost-items.ts", sym: "costGates", does: "opens it" }, { file: "usage/cost-items.ts", sym: "COST_GATE", does: "its question" }, { part: "todos/holds" }],
-  },
-  {
-    id: "usage/thread",
-    name: "the Usage thread",
-    sub: "reads it",
-    lines: ["It reads a day's facts by hour, cause, thread and source, checks them and proposes what to change.", "From 06:00 each day flow.ts stores the last 30 days of messages, cost and jobs, and wakes it only when a trigger trips."],
-    links: [{ file: "usage/flow.ts", does: "the daily flow reading and its triggers" }, { memo: "~/Artifacts/Log/Usage.md" }],
-  },
-  {
-    id: "usage/calls",
-    name: "every thread",
-    sub: "each call counted where it is made",
-    lines: ["Each model call, in the main chat or any thread, a turn or a compaction, leaves its tokens, and its cost if metered, on its entry, and a span in telemetry.sqlite."],
-    links: [{ part: "usage/billing" }, { part: "usage/each-call" }],
-  },
-  {
-    id: "usage/billing",
-    name: "dollars or quota",
-    sub: "how a harness bills",
-    lines: ["Each harness declares how a turn bills: metered calls cost dollars; quota turns count against a plan, so no $0 is ever shown for one."],
-    links: [{ file: "harness/harness.ts", sym: "billing", does: "metered unless a harness says otherwise" }, { file: "web/src/components/Telemetry.tsx", sym: "metered", does: "cost shown only when metered" }],
-  },
-  {
-    id: "usage/thread-reads",
-    name: "reads all four",
-    lines: ["The Usage thread reads a day of entries, spans, Claude Code calls and taps, by hour, cause, thread and source."],
-    links: [{ part: "usage/thread" }, { file: "usage/flow.ts", sym: "triggers", does: "the 06:00 flow reading, and what wakes the thread" }],
-  },
-  {
-    id: "usage/each-call",
-    name: "tokens, cost",
-    lines: ["Every pi.assistant entry carries its call's tokens and cost, back to log's first message."],
-    links: [{ file: "usage/costhistory.ts", sym: "readAll", does: "reads them" }],
-  },
-  {
-    id: "usage/claude-code",
-    name: "Claude Code",
-    sub: "workers' and the user's sessions",
-    lines: ["Counted from its own session logs, every session on the Mac, each message once, priced from the published table; shown apart from log's threads, and added to the day's total."],
-    links: [{ file: "usage/claudecode.ts", sym: "claudeCodeCalls", does: "reads and indexes the sessions" }, { file: "usage/claudecode.ts", sym: "PRICES", does: "the prices" }],
-  },
-  {
-    id: "usage/max",
-    name: "User",
-    sub: "opens and taps",
-    lines: ["What he opens and taps, and for how long, never what he types; previews and scripts are left out."],
-    links: [{ file: "usage/use-api.ts", sym: "handleUse", does: "POST /api/use" }],
-  },
-  {
-    id: "usage/entries",
-    name: "entries",
-    sub: "pi.assistant",
-    lines: ["Each model turn's entry, with its tokens and cost."],
-    links: [{ part: "log/entries" }],
-  },
-  {
-    id: "usage/telemetry",
-    name: "telemetry.sqlite",
-    sub: "a file beside log.sqlite",
-    lines: ["Every request as a span, ids and numbers only, never prompt or answer text, kept 90 days: how a turn's time splits between model and tools."],
-    links: [{ file: "usage/telemetry.ts", sym: "RETENTION_MS", does: "90 days" }, { file: "usage/telemetry.ts", sym: "openTelemetry", does: "the recorder" }],
-  },
-  {
-    id: "usage/cc-call",
-    name: "cc-call",
-    sub: "log_state, each Claude Code call",
-    lines: ["Claude Code deletes its logs after 30 days, so each call is kept here once read, with the file it came from in cc-file."],
-    links: [{ file: "usage/claudecode.ts", sym: "claudeCodeCalls", does: "keeps its own index" }],
-  },
-  {
-    id: "usage/use",
-    name: "use",
-    sub: "log_state",
-    lines: ["One line per open or tap, read by the Usage thread to see what the user uses; a control nobody uses can go."],
-    links: [{ file: "usage/use-api.ts", sym: "handleUse", does: "appends each event" }, { part: "ui/use" }],
   },
 
   // ---- UI ----
@@ -1053,6 +951,7 @@ export const PARTS: Part[] = [
     lines: ["Vite, React, Tailwind and shadcn; built into web/dist, and every open view reloads when it changes."],
     links: [{ file: "log.ts", sym: "reloadTimer", does: "a rebuilt UI reloads every view" }, { file: "web/src/lib/modals.ts", sym: "parse", does: "each view's address" }],
   },
+  ...MORE,
 ]
 
 export const PART = new Map(PARTS.map((p) => [p.id, p]))

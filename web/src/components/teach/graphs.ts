@@ -103,7 +103,7 @@ const log: Graph = {
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; Memory is an organ thread (usage/cost-items.ts:ORGAN_THREADS)
     { from: "main", to: "memory", plain: true },
     // ev: log.ts#rexcel (a thread sets its own job, only for long or parallel work, and lands it); job notes back to the setter: log.ts:deliver
-    { from: "main", to: "workers", label: "a job", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
+    { from: "main", to: "workers", label: "jobs", both: true, straight: true, part: "log/bus", trip: 3, back: 4 },
     // ev: todos/todos.ts:todoTool; todo tool calls: main chat 107 (Todos thread 345)
     { from: "main", to: "todos", part: "todos/tool", trip: 2 },
     // ev: home, not a flow: the user's drawing ~/Artifacts/Log/drawing.jpg; every artifact's rooms climb to the main chat (artifacts/rooms.ts:flagUp)
@@ -435,5 +435,156 @@ const ui: Graph = {
   ],
 }
 
-export const GRAPHS: Graph[] = [log, ref, memory, todos, todoLife, artifacts, workers, jobLife, usage, ui]
+// ---- Journeys: how a message, a job and a fact move through Log (the Log tab, under the whole) ----
+// Each is one path from top to bottom in the order things happen, the user (or the thread that starts it) on top.
+
+const message: Graph = {
+  id: "message",
+  label:
+    "A message: the user sends it from any view; the server takes it, recall adds the memory nearest to it, and the thread it went to (or a todo's owner) takes a turn: its tools act, it mails other threads, and its answer streams into the view they sent from.",
+  nodes: [
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "log/max", p: 0 },
+    { id: "send", name: "/api/send", mono: true, part: "log/talks", p: 1 },
+    { id: "recall", name: "recall", mono: true, part: "memory/recall", p: 2 },
+    { id: "turn", name: "a thread's turn", sub: ["harness/view.ts"], size: SIZE.big, part: "log/durable", p: 3 },
+    { id: "tools", name: "tools", mono: true, size: SIZE.small, part: "log/tools", p: 4 },
+    { id: "mail", name: "other threads", size: SIZE.small, part: "artifacts/tell", p: 4 },
+    { id: "view", name: "his view", sees: true, part: "ui/thread", p: 5 },
+    { id: "version", name: "a new version", sub: ["~/Artifacts"], size: SIZE.small, part: "artifacts/versions", p: 5 },
+  ],
+  edges: [
+    // ev: server/inputs.ts:userInput (every view posts the user's words to /api/send; a nonce drops a repeat: log.ts:repeated)
+    { from: "max", to: "send", label: "sends", straight: true, part: "log/talks", trip: 1 },
+    // ev: log.ts:recalled wraps the message with memory/recall.ts:openRecall's nearest topics and past messages
+    { from: "send", to: "recall", label: "adds what was said before", straight: true, part: "memory/recall", trip: 2 },
+    // ev: todos/todos.ts:ownerOf ([todo id] goes to the todo's owner thread); log.ts:recalled feeds the turn
+    { from: "recall", to: "turn", label: "to its thread or todo owner", straight: true, part: "todos/tap", trip: 3 },
+    // ev: log.ts:todoWord marks a [todo id] pending and sends it to the owner (todos/todos.ts:ownerId), the Todos thread only for main's
+    // ev: harness/codemode.ts:codemodeNames
+    { from: "turn", to: "tools", part: "log/tools", trip: 4 },
+    // ev: harness/mail.ts:post (a tell waits in the mailbox until the receiver wakes, or wakes it when marked now)
+    { from: "turn", to: "mail", label: "mail", part: "artifacts/tell", trip: 4 },
+    // ev: log.ts:onAnswer
+    { from: "turn", to: "view", straight: true, part: "ui/thread", trip: 5 },
+    // ev: artifacts/tool.ts:artifactTool (update makes a version, written through to its file: artifacts/filebacked.ts:writeThrough)
+    { from: "tools", to: "version", part: "artifacts/versions", trip: 5 },
+  ],
+}
+
+const job: Graph = {
+  id: "job",
+  label:
+    "A job: a thread writes a formula, rexcel set; the engine starts an agent in a cel, contained in a worktree; the job's record keeps its time, cost and result; its report comes back to the thread as a note, and the thread lands it.",
+  nodes: [
+    { id: "thread", name: "a thread", size: SIZE.big, part: "workers/thread", p: 0 },
+    { id: "set", name: "rexcel set", mono: true, part: "workers/set", p: 1 },
+    { id: "engine", name: "engine.lua", mono: true, part: "workers/start", p: 2 },
+    { id: "cel", name: "a cel", sub: ["container · worktree"], part: "workers/agent", p: 3 },
+    { id: "record", name: "runs", sub: ["its record, kept"], mono: true, size: SIZE.small, part: "workers/jobs", p: 4 },
+    { id: "note", name: "DONE: note", mono: true, size: SIZE.small, part: "workers/notes", p: 4 },
+    { id: "land", name: "rexcel land", mono: true, part: "workers/land", p: 5 },
+  ],
+  edges: [
+    // ev: rexcel:set_
+    { from: "thread", to: "set", label: "writes a formula", straight: true, part: "workers/set", trip: 1 },
+    // ev: workers/engine.lua:run
+    { from: "set", to: "engine", label: "starts", straight: true, part: "workers/start", trip: 2 },
+    // ev: workers/engine.lua:mac_agent
+    { from: "engine", to: "cel", label: "an agent", straight: true, part: "workers/agent", trip: 3 },
+    // ev: workers/events.ts:startEvents keeps one record per job
+    { from: "cel", to: "record", label: "records", dotted: true, part: "workers/jobs", trip: 4 },
+    // ev: workers/events.ts:flush sends the report to the thread that set the job
+    { from: "cel", to: "note", label: "reports", part: "workers/notes", trip: 4 },
+    // ev: workers/jobs.ts:land
+    { from: "note", to: "land", label: "the thread lands it", part: "workers/land", trip: 5 },
+  ],
+}
+
+const fact: Graph = {
+  id: "fact",
+  label:
+    "A fact: the user says something that lasts; the thread records their exact words as a standing ask, or writes a memory topic citing the entries it rests on; pins and standing asks go into every turn's prompt, recall brings the rest back when a message touches it, and compaction never drops them.",
+  nodes: [
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "memory/max", p: 0 },
+    { id: "thread", name: "a thread", size: SIZE.big, part: "memory/thread", p: 1 },
+    { id: "standing", name: "standing", mono: true, part: "memory/standing", p: 2 },
+    { id: "memory", name: "memory", mono: true, part: "memory/table", p: 2 },
+    { id: "prompt", name: "every turn", view: true, part: "memory/prompt", p: 3 },
+    { id: "recall", name: "his next message", view: true, part: "memory/recall", p: 3 },
+  ],
+  edges: [
+    // ev: memory/standing.ts:verbatim (a standing ask must quote the user's message word for word)
+    { from: "max", to: "thread", label: "says", straight: true, part: "memory/max", trip: 1 },
+    // ev: memory/standing.ts:standingTool
+    { from: "thread", to: "standing", label: "his words", part: "memory/standing", trip: 2 },
+    // ev: memory/memtable.ts:openMemory (every version kept, each citing its entries)
+    { from: "thread", to: "memory", label: "writes, citing him", part: "memory/table", trip: 2 },
+    // ev: memory/standing.ts:standingSection
+    { from: "standing", to: "prompt", part: "memory/standing", trip: 3 },
+    // ev: memory/memory.ts:pinnedSection
+    { from: "memory", to: "prompt", label: "core, pinned", part: "memory/pinned", trip: 3 },
+    // ev: memory/recall.ts:openRecall
+    { from: "memory", to: "recall", label: "rides along", part: "memory/recall", trip: 3 },
+    // ev: memory/memtable.ts:writeTopic (his save in the Memory window is a by: max version)
+    { from: "max", to: "memory", label: "edits", dotted: true, part: "memory/max", trip: 4 },
+  ],
+}
+
+const change: Graph = {
+  id: "change",
+  label:
+    "A change to Log: the thread that made it commits it, the hook refuses what breaks the rules, deploy.ts puts the commit live or rolls back, and a watchdog keeps it up.",
+  nodes: [
+    { id: "thread", name: "a thread", size: SIZE.big, part: "log/durable", p: 0 },
+    { id: "commit", name: "git commit", sub: ["precommit.ts"], mono: true, part: "log/commit", p: 1 },
+    { id: "deploy", name: "deploy.ts", mono: true, part: "log/deploy", p: 2 },
+    { id: "live", name: "~/.log/live", mono: true, part: "log/process", p: 3 },
+    { id: "watch", name: "watchdog", sub: ["2 misses: push"], mono: true, size: SIZE.small, part: "log/watchdog", p: 4 },
+    { id: "deadman", name: "dead-man", sub: ["Cloudflare"], size: SIZE.small, part: "log/watchdog", p: 5 },
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "log/max", p: 6 },
+  ],
+  edges: [
+    // ev: scripts/precommit.ts:BACKSTORY (the hook checks at the commit: types, size, loose files, backstory)
+    { from: "thread", to: "commit", label: "edits", straight: true, part: "log/commit", trip: 1 },
+    // ev: scripts/deploy.ts:check
+    { from: "commit", to: "deploy", straight: true, part: "log/deploy", trip: 2 },
+    // ev: scripts/deploy.ts:finish (health within 45 s, or back to live-good)
+    { from: "deploy", to: "live", label: "healthy in 45 s, else rolls back", straight: true, part: "log/deploy", trip: 3 },
+    // ev: server/watchdog.ts:push
+    { from: "live", to: "watch", label: "every minute", straight: true, part: "log/watchdog", trip: 4 },
+    // ev: server/watchdog.ts:push (after two misses)
+    // ev: server/watchdog.ts:push (the beat to deadman/, each minute)
+    { from: "watch", to: "deadman", label: "beats", straight: true, part: "log/watchdog", trip: 5 },
+    // ev: deadman/worker.ts:LATE
+    { from: "deadman", to: "max", label: "15 min silent", dotted: true, part: "log/watchdog", trip: 6 },
+  ],
+}
+
+const note: Graph = {
+  id: "note",
+  label:
+    "A reader's note: the user shares an artifact, Sync publishes the version they pick, a reader notes a block; the note is kept on Cloudflare, a copy is mailed to the artifact's thread, and Log's view shows it under its block, to resolve.",
+  nodes: [
+    { id: "max", name: "User", sees: true, size: SIZE.max, part: "artifacts/max", p: 0 },
+    { id: "share", name: "a share", part: "artifacts/share", p: 1 },
+    { id: "reader", name: "a reader", sees: true, part: "artifacts/reader-note", p: 2 },
+    { id: "kv", name: "kept on Cloudflare", part: "artifacts/reader-note", p: 3 },
+    { id: "thread", name: "its thread", size: SIZE.big, part: "artifacts/thread", p: 4 },
+    { id: "block", name: "under its block", view: true, part: "artifacts/resolve", p: 4 },
+  ],
+  edges: [
+    // ev: server/sharing.ts:sharing
+    { from: "max", to: "share", label: "shares, syncs", straight: true, part: "artifacts/share", trip: 1 },
+    // ev: server/sharing.ts:newKey (a key link for each reader)
+    { from: "share", to: "reader", label: "reads", straight: true, part: "artifacts/share", trip: 2 },
+    // ev: share/functions/api/feedback.ts:onRequestPost (KV note: queue + shown: copy)
+    { from: "reader", to: "kv", label: "a note", straight: true, part: "artifacts/reader-note", trip: 3 },
+    // ev: usage/feedback.ts:startFeedback (polls the queue, mails a copy)
+    { from: "kv", to: "thread", label: "a copy", part: "artifacts/reader-note", trip: 4 },
+    // ev: web/src/components/DocNotes.tsx:DocNotes (GET /api/share/<id>/notes)
+    { from: "kv", to: "block", label: "to resolve", part: "artifacts/resolve", trip: 4 },
+  ],
+}
+
+export const GRAPHS: Graph[] = [log, message, job, fact, change, note, ref, memory, todos, todoLife, artifacts, workers, jobLife, usage, ui]
 export const GRAPH = new Map(GRAPHS.map((g) => [g.id, g]))

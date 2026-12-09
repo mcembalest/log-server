@@ -3,6 +3,11 @@
 // ("done": marked finished; left as it was when the PUT doesn't say).
 // Kept in log_state "reading" (state.mjs), newest 500.
 import { getDoc, setDoc } from "../server/state.ts";
+import { check } from "../scripts/ref-catalog.ts";
+
+// GET /api/ref/check → the catalog against ~/Ref on disk (scripts/ref-catalog.ts check): counts, and the gaps by name.
+let checked; // { at, v }: a walk of ~/Ref takes a moment, so answer from the last minute's
+const refCheck = () => (checked && Date.now() - checked.at < 60_000 ? checked.v : (checked = { at: Date.now(), v: check() }).v);
 
 let places;
 const load = () => (places ??= getDoc("reading", {}));
@@ -13,6 +18,7 @@ const save = () => {
 };
 
 export async function handleReading(req, res, url, { json, body }) {
+	if (url.pathname === "/api/ref/check" && req.method === "GET") return json(req, res, refCheck()), true;
 	if (url.pathname !== "/api/reading") return false;
 	load();
 	if (req.method === "PUT") {
