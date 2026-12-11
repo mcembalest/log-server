@@ -2,6 +2,7 @@
 // Artifacts system's list (its top-bar icon, #artifacts). An artifact opens as a modal at #artifact/<id>
 // (lib/modals; components/ArtifactView: its thread beside it). A room opens the same way (its thread beside its
 // members): rooms are folders, the main chat the outermost one, and the list shows the whole tree as tiles.
+import { useMobile } from "@/lib/mobile"
 import { clothesEvent, type Outfit } from "@/components/Clothes"
 import { createContext, useContext, useState, useSyncExternalStore } from "react"
 import { ChevronRight, Code2, Ellipsis, FileCode2, FileText, Folder, FolderInput, FolderPlus, Image, MessageSquareShare, PanelsTopLeft, Pencil, Trash2 } from "lucide-react"
@@ -581,7 +582,10 @@ function MoveDialog({ m, onDone }: { m: Member | null; onDone: () => void }) {
 function RoomSection({ room, depth }: { room: RoomItem; depth: number }) {
   const { list, rooms } = useArtifacts()
   const ask = useContext(Ask)
-  const [open, setOpen] = useFold(`room:${room.id}`, false)
+  // On a desktop the top rooms stand open, their tiles in view, with nothing to fold; a phone keeps its folds.
+  const spread = depth === 0 && !useMobile()
+  const [folded, setOpen] = useFold(`room:${room.id}`, false)
+  const open = spread || folded
   const cost = costIn(room.id, useThreadCosts().week, list, rooms)
   const members = useOrdered(membersOf(list, rooms, room.id))
   const subs = members.filter((m) => m.kind === "room").map((m) => m.item as RoomItem)
@@ -589,16 +593,16 @@ function RoomSection({ room, depth }: { room: RoomItem; depth: number }) {
   const n = members.length
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
-    <section className={cn("flex flex-col", depth > 0 && "ml-2 border-l pl-2")} data-room-section={room.id} data-open={open || undefined}>
+    <section className={cn("flex flex-col", depth > 0 && "ml-2 border-l pl-2", spread && "mb-4 break-inside-avoid")} data-room-section={room.id} data-open={open || undefined}>
       <div className="group/room flex min-w-0 items-center gap-0.5">
-        <CollapsibleTrigger
+        {!spread && <CollapsibleTrigger
           aria-label={open ? `Fold ${room.title}` : `Unfold ${room.title}`}
           data-fold={`room:${room.id}`}
           data-use="Fold room"
           className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
         >
           <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
-        </CollapsibleTrigger>
+        </CollapsibleTrigger>}
         <PreviewTrigger m={{ kind: "room", item: room }}>
           <Item asChild className={cn("w-auto min-w-0 flex-nowrap gap-1.5 rounded-lg border-0 px-1.5 py-1 transition-none hover:bg-muted", depth > 0 ? "text-xs" : "text-sm")}>
           <button
@@ -647,9 +651,13 @@ export function RoomTree({ room, label, empty }: { room: number | undefined; lab
             </div>
           </section>
         )}
-        {subs.map((r) => (
-          <RoomSection key={r.id} room={r} depth={0} />
-        ))}
+        {subs.length > 0 && (
+          <div className="gap-x-8 @3xl/nav:columns-2 @6xl/nav:columns-3" data-room-grid>
+            {subs.map((r) => (
+              <RoomSection key={r.id} room={r} depth={0} />
+            ))}
+          </div>
+        )}
         {!here.length && <div className="px-2 py-8 text-center text-note text-muted-foreground">{empty}</div>}
       </div>
       <RenameDialog m={pending?.what === "rename" ? pending.m : null} onDone={() => setPending(null)} />

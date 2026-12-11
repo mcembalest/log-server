@@ -28,6 +28,7 @@ export type ModalProps = {
   lesson?: Topic
   under?: ReactNode // rows under the header's (tabs, a path)
   wide?: boolean
+  fill?: boolean // as a page, the whole width beside the rail (the content lays itself out by its container's width)
   compact?: boolean // a small dialog (Info, Share, Secrets): on a phone it fits its content, up to the windows' height
   onClose: () => void
   children: ReactNode
@@ -87,7 +88,7 @@ function Page({ wide, onClose, className, children, ...rest }: { wide?: boolean;
   )
 }
 
-export function Modal({ title, sub, icon, back, actions, lesson, under, wide, compact, onClose, children, className, ...rest }: ModalProps) {
+export function Modal({ title, sub, icon, back, actions, lesson, under, wide, fill, compact, onClose, children, className, ...rest }: ModalProps) {
   const mobile = useMobile()
   const page = pagesOn && !mobile && !compact
   const Title = page ? PlainTitle : mobile ? DrawerTitle : DialogTitle
@@ -127,7 +128,7 @@ export function Modal({ title, sub, icon, back, actions, lesson, under, wide, co
   }
   if (page)
     return (
-      <Page wide={wide} onClose={onClose} className={className} {...(rest as Omit<ComponentProps<"section">, "children">)}>
+      <Page wide={wide || fill} onClose={onClose} className={className} {...(rest as Omit<ComponentProps<"section">, "children">)}>
         {header}
         {body}
       </Page>

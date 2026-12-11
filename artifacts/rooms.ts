@@ -192,7 +192,7 @@ const ownerRoute = (ix, as, text, items, explicit) => {
 
 // A flag goes up one room: from a thread to its home room's thread, as a third-person message. Answers where it went.
 // A flag naming a todo that another thread owns goes to that owner alone, not up the tree. todos(): the list now.
-// main: a flag that is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change)
+// main: a flag that is plainly the user's call by kind (a package, spending, a deletion, anything public; design and UX ship revertible, not flagged)
 // skips the rooms and goes straight to the main chat (rooms would only pass such flags up unchanged).
 export const flagUp = async (ix, as, text, conversation, context, { todos = async () => [], todo, main = false } = {}) => {
 	const items = (await todos()) ?? [];

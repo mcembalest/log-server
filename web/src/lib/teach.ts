@@ -11,6 +11,7 @@ export const LESSONS = [
   { topic: "todos", short: "Todos", title: "Todos", description: "The user's one list: written by the main chat and the Todos thread, answered by the user, and a todo's life from its TLA+ spec." },
   { topic: "artifacts", short: "Artifacts", title: "Artifacts and rooms", description: "The user's documents, each with its own thread and every version kept, homed in a tree of rooms." },
   { topic: "workers", short: "Workers", title: "Workers", description: "Contained jobs: a brief in, a job record out, and a job's life from its TLA+ spec." },
+  { topic: "services", short: "Services", title: "Background services", description: "What runs on the mini under launchd, who calls whom, and each one's last day, live." },
   { topic: "usage", short: "Usage", title: "Usage", description: "What Log costs and how the user uses it: every call counted where it is made." },
   { topic: "ui", short: "UI", title: "UI", description: "One app on the Mac, the phone and any browser: what user taps is counted, and the UI thread changes it through workers." },
 ] as const

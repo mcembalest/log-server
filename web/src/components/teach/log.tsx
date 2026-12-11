@@ -3,6 +3,7 @@
 // from ./graphs.ts with its dot playing the order, and last the whole: the user, the main chat, the organs, Workers.
 // Every name in a picture opens its part (./parts.ts), which cites the code it rests on; check.ts fails when one drifts.
 import { useEffect, useRef, useState } from "react"
+import { shownStates, type Sheet } from "@/components/cel"
 import { cn } from "@/lib/utils"
 import { Num } from "@/components/Num"
 import { LIBRARY, openModal } from "@/lib/modals"
@@ -33,7 +34,7 @@ function useNow() {
     const load = async () => {
       const [counts, sheet, cost, shares, ref] = await Promise.all([q("todo-counts"), json("/api/sheet"), q("cost-today", `?day=${today()}`), json("/api/shares"), json("/api/ref/check")])
       if (!live) return
-      const states = sheet ? Object.values((sheet.blocks ?? {}) as Record<string, { state?: string }>).map((b) => b.state) : undefined
+      const states = sheet?.windows ? shownStates(sheet as Sheet) : undefined
       const list = Array.isArray(shares) ? (shares as { open?: number; live?: number; newest?: number }[]) : undefined
       setNow((was) => {
         // a view that didn't answer keeps its last value
@@ -64,7 +65,15 @@ function useNow() {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const Dot = () => <span className="text-muted-foreground"> · </span>
+// One item and the dot after it never part, so a line ends on a dot rather than starting with one.
+const Item = ({ children }: { children: React.ReactNode }) => (
+  <>
+    <span className="inline-flex items-baseline">
+      {children}
+      <span className="text-muted-foreground">{"\u00a0·"}</span>
+    </span>{" "}
+  </>
+)
 const link = "inline underline decoration-muted-foreground/40 decoration-dotted underline-offset-4"
 
 function Now() {
@@ -73,29 +82,29 @@ function Now() {
   return (
     <p className={`text-chat leading-relaxed text-balance transition-colors duration-500 ${n.fresh ? "" : "text-muted-foreground"}`} data-teach-now>
       Right now:{" "}
-      <Num q="todo-counts" className="inline font-medium">
-        {has(n.mine) ? `${plural(n.mine!, "decision")} wait${n.mine === 1 ? "s" : ""} on you` : "– decisions wait on you"}
-      </Num>
-      <Dot />
-      <button type="button" className={link} onClick={() => openModal({ kind: "sheet" })}>
-        {has(n.working) ? `${plural(n.working!, "cel")} working${n.needs ? `, ${n.needs} stuck on you` : ""}` : "– cels working"}
-      </button>
-      <Dot />
+      <Item>
+        <Num q="todo-counts" className="inline font-medium">
+          {has(n.mine) ? `${plural(n.mine!, "decision")} wait${n.mine === 1 ? "s" : ""} on you` : "– decisions wait on you"}
+        </Num>
+      </Item>
+      <Item>
+        <button type="button" className={link} onClick={() => openModal({ kind: "sheet" })}>
+          {has(n.working) ? `${plural(n.working!, "cel")} working${n.needs ? `, ${n.needs} stuck on you` : ""}` : "– cels working"}
+        </button>
+      </Item>
       {has(n.notes) && (
-        <>
+        <Item>
           <button type="button" className={link} onClick={() => openModal({ kind: "artifacts" })}>
             {plural(n.notes!, "reader note")} open{n.behind ? `, ${n.behind} ${n.behind === 1 ? "share" : "shares"} behind` : ""}
           </button>
-          <Dot />
-        </>
+        </Item>
       )}
       {has(n.ref) && (
-        <>
+        <Item>
           <button type="button" className={link} onClick={() => openModal({ kind: "file", path: LIBRARY })}>
             {n.ref} works in Ref{n.fetch ? `, ${n.fetch} to fetch` : ""}
           </button>
-          <Dot />
-        </>
+        </Item>
       )}
       Log has spent{" "}
       <Num q="cost-today" day={today()} className="inline">

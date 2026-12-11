@@ -62,7 +62,7 @@ export function NavShell({
   const me = ORGANS.find((o) => o.organ === organ)!
   const under = !back && (
     <div className="flex flex-col gap-1.5 px-1 pb-1">
-      <div className="flex items-center gap-1">
+      <div className="flex max-w-2xl items-center gap-1">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="pl-8 text-base md:text-sm" data-nav-search />
@@ -92,13 +92,14 @@ export function NavShell({
     </div>
   )
   return (
-    <Modal wide={!!beside} title={title ?? me.title} icon={back ? undefined : me.icon} sub={sub} lesson={lesson} back={back} under={under} onClose={onClose} data-modal={organ} data-nav={organ}>
+    <Modal wide={!!beside} fill title={title ?? me.title} icon={back ? undefined : me.icon} sub={sub} lesson={lesson} back={back} under={under} onClose={onClose} data-modal={organ} data-nav={organ}>
       {beside ? (
         <Split thread={beside} label={me.title}>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         </Split>
       ) : (
-        children
+        // Its width is the container the organ lays out by: one column in a drawer, rooms and groups side by side on a page.
+        <div className="@container/nav">{children}</div>
       )}
     </Modal>
   )

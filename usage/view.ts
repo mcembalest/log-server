@@ -56,6 +56,17 @@ export const run = (name, { day, rows = false, home = process.env.LOG_HOME ?? `$
 		db.exec("CREATE TABLE ledger_day (start INTEGER, thread INTEGER, usd REAL)");
 		const ld = db.prepare("INSERT INTO ledger_day VALUES (?,?,?)");
 		for (const d of ledger.days ?? []) for (const [t, usd] of Object.entries(d.threads ?? {})) ld.run(d.start, Number(t) || null, usd);
+		// The work laptop's Claude Code history (copied to ~/.log/ap-claude/projects, indexed by claudecode.ts into its own
+		// ~/.log/ap-claude/log.sqlite, kept apart from Log's totals) attached read-only as `ap` when a view reads it.
+		// Scratch `apcc` (id, at, model, session, cwd, cost), priced like `cc`.
+		if (/\bapcc\b/.test(expand(v.sql))) {
+			db.exec(`ATTACH 'file:${home}/ap-claude/log.sqlite?mode=ro' AS ap; CREATE TABLE apcc (id TEXT, at INTEGER, model TEXT, session TEXT, cwd TEXT, cost REAL)`);
+			const ins = db.prepare("INSERT INTO apcc VALUES (?,?,?,?,?,?)");
+			for (const { key, value } of db.prepare("SELECT key, value FROM ap.log_state WHERE store = 'cc-call'").all()) {
+				const c = JSON.parse(value);
+				ins.run(key, c.at, c.model ?? null, c.session ?? null, c.cwd ?? null, price(c.model, c.tokens ?? {}) ?? 0);
+			}
+		}
 		// Tool calls, timed: telemetry.sqlite attached read-only as `t` (pi's and agy's tool spans, model requests), and Claude
 		// Code's tool calls (log_state "cc-tool", claudecode.mjs: the tool_use's time and its result's) paired into scratch
 		// `cctool` (id, at, ended, name, what, job, cwd, sub, error), only when the view's SQL reads them.

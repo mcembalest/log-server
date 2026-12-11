@@ -500,3 +500,16 @@ select w.e, w.thread, case when w.thread in (16670, 25243, 16685, 17437, 16694) 
       or lower(json_extract(m.record,'$.data.text')) like '%told you%' or lower(json_extract(m.record,'$.data.text')) like '%wrong%'
       or lower(json_extract(m.record,'$.data.text')) like '%redo%' or lower(json_extract(m.record,'$.data.text')) like '%undo%')) corrections
 from (@wake-turns) w where w.cause in ('wake', 'machine') order by corrections desc, w.usd desc;
+
+-- ap-laptop-calls: Claude Code on the work laptop (host ap) before its OTel export, from the copy of its session files
+-- (~/.log/ap-claude, indexed apart; not in Log's totals): each model call, priced at published API prices (what AP's
+-- plan actually bills may differ).
+-- @name ap-laptop-calls
+select datetime(at/1000, 'unixepoch', 'localtime') at, model, round(cost, 4) cost, session, cwd from apcc
+where at >= :from and at < :to order by at desc;
+
+-- ap-laptop-days: the same per New York day: calls, cost, and Opus's share of the cost. Rows: ap-laptop-calls.
+-- @name ap-laptop-days  @rows ap-laptop-calls
+select date(at/1000 - 18000, 'unixepoch') day, count(*) calls, round(sum(cost), 2) usd,
+  round(100 * sum(case when model like '%opus%' then cost else 0 end) / sum(cost)) opus_pct
+from apcc where at >= :from and at < :to group by day order by day;

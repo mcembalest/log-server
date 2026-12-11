@@ -1,8 +1,11 @@
 // The explorer's routes: GET /api/explorer (the week's movements), /api/explorer/node (one thread's sheet),
-// /api/explorer/semantic (one thread's path through meaning) and /api/explorer/atlas (everything, by thread).
+// /api/explorer/semantic (one thread's path through meaning), /api/explorer/atlas (everything, by thread) and
+// /api/services (the background services, server/services.ts).
 import { explorer, explorerNode } from "./api.ts";
 import { atlas } from "./atlas.ts";
 import { semantic } from "./semantic.ts";
+import { services } from "../server/services.ts";
+export { hear } from "../server/services.ts";
 
 type Ctx = {
 	dbPath: string;
@@ -19,6 +22,7 @@ type Ctx = {
 const bad = (res: any, why: string) => (res.writeHead(400, { "content-type": "text/plain" }).end(why), true);
 
 export const handleExplorer = async (req: any, res: any, url: URL, c: Ctx) => {
+	if (req.method === "GET" && url.pathname === "/api/services") return c.json(req, res, await services(c.home)), true;
 	if (req.method !== "GET" || !url.pathname.startsWith("/api/explorer")) return false;
 	const p = url.pathname;
 	if (p === "/api/explorer") return c.json(req, res, explorer({ dbPath: c.dbPath, rooms: c.rooms(), items: c.items(), since: Number(url.searchParams.get("since") ?? NaN), decisions: c.decisions() })), true;

@@ -37,7 +37,7 @@ export function ArtifactsNav({ onClose }: { onClose: () => void }) {
       setSort={setSort}
       onClose={onClose}
     >
-      <div className="p-2">
+      <div className="p-2 @3xl/nav:px-5 @3xl/nav:py-4">
         <MemberOrder.Provider value={order}>{q.trim() ? <Hits q={q} order={order} /> : <RoomTree room={rootOf(rooms)} label="Main chat" empty="No artifacts yet. Ask log for a page, a diagram or a document, or open a file as one." />}</MemberOrder.Provider>
       </div>
     </NavShell>

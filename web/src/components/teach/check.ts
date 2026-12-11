@@ -249,6 +249,7 @@ const kinds = (() => {
 each(/(?<![\w./-])((?:log|pi)\.[a-z][\w-]*)\b(?!\.)/g, (m, f) => {
 	if (new RegExp(`\\.(${EXT})$`).test(m[1])) return;
 	names++;
+	if (existsSync(join(HOME, "Library/LaunchAgents", `local.log.${m[1]}.plist`))) return; // a launchd service (Services tab)
 	if (kinds && !kinds.has(m[1])) fail(`${f}: names entry or document kind ${m[1]}, not in log.sqlite (${[...kinds].join(" ")})`);
 });
 // API routes, against the server's code.
@@ -366,7 +367,7 @@ const words = (s) => s.split(/\s+/).filter(Boolean).length;
 // No words under the pictures: the old surface lines and hint are gone for good.
 for (const k of ["SURFACES", "HINT"]) if (k in PARTS_MOD) fail(`parts.ts: exports ${k}: a tab is its pictures only, no caption or hint (briefs/BRIEF-organ-diagrams-show.md)`);
 // Each tab's lesson: <Surface tab> around its picture and nothing else.
-const TAB_FILE = { explorer: "explorer.tsx", log: "log.tsx", ref: "ref.tsx", memory: "memory.tsx", todos: "todos.tsx", artifacts: "artifacts.tsx", workers: "workers.tsx", usage: "usage.tsx", ui: "ui.tsx" };
+const TAB_FILE = { explorer: "explorer.tsx", log: "log.tsx", ref: "ref.tsx", memory: "memory.tsx", todos: "todos.tsx", artifacts: "artifacts.tsx", workers: "workers.tsx", services: "services.tsx", usage: "usage.tsx", ui: "ui.tsx" };
 for (const t of tabs) {
 	const f = TAB_FILE[t];
 	if (!f || !existsSync(join(TEACH, f))) {

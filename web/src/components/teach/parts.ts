@@ -127,7 +127,7 @@ export const PARTS: Part[] = [
     id: "log/bus",
     name: "message bus",
     sub: "tell · flag · job notes · listener events",
-    lines: ["Threads mail each other: a tell carries its kind (ask, report, fyi) and refs checked on sending; a flag goes straight to the main chat; job notes and listener events reach whoever set them.", "A working thread reads mail at once; an idle one at its next wake, or now when it can't wait."],
+    lines: ["Threads mail each other: a tell carries its kind (ask, report, fyi) and refs checked on sending; a flag climbs the rooms to the main chat; job notes and listener events reach whoever set them.", "A working thread reads mail at once; an idle one at its next wake, or now when it can't wait."],
     links: [
       { part: "artifacts/tell" },
       { part: "workers/notes" },
@@ -680,7 +680,7 @@ export const PARTS: Part[] = [
   {
     id: "artifacts/tell",
     name: "tell · flag",
-    lines: ["artifact tell mails a third-person message to any thread (read at its next wake, or at once with now); artifact flag goes straight to the main chat, where it becomes a gated todo.", "A flag naming a todo goes straight to its owner."],
+    lines: ["artifact tell mails a third-person message to any thread (read at its next wake, or at once with now); artifact flag climbs one room at a time to the main chat, where it becomes a gated todo; a flag plainly the user's call (a package, spending, a deletion, anything public) goes straight there. Design and UX aren't flagged: they ship revertible.", "A flag naming a todo goes straight to its owner."],
     links: [{ part: "artifacts/others" }, 
       { file: "artifacts/docs.ts", sym: "thirdInput", does: "a third-person message" },
       { file: "artifacts/rooms.ts", sym: "flagUp", does: "a flag, up one room" },

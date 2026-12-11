@@ -42,7 +42,7 @@ A thread does its own work. The thread that holds the context edits, tests and c
 ## How the parts talk
 
 - **Tell.** `artifact tell` drops a message into another thread, marked as third person so the receiver knows it is not the user speaking.
-- **Flag.** Something that needs the user's decision climbs the room tree: each room settles it or passes it up, and the main chat makes it a gated todo. A flag that is plainly the user's call by kind (a package, spending, a deletion, anything public, a design change) goes straight to the main chat. A flag about a todo goes to that todo's owner.
+- **Flag.** Something that needs the user's decision climbs the room tree: each room settles it or passes it up, and the main chat makes it a gated todo. A flag that is plainly the user's call by kind (a package, spending, a deletion, anything public) goes straight to the main chat. Design and UX changes are not flagged: they ship revertible. A flag about a todo goes to that todo's owner.
 - **Job notes.** Workers report as `[job · …]` notes, heard only for a report (done, failed, verified) or a decision (blocked, stopped, exited, lease expired). They go to the Workers thread and to the thread that set the job.
 - **Event notes.** Listeners (`listeners.mjs`) watch outside sources, such as the software the user follows, and post `[event · …]` notes to an owner thread. A daily round wakes every thread that has standing asks or owned todos, so each checks its work against them even when nothing has arrived.
 - **The latent channel.** Job notes, event notes and third-person messages reach the model unchanged but fold out of the user's view. A turn that answers only latent messages and has nothing for the user ends with `·`, and the view folds it away.

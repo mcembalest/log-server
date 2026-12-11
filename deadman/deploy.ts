@@ -26,6 +26,12 @@ const api = async (path: string, init: RequestInit = {}) => {
 	if (!j.success) throw new Error(`${init.method ?? "GET"} ${path}: ${JSON.stringify(j.errors ?? r.status)}`);
 	return j.result;
 };
+// cf (JSON on stdout, optionally after a result_info: line) covers accounts and KV; cf 1.0 has no command for a Worker's
+// multipart upload, cron schedules or workers.dev subdomain (cf deploy wants a cloudflare.config.ts project on Node), so those stay on api().
+const cf = (...args: string[]) => {
+	const out = execFileSync(process.env.CF_BIN ?? join(process.env.HOME ?? "", ".bun/bin/cf"), args, { encoding: "utf8", env: { ...process.env, CLOUDFLARE_API_TOKEN: CF }, stdio: ["ignore", "pipe", "inherit"] });
+	return JSON.parse(out.replace(/^result_info:.*\n/, ""));
+};
 const json = (o: unknown) => ({ headers: { "content-type": "application/json" }, body: JSON.stringify(o) });
 
 let token = keychain("log-deadman-token");
@@ -37,9 +43,9 @@ if (process.argv.includes("--test")) {
 	process.exit(0);
 }
 
-const account = (await api("/accounts"))[0].id;
-const spaces = await api(`/accounts/${account}/storage/kv/namespaces?per_page=100`);
-const ns = spaces.find((n: { title: string }) => n.title === NAME)?.id ?? (await api(`/accounts/${account}/storage/kv/namespaces`, { method: "POST", ...json({ title: NAME }) })).id;
+const account = cf("accounts", "list")[0].id;
+const spaces = cf("kv", "namespaces", "list", "--per-page", "100");
+const ns = spaces.find((n: { title: string }) => n.title === NAME)?.id ?? cf("kv", "namespaces", "create", "--title", NAME).id;
 
 const d = keychain("rexcel-vapid", "log");
 if (!d) throw new Error("no VAPID key in the Keychain (rexcel-vapid): start the server once, it makes one");

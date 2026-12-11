@@ -26,7 +26,7 @@ import { incidentTool } from "./memory/incident.ts";
 import { standingSection, standingTool } from "./memory/standing.ts";
 import { keysSection, keysTool, openKeys } from "./memory/keys.ts";
 import { memoryDb, memoryTool } from "./memory/memtable.ts";
-import { handleExplorer } from "./explorer/http.ts";
+import { handleExplorer, hear } from "./explorer/http.ts";
 import { keepFresh } from "./explorer/semantic.ts";
 import { openRecall, withRecall } from "./memory/recall.ts";
 import { readTopic, stringOf } from "./memory/memtable.ts";
@@ -1183,10 +1183,10 @@ const serve = async (req, res) => {
 	}
 };
 // A request that throws answers with its error instead of taking log down: the handlers await storage reads, and a
-// quarantined document's read rejects (heal.mjs quarantineDocs; uncaught,
-// every read of one would exit log). A quarantined doc answers 503 with why; anything else 500.
+// quarantined document's read rejects (heal.mjs quarantineDocs; uncaught, every read of one would exit log). A
+// quarantined doc answers 503 with why; anything else 500. hear() counts each request by caller (server/services.ts).
 server.on("request", (req, res) =>
-	serve(req, res).catch((e) => {
+	(hear(req, home), serve(req, res)).catch((e) => {
 		const q = quarantinedId(e);
 		console.log(`log: ${req.method} ${req.url} failed: ${q !== undefined ? `document ${q} is quarantined` : (e?.stack ?? e)}`);
 		const failed = q === undefined && (e?.name === "SessionFailed" || !!harnessRef?.failure);

@@ -6,7 +6,7 @@
 // formula. The cel's terminal parts (Read, Screen, Control) are components/cel.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from "lucide-react"
-import { Answer, Cel, Glyph, celName, postCel, titleOf, useFeeds, useSheet, useWide, windowOf, type CelInfo, type Sheet, type State } from "@/components/cel"
+import { Answer, Cel, Glyph, celName, postCel, shownState, stateOf, stopped, titleOf, useFeeds, useSheet, useWide, windowOf, type CelInfo, type Sheet, type State } from "@/components/cel"
 import { CostPill } from "@/components/CostPill"
 import { CostAlert } from "@/components/CostAlert"
 import { HoldupLine, useTodosLive } from "@/components/HoldupLine"
@@ -32,10 +32,6 @@ type Stale = { stale?: boolean }
 const bgOf = (i: CelInfo) => (i as CelInfo & { background?: string }).background
 const inBg = (i: CelInfo) => (bgOf(i) ? `${bgOf(i)} in background` : undefined)
 // The server's state; from the program status alone while log still runs a sheet.mjs older than this window.
-const stateOf = (i: CelInfo, s = i.status?.state): State => i.state ?? (s === "blocked" || s === "error" ? "needs" : s === "working" ? "working" : "idle")
-// Only a blocked cel needs the user. A stopped or errored job is Workers' to restart, so it is shown as idle, not as an alarm.
-const stopped = (i: CelInfo) => stateOf(i) === "needs" && i.status?.state !== "blocked"
-const shownState = (i: CelInfo): State => (stopped(i) ? "idle" : stateOf(i))
 const hasWork = (i: CelInfo) => !!(i.formula || i.job)
 // ---- Costs (UI.md §Rules 7 v16): pills only in the cel's panel; rows, tiles and todo headings show only the ! alert
 // ($100+, acknowledged from its popover in components/CostAlert until the next $100 step).

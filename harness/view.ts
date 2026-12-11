@@ -28,6 +28,9 @@ export const leanView = (messages) => {
 	let start = -1;
 	for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "user") { start = i; break; }
 	if (start < 0 || !ROUTINE.test(textOf(messages[start].content).trimStart())) return undefined;
+	// A note steered into a run already under way follows a tool result; only a note that starts the run goes lean, so a
+	// working turn never loses its transcript mid-way.
+	if (messages[start - 1]?.role === "toolResult") return undefined;
 	const m = messages[start];
 	const content = typeof m.content === "string" ? NOTE + m.content : [{ type: "text", text: NOTE }, ...(m.content ?? [])];
 	return [...messages.filter((x, i) => i < start && x.role === "system"), { ...m, content }, ...messages.slice(start + 1)];
