@@ -71,9 +71,18 @@ const resolvedLibraryRel = resolveLibraryRel({
 	libraryConfig: conf("places.library"),
 	refConfig: conf("places.ref"),
 });
-const libraryAliases = [...new Set(["Ref", "Reference", `${resolvedStateRel}/library`, ".log-server/library"])].filter(
-	(a) => a !== resolvedLibraryRel,
-);
+const libraryAliasesFor = (rel: string): string[] =>
+	[...new Set(["Ref", "Reference", `${resolvedStateRel}/library`, ".log-server/library"])].filter((a) => a !== rel);
+const libraryAliases = libraryAliasesFor(resolvedLibraryRel);
+const libraryRelFor = (home: string): string =>
+	home === homedir()
+		? resolvedLibraryRel
+		: resolveLibraryRel({
+				home,
+				stateRel: resolvedStateRel,
+				libraryConfig: conf("places.library"),
+				refConfig: conf("places.ref"),
+			});
 export const PLACES: Record<PlaceKey, PlaceDef> = Object.fromEntries(
 	(Object.entries(DEFAULTS) as [PlaceKey, PlaceDef][]).map(([k, p]) => {
 		if (k === "library" || k === "ref") return [k, { ...p, path: resolvedLibraryRel, aliases: libraryAliases }];
@@ -92,12 +101,17 @@ export const placed = (text: string): string =>
 // If an absolute path targets a migrated place alias (e.g. legacy ~/Ref/... after moving to ~/.log-server/library/...),
 // map it onto the place's current disk path.
 export const resolvePlaceAlias = (absPath: string, home = homedir()): string | undefined => {
-	for (const p of Object.values(PLACES)) {
-		if (!p.root || !p.aliases.length) continue;
-		for (const alias of p.aliases) {
+	const libRel = libraryRelFor(home);
+	for (const [k, p] of Object.entries(PLACES) as [PlaceKey, PlaceDef][]) {
+		if (!p.root) continue;
+		const isLib = k === "library" || k === "ref";
+		const pathRel = isLib ? libRel : p.path;
+		const aliases = isLib ? libraryAliasesFor(libRel) : p.aliases;
+		if (!aliases.length) continue;
+		for (const alias of aliases) {
 			const oldRoot = join(home, alias);
 			if (absPath === oldRoot || absPath.startsWith(oldRoot + sep)) {
-				return join(home, p.path) + absPath.slice(oldRoot.length);
+				return join(home, pathRel) + absPath.slice(oldRoot.length);
 			}
 		}
 	}
@@ -105,8 +119,15 @@ export const resolvePlaceAlias = (absPath: string, home = homedir()): string | u
 };
 
 const abs = (p: string, home: string): string => join(home, p);
-export const placePath = (key: PlaceKey | string, home = homedir()): string => abs(PLACES[key as PlaceKey].path, home);
-export const roots = (home = homedir()): string[] => [...new Set(Object.values(PLACES).filter((p) => p.root).map((p) => abs(p.path, home)))];
+export const placePath = (key: PlaceKey | string, home = homedir()): string =>
+	abs(key === "library" || key === "ref" ? libraryRelFor(home) : PLACES[key as PlaceKey].path, home);
+export const roots = (home = homedir()): string[] => [
+	...new Set(
+		(Object.entries(PLACES) as [PlaceKey, PlaceDef][])
+			.filter(([, p]) => p.root)
+			.map(([k, p]) => abs(k === "library" || k === "ref" ? libraryRelFor(home) : p.path, home)),
+	),
+];
 // The git repos backup.ts bundles: the places marked backup, and every other repo directly under the code place, keyed
 // by its folder name's letters.
 export const repos = (home = homedir()): Record<string, string> => {

@@ -1,5 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   closeRefState,
   isLibraryRoot,
@@ -14,7 +17,7 @@ import {
   tracked,
 } from "../web/src/lib/reading.ts";
 import { mergeServerView } from "../web/src/lib/view.ts";
-import { resolveLibraryRel } from "../server/places.ts";
+import { placePath, resolveLibraryRel, resolvePlaceAlias, roots as placeRoots } from "../server/places.ts";
 
 describe("ref.open state transitions", () => {
   test("isRefFile accepts any concrete file under ~/Ref, not just ~/Ref/reading/", () => {
@@ -172,5 +175,30 @@ describe("cross-device view and reading merges", () => {
     assert.equal(resolveLibraryRel({ home: "/h", libraryConfig: ".log-server/library", refConfig: "CustomRef", exists: has("/h/.log-server/library") }), "CustomRef");
     // Custom places.state flows into default library path
     assert.equal(resolveLibraryRel({ home: "/h", stateRel: ".mylog", exists: has() }), ".mylog/library");
+  });
+
+  test("placePath, roots, and resolvePlaceAlias resolve library per custom home directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "places-home-"));
+    try {
+      const legacyHome = join(dir, "legacy");
+      mkdirSync(join(legacyHome, "Ref"), { recursive: true });
+      assert.equal(placePath("library", legacyHome), join(legacyHome, "Ref"));
+      assert.ok(placeRoots(legacyHome).includes(join(legacyHome, "Ref")));
+      assert.equal(
+        resolvePlaceAlias(join(legacyHome, ".log-server", "library", "a.md"), legacyHome),
+        join(legacyHome, "Ref", "a.md"),
+      );
+
+      const migratedHome = join(dir, "migrated");
+      mkdirSync(join(migratedHome, ".log-server", "library"), { recursive: true });
+      assert.equal(placePath("library", migratedHome), join(migratedHome, ".log-server", "library"));
+      assert.ok(placeRoots(migratedHome).includes(join(migratedHome, ".log-server", "library")));
+      assert.equal(
+        resolvePlaceAlias(join(migratedHome, "Ref", "a.md"), migratedHome),
+        join(migratedHome, ".log-server", "library", "a.md"),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
