@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 
 export type SheafState = "running" | "gated" | "blocked" | "idle" | "muted"
 export type OmegaTruth = "incorporated" | "read" | "submitted" | "queued" | "unknown"
+export type SheafMode = "fit" | "scroll"
 
 export type SheafTurn = { at: number; side: "in" | "out"; w: number }
 export type SheafWorker = {
@@ -92,7 +93,31 @@ export type FlatRow = {
   hasChildren: boolean
   hiddenChildren: number
   y: number
+  rowH: number
+  showLabel: boolean
   workers: Array<SheafWorker & { lane: number }>
+}
+
+export type SheafMetrics = {
+  compact: boolean
+  ultraDense: boolean
+  rowH: number
+  fontSize: number
+  rootHalf: number
+  roomHalf: number
+  sheetW: number
+  sheetH: number
+  tickOffset: number
+  tickStroke: number
+  spurBaseOffset: number
+  spurStep: number
+  spurNodeR: number
+  chevronSize: number
+  arrowLen: number
+  arrowHalfH: number
+  haloPad: number
+  topPad: number
+  clientMaxChars: number
 }
 
 export type PlacedClientEdge = {
@@ -213,6 +238,8 @@ const fmtAxisTick = (ts: number, days: number) => {
 
 export const trunc = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s)
 
+const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
 export function buildSheafLayout(opts: {
   data: SheafData
   byId: Map<number, SheafNode>
@@ -222,8 +249,14 @@ export function buildSheafLayout(opts: {
   showAll: boolean
   collapsed: Set<number>
   days: number
+  mode?: SheafMode
+  viewport?: { w: number; h: number }
 }) {
   const { data, byId, query, stateFilter, truthFilter, showAll, collapsed, days } = opts
+  const mode: SheafMode = opts.mode ?? "fit"
+  const fit = mode === "fit"
+  const vpW = Math.max(320, Math.floor(opts.viewport?.w ?? 1120))
+  const vpH = Math.max(220, Math.floor(opts.viewport?.h ?? 620))
   const q = query.trim().toLowerCase()
   const childrenOf = new Map<number, SheafNode[]>()
   for (const n of data.nodes) {
@@ -327,6 +360,8 @@ export function buildSheafLayout(opts: {
       hasChildren: kids.length > 0,
       hiddenChildren: isCollapsed ? countDescendants(id) : 0,
       y: 0,
+      rowH: 30,
+      showLabel: true,
       workers: assignLanes(workersByThread.get(id) ?? []),
     }
     rows.push(row)
@@ -347,15 +382,88 @@ export function buildSheafLayout(opts: {
   }
   walk(data.root, 0)
 
-  const TOP_PAD = 34
-  const BASE_ROW_H = 33
-  const SPUR_STEP = 12
+  const TOP_PAD = fit ? 25 : 30
+  const BOTTOM_PAD = fit ? 8 : 20
+  let baseRowH = 30
+  let SPUR_STEP = 11
   let curY = TOP_PAD
-  for (const r of rows) {
-    const maxLane = r.workers.reduce((m, w) => Math.max(m, w.lane + 1), 0)
-    curY += maxLane > 0 ? maxLane * SPUR_STEP + 6 : 0
-    r.y = curY + BASE_ROW_H / 2
-    curY += BASE_ROW_H
+
+  if (fit) {
+    const usableH = Math.max(120, vpH - TOP_PAD - BOTTOM_PAD)
+    const n = rows.length
+    const spurWeight = n <= 24 ? 0.26 : n <= 60 ? 0.14 : 0.05
+    const rowLanes = rows.map((r) => Math.min(3, r.workers.reduce((m, w) => Math.max(m, w.lane + 1), 0)))
+    const totalWeight = rowLanes.reduce((s, lanes) => s + 1 + lanes * spurWeight, 0)
+    baseRowH = Math.min(30, usableH / Math.max(1, totalWeight))
+    SPUR_STEP = clamp(2.1, baseRowH * 0.23, 10)
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]
+      const lanes = rowLanes[i]
+      const spurSpace = lanes > 0 ? lanes * spurWeight * baseRowH : 0
+      r.rowH = baseRowH + spurSpace
+      r.y = curY + spurSpace + baseRowH * 0.54
+      curY += r.rowH
+    }
+  } else {
+    for (const r of rows) {
+      const maxLane = r.workers.reduce((m, w) => Math.max(m, w.lane + 1), 0)
+      const spurSpace = maxLane > 0 ? maxLane * SPUR_STEP + 6 : 0
+      r.rowH = baseRowH + spurSpace
+      curY += spurSpace
+      r.y = curY + baseRowH / 2
+      curY += baseRowH
+    }
+  }
+
+  const compact = fit && baseRowH < 20
+  const ultraDense = fit && baseRowH < 10.5
+  const fontSize = ultraDense ? 9.5 : clamp(9, baseRowH * 0.72, 11)
+
+  // In ultra-dense fit mode (e.g. 80–180 rows in one frame), draw priority labels without vertical collision.
+  // Any unlabeled row still surfaces a crisp floating label on hover or click.
+  if (ultraDense && rows.length > 0) {
+    for (const r of rows) r.showLabel = false
+    const minGap = fontSize + 2
+    const priority = (r: FlatRow) => {
+      if (r.node.id === data.root) return 1000
+      if (r.node.state === "running") return 800 + r.node.turnCount
+      if (r.node.state === "gated") return 750
+      if (r.node.room && r.depth === 1) return 600 + r.node.turnCount
+      if (r.node.room && r.depth === 2) return 400 + r.node.turnCount
+      if (r.node.turnCount > 0) return 200 + Math.min(150, r.node.turnCount)
+      return Math.max(0, 60 - r.depth * 10)
+    }
+    const order = rows.map((_, i) => i).sort((a, b) => priority(rows[b]) - priority(rows[a]))
+    const takenY: number[] = []
+    for (const idx of order) {
+      const y = rows[idx].y
+      if (takenY.every((ty) => Math.abs(ty - y) >= minGap)) {
+        rows[idx].showLabel = true
+        takenY.push(y)
+      }
+    }
+  }
+
+  const metrics: SheafMetrics = {
+    compact,
+    ultraDense,
+    rowH: baseRowH,
+    fontSize,
+    rootHalf: clamp(3.4, baseRowH * 0.28, 8.5),
+    roomHalf: clamp(2.2, baseRowH * 0.22, 6.2),
+    sheetW: clamp(4.2, baseRowH * 0.36, 10.5),
+    sheetH: clamp(5.2, baseRowH * 0.44, 13.5),
+    tickOffset: clamp(1.3, baseRowH * 0.19, 5.2),
+    tickStroke: clamp(1.1, baseRowH * 0.16, 3.2),
+    spurBaseOffset: clamp(3.0, baseRowH * 0.29, 11),
+    spurStep: SPUR_STEP,
+    spurNodeR: clamp(1.6, baseRowH * 0.15, 3.5),
+    chevronSize: clamp(7.5, baseRowH * 0.64, 12),
+    arrowLen: compact ? 3.5 : 4.5,
+    arrowHalfH: compact ? 2.6 : 3.5,
+    haloPad: compact ? 1.8 : 3.8,
+    topPad: TOP_PAD,
+    clientMaxChars: vpW < 640 ? 9 : 14,
   }
 
   // Place boundary clients on the outer left rail when present, strictly separating current grants from historical provenance.
@@ -368,14 +476,20 @@ export function buildSheafLayout(opts: {
     })
   })
   const hasClients = rawClients.length > 0
-  const CLIENT_X = 114
-  const BOUNDARY_X = 136
-  const STEP_X = 22
-  const NODE_X0 = hasClients ? 160 : 26
-  const spineEnd = NODE_X0 + Math.min(maxDepth, 5) * STEP_X + 150
-  const TRACK_X0 = hasClients ? Math.max(354, Math.min(412, spineEnd)) : Math.max(220, Math.min(278, spineEnd))
-  const SVG_W = hasClients ? 1040 : 920
-  const TRACK_X1 = SVG_W - 24
+  const narrow = fit && vpW < 640
+  const SVG_W = fit ? Math.max(360, vpW) : Math.max(hasClients ? 1040 : 920, vpW - 16)
+  const CLIENT_X = narrow ? 62 : 104
+  const BOUNDARY_X = narrow ? 74 : 122
+  const STEP_X = narrow ? 10 : SVG_W >= 1000 ? 18 : 15
+  const NODE_X0 = hasClients ? (narrow ? 88 : 144) : narrow ? 18 : 24
+  const spineRoom = narrow
+    ? hasClients
+      ? 116
+      : 138
+    : clamp(190, Math.round(SVG_W * 0.21), 270)
+  const spineEnd = NODE_X0 + Math.min(maxDepth, 5) * STEP_X + (narrow ? 86 : 142)
+  const TRACK_X0 = Math.min(Math.round(SVG_W * (narrow ? 0.56 : 0.42)), Math.max(NODE_X0 + spineRoom, spineEnd))
+  const TRACK_X1 = SVG_W - (narrow ? 10 : 18)
 
   const rootRow = rowById.get(data.root)
   const statusRank: Record<SheafClientStatus, number> = { connected: 0, scoped: 1, historical: 2 }
@@ -434,16 +548,39 @@ export function buildSheafLayout(opts: {
       a.client.label.localeCompare(b.client.label),
   )
 
-  const MIN_CLIENT_GAP = 36
-  const placedClients: PlacedClient[] = []
-  let nextClientY = TOP_PAD + 16
+  const targetTotalH = fit ? vpH : Math.max(240, curY + BOTTOM_PAD)
+  const availClientH = Math.max(40, targetTotalH - TOP_PAD - BOTTOM_PAD - 16)
+  const MIN_CLIENT_GAP = fit
+    ? Math.min(34, Math.max(14, availClientH / Math.max(1, preClients.length)))
+    : 36
+  const clientYs: number[] = []
+  let nextClientY = TOP_PAD + 10
   for (const pc of preClients) {
     const y = Math.max(nextClientY, pc.idealY)
-    placedClients.push({ client: pc.client, y, edges: pc.edges, hiddenTargets: pc.hiddenTargets })
+    clientYs.push(y)
     nextClientY = y + MIN_CLIENT_GAP
   }
-  const clientBottom = placedClients.length ? placedClients[placedClients.length - 1].y + 28 : 0
-  const totalH = Math.max(240, curY + 24, clientBottom)
+  if (fit && clientYs.length > 0) {
+    const maxClientY = targetTotalH - BOTTOM_PAD - 8
+    if (clientYs[clientYs.length - 1] > maxClientY) {
+      clientYs[clientYs.length - 1] = maxClientY
+      for (let i = clientYs.length - 2; i >= 0; i--) {
+        clientYs[i] = Math.min(clientYs[i], clientYs[i + 1] - MIN_CLIENT_GAP)
+      }
+      if (clientYs[0] < TOP_PAD + 8) {
+        const shift = TOP_PAD + 8 - clientYs[0]
+        for (let i = 0; i < clientYs.length; i++) clientYs[i] += shift
+      }
+    }
+  }
+  const placedClients: PlacedClient[] = preClients.map((pc, i) => ({
+    client: pc.client,
+    y: clientYs[i],
+    edges: pc.edges,
+    hiddenTargets: pc.hiddenTargets,
+  }))
+  const clientBottom = placedClients.length ? placedClients[placedClients.length - 1].y + 24 : 0
+  const totalH = fit ? targetTotalH : Math.max(targetTotalH, clientBottom)
 
   const spanMs = Math.max(1, data.now - data.since)
   const timeToX = (ts: number) => {
@@ -471,7 +608,8 @@ export function buildSheafLayout(opts: {
   }
   const visEdges = [...bundled.values()].sort((a, b) => a.edge.at - b.edge.at)
 
-  const tickCount = days <= 1 ? 6 : days <= 7 ? 7 : 6
+  const trackW = TRACK_X1 - TRACK_X0
+  const tickCount = trackW < 240 ? 2 : trackW < 380 ? 3 : days <= 1 ? 6 : days <= 7 ? 7 : 6
   const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
     const ts = data.since + (spanMs * i) / tickCount
     return { ts, x: timeToX(ts), label: i === tickCount ? "now" : fmtAxisTick(ts, days) }
@@ -494,5 +632,7 @@ export function buildSheafLayout(opts: {
     timeToX,
     ticks,
     SPUR_STEP,
+    metrics,
+    mode,
   }
 }

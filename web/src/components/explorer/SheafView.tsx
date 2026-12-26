@@ -3,20 +3,20 @@
 // Right field = conversation stalks/fibers (turns above/below axis), temporary worker spurs (dashed out, solid return),
 // and cross-branch overlap curves styled by multi-valued Omega truth states (incorporated | read | submitted | queued).
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowUpRight, ChevronDown, ChevronRight, RefreshCw, Search, X } from "lucide-react"
+import { ChevronDown, ChevronRight, RefreshCw, Search, X } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { fmtClock, fmtRel, fmtUsd, openThread } from "@/components/explorer/types"
+import { openThread } from "@/components/explorer/types"
+import { SheafDetailBar, type SheafTarget } from "@/components/explorer/SheafDetailBar"
 import {
   buildSheafLayout,
-  fmtDur,
   STATE_META,
   trunc,
   TRUTH_META,
   useSheaf,
   type OmegaTruth,
   type SheafClient,
-  type SheafEdge,
+  type SheafMode,
   type SheafState,
   type SheafWorker,
 } from "@/components/explorer/sheaf-layout"
@@ -25,28 +25,44 @@ import { useView } from "@/lib/view"
 import { cn } from "@/lib/utils"
 
 type Span = "1" | "7" | "30"
-type HoverTarget =
-  | { kind: "node"; id: number }
-  | { kind: "edge"; edge: SheafEdge }
-  | { kind: "worker"; worker: SheafWorker }
-  | { kind: "client"; id: string }
-  | null
 
 export function SheafView() {
   const [savedSpan, setSpan] = useView<string>("sheaf.days", "1")
+  const [savedMode, setMode] = useView<string>("sheaf.mode", "fit")
   const [showAll, setShowAll] = useState(false)
   const [stateFilter, setStateFilter] = useState<SheafState | null>(null)
   const [truthFilter, setTruthFilter] = useState<OmegaTruth | null>(null)
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set())
   const [query, setQuery] = useState("")
   const [nonce, setNonce] = useState(0)
-  const [hovered, setHovered] = useState<HoverTarget>(null)
-  const [pinned, setPinned] = useState<HoverTarget>(null)
+  const [hovered, setHovered] = useState<SheafTarget>(null)
+  const [pinned, setPinned] = useState<SheafTarget>(null)
+  const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1120, h: 620 })
   const searchRef = useRef<HTMLInputElement>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
 
   const span: Span = savedSpan === "1" || savedSpan === "30" ? savedSpan : "7"
+  const mode: SheafMode = savedMode === "scroll" ? "scroll" : "fit"
+  const fit = mode === "fit"
   const days = Number(span)
   const { data, loading, failed } = useSheaf(days, nonce)
+
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const w = Math.floor(r.width)
+      const h = Math.floor(r.height)
+      if (w > 40 && h > 40) {
+        setViewport((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+      }
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,9 +88,22 @@ export function SheafView() {
   const byId = useMemo(() => new Map((data?.nodes ?? []).map((n) => [n.id, n])), [data])
   const clientById = useMemo(() => new Map<string, SheafClient>((data?.clients ?? []).map((c) => [c.id, c])), [data])
 
+  const foldableRoomIds = useMemo(() => {
+    if (!data) return []
+    const hasChild = new Set<number>()
+    for (const n of data.nodes) {
+      if (n.home != null) hasChild.add(n.home)
+    }
+    return data.nodes.filter((n) => n.home === data.root && hasChild.has(n.id)).map((n) => n.id)
+  }, [data])
+  const allFolded = foldableRoomIds.length > 0 && foldableRoomIds.every((id) => collapsed.has(id))
+  const toggleFoldAll = () => {
+    setCollapsed(allFolded ? new Set() : new Set(foldableRoomIds))
+  }
+
   const layout = useMemo(
-    () => (data ? buildSheafLayout({ data, byId, query, stateFilter, truthFilter, showAll, collapsed, days }) : null),
-    [data, byId, query, stateFilter, truthFilter, showAll, collapsed, days],
+    () => (data ? buildSheafLayout({ data, byId, query, stateFilter, truthFilter, showAll, collapsed, days, mode, viewport }) : null),
+    [data, byId, query, stateFilter, truthFilter, showAll, collapsed, days, mode, viewport],
   )
 
   const activeTarget = hovered ?? pinned
@@ -104,7 +133,7 @@ export function SheafView() {
       data-sheaf
     >
       {/* Top control bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
@@ -134,6 +163,31 @@ export function SheafView() {
             <ToggleGroupItem value="active">Active</ToggleGroupItem>
             <ToggleGroupItem value="all">All{data ? ` (${data.nodes.length})` : ""}</ToggleGroupItem>
           </ToggleGroup>
+
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={mode}
+            onValueChange={(v) => v && setMode(v as SheafMode)}
+            className="[&_button]:h-7 [&_button]:px-2.5 [&_button]:text-xs"
+            data-sheaf-mode
+          >
+            <ToggleGroupItem value="fit">Fit</ToggleGroupItem>
+            <ToggleGroupItem value="scroll">Scroll</ToggleGroupItem>
+          </ToggleGroup>
+
+          {foldableRoomIds.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleFoldAll}
+              className="h-7 cursor-pointer rounded-md border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              data-sheaf-fold
+            >
+              {allFolded ? "Unfold" : "Fold"}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-1 items-center justify-end gap-1.5 sm:flex-initial">
@@ -249,7 +303,14 @@ export function SheafView() {
       )}
 
       {/* Interactive SVG Sheaf canvas */}
-      <div className="min-h-0 flex-1 overflow-auto overscroll-contain bg-background">
+      <div
+        ref={canvasRef}
+        className={cn(
+          "min-h-0 flex-1 bg-background",
+          fit ? "overflow-hidden" : "overflow-auto overscroll-contain",
+        )}
+        data-sheaf-canvas={mode}
+      >
         {failed ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Couldn't load live Sheaf data.</div>
         ) : !layout ? (
@@ -260,10 +321,11 @@ export function SheafView() {
         ) : layout.rows.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">No threads match that filter.</div>
         ) : (
-          <div className="min-w-[760px] px-2 py-2 sm:px-4">
+          <div className={cn(fit ? "h-full w-full" : "min-w-[760px] px-2 py-2 sm:px-4")}>
             <svg
               viewBox={`0 0 ${layout.SVG_W} ${layout.totalH}`}
-              className="block h-auto w-full select-none"
+              preserveAspectRatio={fit ? "xMidYMid meet" : undefined}
+              className={cn("block select-none", fit ? "h-full w-full" : "h-auto w-full")}
               role="img"
               aria-label="Live Topos Sheaf: base space hierarchy, conversation stalks, worker spurs, and cross-branch truth curves"
               onClick={() => setPinned(null)}
@@ -274,18 +336,18 @@ export function SheafView() {
                   <g key={i}>
                     <line
                       x1={tk.x}
-                      y1={24}
+                      y1={layout.metrics.topPad - 2}
                       x2={tk.x}
-                      y2={layout.totalH - 12}
+                      y2={layout.totalH - 6}
                       stroke="currentColor"
                       strokeOpacity={i === layout.ticks.length - 1 ? 0.16 : 0.06}
                       strokeWidth={1}
                     />
                     <text
                       x={tk.x}
-                      y={16}
+                      y={13}
                       textAnchor={i === 0 ? "start" : i === layout.ticks.length - 1 ? "end" : "middle"}
-                      className="fill-muted-foreground font-mono text-[10px]"
+                      className="fill-muted-foreground font-mono text-[9.5px]"
                     >
                       {tk.label}
                     </text>
@@ -293,21 +355,21 @@ export function SheafView() {
                 ))}
                 {layout.hasClients && (
                   <>
-                    <text x={12} y={16} className="fill-muted-foreground font-mono text-[10px] tracking-wider uppercase">
+                    <text x={8} y={13} className="fill-muted-foreground font-mono text-[9.5px] tracking-wider uppercase">
                       clients
                     </text>
                     <line
                       x1={layout.BOUNDARY_X}
-                      y1={24}
+                      y1={layout.metrics.topPad - 2}
                       x2={layout.BOUNDARY_X}
-                      y2={layout.totalH - 12}
+                      y2={layout.totalH - 6}
                       stroke="var(--sheaf-axis)"
-                      strokeWidth={1.25}
+                      strokeWidth={1}
                       strokeDasharray="3 4"
                     />
                   </>
                 )}
-                <text x={layout.NODE_X0 - 8} y={16} className="fill-muted-foreground font-mono text-[10px] tracking-wider uppercase">
+                <text x={layout.NODE_X0 - 6} y={13} className="fill-muted-foreground font-mono text-[9.5px] tracking-wider uppercase">
                   base space X
                 </text>
               </g>
@@ -325,6 +387,7 @@ export function SheafView() {
                     const anyFocus = focusClientId != null || focusNodeId != null || focusEdgeId != null || focusWorkerId != null
                     const opacity = anyFocus ? (isClientFocused || touchesFocusedNode ? 1 : 0.18) : isHistorical ? 0.62 : 0.96
                     const baseStroke = isWeb ? "var(--sheaf-ink)" : isHistorical ? "var(--sheaf-unk)" : "var(--sheaf-client)"
+                    const broadScope = pc.edges.length > 8
 
                     return (
                       <g
@@ -339,76 +402,85 @@ export function SheafView() {
                           setPinned((p) => (p?.kind === "client" && p.id === c.id ? null : { kind: "client", id: c.id }))
                         }}
                       >
-                        <rect x={4} y={pc.y - 12} width={layout.CLIENT_X + 6} height={24} fill="transparent" />
+                        <rect x={2} y={pc.y - 10} width={layout.CLIENT_X + 6} height={20} fill="transparent" />
                         {pc.edges.map((ce) => {
-                          const targetX = layout.NODE_X0 + Math.min(ce.targetRow.depth, 5) * layout.STEP_X - (ce.targetRow.node.id === data?.root ? 12 : 9)
-                          const x1 = layout.CLIENT_X + 6
+                          const targetOffset = ce.targetRow.node.id === data?.root ? layout.metrics.rootHalf + 2 : layout.metrics.roomHalf + 2.5
+                          const targetX = layout.NODE_X0 + Math.min(ce.targetRow.depth, 5) * layout.STEP_X - targetOffset
+                          const x1 = layout.CLIENT_X + 5
                           const y1 = pc.y
                           const x2 = targetX
                           const y2 = ce.targetRow.y
                           const cx1 = layout.BOUNDARY_X + 2
-                          const cx2 = Math.max(layout.BOUNDARY_X + 6, x2 - 22)
+                          const cx2 = Math.max(layout.BOUNDARY_X + 4, x2 - 18)
                           const d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`
-                          // Solid active packet edge requires local web or observed activity on a currently granted thread.
-                          // Current grant without observed packets uses dashed client stroke (scoped); historical-only uses dotted neutral.
                           const isEdgeHist = ce.edgeKind === "historical"
                           const isEdgeSolid = ce.edgeKind === "web" || ce.edgeKind === "active"
                           const edgeStroke = isEdgeHist ? "var(--sheaf-unk)" : baseStroke
-                          const edgeDash = isEdgeSolid ? undefined : isEdgeHist ? "2 3.5" : "5 3.5"
+                          const edgeDash = isEdgeSolid ? undefined : isEdgeHist ? "2 3.5" : "4 3"
                           const edgeHighlight = isClientFocused || focusNodeId === ce.targetRow.node.id
+                          const edgeOpacity = edgeHighlight
+                            ? 0.96
+                            : broadScope && !isEdgeSolid
+                              ? 0.16
+                              : isEdgeSolid
+                                ? 0.82
+                                : isEdgeHist
+                                  ? 0.52
+                                  : 0.65
                           return (
                             <g key={`ce-${c.id}-${ce.targetRow.node.id}`}>
                               <path
                                 d={d}
                                 fill="none"
                                 stroke={edgeStroke}
-                                strokeWidth={edgeHighlight ? 2.2 : isEdgeSolid ? 1.7 : isEdgeHist ? 1.25 : 1.45}
+                                strokeWidth={edgeHighlight ? 1.9 : broadScope ? 0.9 : isEdgeSolid ? 1.5 : 1.15}
                                 strokeDasharray={edgeDash}
-                                strokeOpacity={isEdgeSolid ? (edgeHighlight ? 1 : 0.84) : isEdgeHist ? 0.6 : 0.78}
+                                strokeOpacity={edgeOpacity}
                               />
-                              {isEdgeSolid ? (
-                                <path d={`M ${x2 + 2} ${y2} L ${x2 - 5} ${y2 - 3.2} V ${y2 + 3.2} Z`} fill={edgeStroke} fillOpacity={edgeHighlight ? 1 : 0.88} />
-                              ) : isEdgeHist ? (
-                                <circle cx={x2 - 1} cy={y2} r={2.4} fill="var(--background)" stroke={edgeStroke} strokeWidth={1.35} />
-                              ) : (
-                                <path d={`M ${x2 - 4.5} ${y2 - 3} L ${x2 + 1} ${y2} L ${x2 - 4.5} ${y2 + 3}`} fill="none" stroke={edgeStroke} strokeWidth={1.45} />
-                              )}
+                              {(!broadScope || edgeHighlight) &&
+                                (isEdgeSolid ? (
+                                  <path d={`M ${x2 + 1.5} ${y2} L ${x2 - 4} ${y2 - 2.6} V ${y2 + 2.6} Z`} fill={edgeStroke} fillOpacity={edgeHighlight ? 1 : 0.85} />
+                                ) : isEdgeHist ? (
+                                  <circle cx={x2 - 1} cy={y2} r={2} fill="var(--background)" stroke={edgeStroke} strokeWidth={1.2} />
+                                ) : (
+                                  <path d={`M ${x2 - 3.5} ${y2 - 2.4} L ${x2 + 1} ${y2} L ${x2 - 3.5} ${y2 + 2.4}`} fill="none" stroke={edgeStroke} strokeWidth={1.25} />
+                                ))}
                             </g>
                           )
                         })}
 
                         {isWeb ? (
                           <rect
-                            x={layout.CLIENT_X - 4.5}
-                            y={pc.y - 4.5}
-                            width={9}
-                            height={9}
-                            rx={2}
+                            x={layout.CLIENT_X - 3.5}
+                            y={pc.y - 3.5}
+                            width={7}
+                            height={7}
+                            rx={1.5}
                             fill={baseStroke}
                           />
                         ) : (
                           <circle
                             cx={layout.CLIENT_X}
                             cy={pc.y}
-                            r={4.5}
+                            r={3.5}
                             fill={isConnected ? baseStroke : "var(--background)"}
                             stroke={baseStroke}
-                            strokeWidth={1.85}
+                            strokeWidth={1.6}
                             strokeDasharray={isHistorical ? "2 2" : undefined}
                           />
                         )}
 
                         <text
-                          x={layout.CLIENT_X - 10}
-                          y={pc.y + 3.5}
+                          x={layout.CLIENT_X - 8}
+                          y={pc.y + 3}
                           textAnchor="end"
+                          fontSize={layout.metrics.compact ? 9.5 : 10.5}
                           className={cn(
-                            "text-[11px]",
                             isWeb ? "font-semibold" : "font-medium",
                             isClientFocused ? "fill-foreground underline" : isHistorical ? "fill-muted-foreground italic" : "fill-foreground/90",
                           )}
                         >
-                          {trunc(c.label, 14)}
+                          {trunc(c.label, layout.metrics.clientMaxChars)}
                         </text>
                       </g>
                     )
@@ -420,6 +492,7 @@ export function SheafView() {
               <g>
                 {layout.rows.map((r) => {
                   const n = r.node
+                  const m = layout.metrics
                   const isFocused = focusNodeId === n.id || Boolean(focusedClientTargets?.has(n.id))
                   const isDimmed =
                     (focusClientId != null && !focusedClientTargets?.has(n.id)) ||
@@ -435,17 +508,31 @@ export function SheafView() {
                   const teal = n.state === "running" || isFocused
                   const muted = n.state === "muted"
                   const opacity = isDimmed ? 0.22 : muted ? 0.45 : 1
+                  const bandH = Math.max(m.rowH, 10)
 
                   return (
-                    <g key={`stalk-${n.id}`} opacity={opacity} className="transition-opacity duration-150">
+                    <g
+                      key={`stalk-${n.id}`}
+                      opacity={opacity}
+                      className="transition-opacity duration-150"
+                      onMouseEnter={() => setHovered({ kind: "node", id: n.id })}
+                      onMouseLeave={() => setHovered((h) => (h?.kind === "node" && h.id === n.id ? null : h))}
+                    >
+                      <rect
+                        x={layout.TRACK_X0}
+                        y={r.y - bandH / 2}
+                        width={layout.TRACK_X1 - layout.TRACK_X0}
+                        height={bandH}
+                        fill="transparent"
+                      />
                       {isFocused && (
                         <rect
-                          x={layout.hasClients ? layout.BOUNDARY_X + 4 : 4}
-                          y={r.y - 16}
-                          width={layout.SVG_W - (layout.hasClients ? layout.BOUNDARY_X + 8 : 8)}
-                          height={32}
-                          rx={6}
-                          className="fill-muted/45"
+                          x={layout.hasClients ? layout.BOUNDARY_X + 3 : 3}
+                          y={r.y - bandH / 2}
+                          width={layout.SVG_W - (layout.hasClients ? layout.BOUNDARY_X + 6 : 6)}
+                          height={bandH}
+                          rx={m.compact ? 3 : 6}
+                          className="fill-muted/50"
                         />
                       )}
                       <line
@@ -454,14 +541,14 @@ export function SheafView() {
                         x2={layout.TRACK_X1}
                         y2={r.y}
                         stroke={teal ? "var(--sheaf-teal)" : "var(--sheaf-axis)"}
-                        strokeWidth={teal ? 2.25 : 1.25}
+                        strokeWidth={teal ? (m.compact ? 1.65 : 2.15) : m.ultraDense ? 0.75 : 1.1}
                         strokeDasharray={muted ? "2 4" : undefined}
                       />
                       {n.turns.map((t, idx) => {
                         const x = layout.timeToX(t.at)
-                        const len = t.side === "in" ? 4 + t.w * 3.5 : 6 + t.w * 5.5
-                        const clampedLen = Math.min(len, Math.max(3, layout.TRACK_X1 - x))
-                        const ty = t.side === "in" ? r.y - 5.5 : r.y + 5.5
+                        const len = t.side === "in" ? 3.5 + t.w * 3 : 5 + t.w * 4.5
+                        const clampedLen = Math.min(len, Math.max(2.5, layout.TRACK_X1 - x))
+                        const ty = t.side === "in" ? r.y - m.tickOffset : r.y + m.tickOffset
                         return (
                           <line
                             key={idx}
@@ -471,7 +558,7 @@ export function SheafView() {
                             y2={ty}
                             stroke={teal ? "var(--sheaf-teal)" : "var(--sheaf-ink)"}
                             strokeOpacity={t.side === "in" ? (teal ? 0.92 : 0.55) : teal ? 0.42 : 0.24}
-                            strokeWidth={3.5}
+                            strokeWidth={m.tickStroke}
                             strokeLinecap="butt"
                           />
                         )
@@ -482,15 +569,15 @@ export function SheafView() {
               </g>
 
               {/* Layer 2: Base space hierarchy stems */}
-              <g fill="none" stroke="var(--sheaf-ink)" strokeOpacity={0.22} strokeWidth={1.5}>
+              <g fill="none" stroke="var(--sheaf-ink)" strokeOpacity={0.22} strokeWidth={layout.metrics.ultraDense ? 0.9 : 1.25}>
                 {layout.rows.map((r) => {
                   if (r.node.home == null) return null
                   const parent = layout.rowById.get(r.node.home)
                   if (!parent) return null
                   const x1 = layout.NODE_X0 + Math.min(parent.depth, 5) * layout.STEP_X
-                  const x2 = layout.NODE_X0 + Math.min(r.depth, 5) * layout.STEP_X - 8
+                  const x2 = layout.NODE_X0 + Math.min(r.depth, 5) * layout.STEP_X - (layout.metrics.roomHalf + 2)
                   const mx = x1 + (x2 - x1) * 0.55
-                  return <path key={`stem-${r.node.id}`} d={`M ${x1} ${parent.y + 7} C ${x1} ${r.y}, ${mx} ${r.y}, ${x2} ${r.y}`} />
+                  return <path key={`stem-${r.node.id}`} d={`M ${x1} ${parent.y + layout.metrics.roomHalf} C ${x1} ${r.y}, ${mx} ${r.y}, ${x2} ${r.y}`} />
                 })}
               </g>
 
@@ -498,17 +585,19 @@ export function SheafView() {
               <g>
                 {layout.rows.map((r) =>
                   r.workers.map((w) => {
+                    const m = layout.metrics
                     const running = w.ended == null && (w.status === "running" || w.status === "queued" || w.status === "active")
                     const rawStart = layout.timeToX(w.started)
                     const rawEnd = w.ended != null ? layout.timeToX(w.ended) : layout.TRACK_X1 - 6
-                    const minSpan = running ? 28 : 42
+                    const minSpan = running ? (m.compact ? 18 : 28) : m.compact ? 26 : 42
                     const xEnd = Math.min(layout.TRACK_X1 - 4, Math.max(rawStart + minSpan, rawEnd))
-                    const xStart = Math.max(layout.TRACK_X0 + 8, Math.min(rawStart, xEnd - minSpan))
-                    const ySpur = r.y - 12 - w.lane * layout.SPUR_STEP
+                    const xStart = Math.max(layout.TRACK_X0 + 6, Math.min(rawStart, xEnd - minSpan))
+                    const ySpur = Math.max(m.topPad - 2, r.y - m.spurBaseOffset - w.lane * m.spurStep)
                     const failedW = w.status === "failed" || w.status === "error"
-                    const xMid = running ? xEnd - 4 : xStart + (xEnd - xStart) * 0.5
-                    const xShoulderL = Math.min(xMid - 4, xStart + 14)
-                    const xShoulderR = Math.max(xMid + 4, xEnd - 14)
+                    const xMid = running ? xEnd - 3 : xStart + (xEnd - xStart) * 0.5
+                    const shoulder = m.compact ? 7 : 13
+                    const xShoulderL = Math.min(xMid - 3, xStart + shoulder)
+                    const xShoulderR = Math.max(xMid + 3, xEnd - shoulder)
                     const isFocused = focusWorkerId === w.id || focusNodeId === r.node.id
                     const isDimmed = (focusNodeId != null || focusEdgeId != null || focusWorkerId != null || focusClientId != null) && !isFocused
                     const color = failedW ? "#dc2626" : "var(--sheaf-teal)"
@@ -525,27 +614,38 @@ export function SheafView() {
                         }}
                       >
                         <path
-                          d={`M ${xStart} ${r.y} C ${xStart + 9} ${r.y}, ${xStart + 5} ${ySpur}, ${xShoulderL} ${ySpur} H ${xMid}`}
+                          d={`M ${xStart} ${r.y} C ${xStart + 5} ${r.y}, ${xStart + 3} ${ySpur}, ${xShoulderL} ${ySpur} H ${xMid}`}
                           fill="none"
                           stroke={color}
-                          strokeWidth={1.5}
-                          strokeDasharray="2.5 3.5"
+                          strokeWidth={m.compact ? 1.15 : 1.5}
+                          strokeDasharray="2.5 3"
                         />
                         {!running && (
                           <>
                             <path
-                              d={`M ${xMid} ${ySpur} H ${xShoulderR} C ${xEnd - 5} ${ySpur}, ${xEnd - 9} ${r.y}, ${xEnd} ${r.y}`}
+                              d={`M ${xMid} ${ySpur} H ${xShoulderR} C ${xEnd - 3} ${ySpur}, ${xEnd - 5} ${r.y}, ${xEnd} ${r.y}`}
                               fill="none"
                               stroke={color}
-                              strokeWidth={1.75}
+                              strokeWidth={m.compact ? 1.3 : 1.7}
                             />
-                            <circle cx={xEnd} cy={r.y} r={2.8} fill={color} />
+                            <circle cx={xEnd} cy={r.y} r={m.spurNodeR * 0.78} fill={color} />
                           </>
                         )}
-                        <circle cx={xStart} cy={r.y} r={2.6} fill="var(--background)" stroke={color} strokeWidth={1.5} />
-                        {running && <circle cx={xMid} cy={ySpur} r={7} fill="none" stroke={color} strokeOpacity={0.35} strokeWidth={1.4} className="animate-pulse" />}
-                        <circle cx={xMid} cy={ySpur} r={3.6} fill="var(--background)" stroke={color} strokeWidth={1.75} />
-                        <path d={`M ${xStart} ${r.y} L ${xMid} ${ySpur} L ${xEnd} ${r.y}`} fill="none" stroke="transparent" strokeWidth={12} />
+                        <circle cx={xStart} cy={r.y} r={m.spurNodeR * 0.72} fill="var(--background)" stroke={color} strokeWidth={1.2} />
+                        {running && (
+                          <circle
+                            cx={xMid}
+                            cy={ySpur}
+                            r={m.spurNodeR * 2}
+                            fill="none"
+                            stroke={color}
+                            strokeOpacity={0.35}
+                            strokeWidth={1.2}
+                            className="animate-pulse"
+                          />
+                        )}
+                        <circle cx={xMid} cy={ySpur} r={m.spurNodeR} fill="var(--background)" stroke={color} strokeWidth={m.compact ? 1.25 : 1.65} />
+                        <path d={`M ${xStart} ${r.y} L ${xMid} ${ySpur} L ${xEnd} ${r.y}`} fill="none" stroke="transparent" strokeWidth={10} />
                       </g>
                     )
                   }),
@@ -555,10 +655,11 @@ export function SheafView() {
               {/* Layer 4: Cross-branch overlap curves with Omega multi-valued truth states */}
               <g>
                 {layout.visEdges.map(({ edge, fromRow, toRow, count }, idx) => {
+                  const m = layout.metrics
                   const meta = TRUTH_META[edge.truth]
                   const xBase = layout.timeToX(edge.at)
-                  const x1 = Math.min(layout.TRACK_X1 - 28, xBase)
-                  const dx = Math.min(36, Math.max(18, Math.abs(toRow.y - fromRow.y) * 0.14))
+                  const x1 = Math.min(layout.TRACK_X1 - 24, xBase)
+                  const dx = Math.min(34, Math.max(14, Math.abs(toRow.y - fromRow.y) * 0.14))
                   const x2 = Math.min(layout.TRACK_X1 - 6, x1 + dx)
                   const y1 = fromRow.y
                   const y2 = toRow.y
@@ -575,13 +676,14 @@ export function SheafView() {
                       ? 0.92
                       : edge.truth === "incorporated"
                         ? isOlder
-                          ? 0.28
-                          : 0.72
+                          ? 0.25
+                          : 0.7
                         : isOlder
-                          ? 0.2
-                          : 0.5
+                          ? 0.18
+                          : 0.48
                   const opacity = anyFocus ? (exact || incident ? 1 : 0.08) : baseOpacity
-                  const strokeW = exact || incident ? 2.4 : count > 2 ? 2.15 : edge.truth === "incorporated" ? 1.85 : 1.55
+                  const baseW = m.compact ? (edge.truth === "incorporated" ? 1.45 : 1.2) : edge.truth === "incorporated" ? 1.8 : 1.5
+                  const strokeW = exact || incident ? 2.2 : count > 2 ? baseW + 0.35 : baseW
 
                   return (
                     <g
@@ -595,22 +697,30 @@ export function SheafView() {
                         setPinned((p) => (p?.kind === "edge" && p.edge.id === edge.id ? null : { kind: "edge", edge }))
                       }}
                     >
-                      <path d={d} fill="none" stroke="var(--background)" strokeWidth={strokeW + 4} pathLength={100} strokeDasharray="0 12 76 100" />
+                      <path d={d} fill="none" stroke="var(--background)" strokeWidth={strokeW + m.haloPad} pathLength={100} strokeDasharray="0 12 76 100" />
                       <path d={d} fill="none" stroke={meta.stroke} strokeWidth={strokeW} strokeDasharray={meta.dash} />
-                      <circle cx={x1} cy={y1} r={2.8} fill={meta.stroke} />
+                      <circle cx={x1} cy={y1} r={m.compact ? 2.1 : 2.6} fill={meta.stroke} />
                       {meta.capDot ? (
-                        <circle cx={x2} cy={y2} r={3.3} fill="var(--background)" stroke={meta.stroke} strokeWidth={1.7} />
+                        <circle cx={x2} cy={y2} r={m.compact ? 2.5 : 3.1} fill="var(--background)" stroke={meta.stroke} strokeWidth={1.5} />
                       ) : meta.filledHead ? (
-                        <path d={`M ${x2 + 4} ${y2} L ${x2 - 4.5} ${y2 - 3.6} V ${y2 + 3.6} Z`} fill={meta.stroke} />
+                        <path
+                          d={`M ${x2 + m.arrowLen - 0.5} ${y2} L ${x2 - m.arrowLen} ${y2 - m.arrowHalfH} V ${y2 + m.arrowHalfH} Z`}
+                          fill={meta.stroke}
+                        />
                       ) : (
-                        <path d={`M ${x2 - 4.5} ${y2 - 3.6} L ${x2 + 2} ${y2} L ${x2 - 4.5} ${y2 + 3.6}`} fill="none" stroke={meta.stroke} strokeWidth={1.65} />
+                        <path
+                          d={`M ${x2 - m.arrowLen} ${y2 - m.arrowHalfH} L ${x2 + 1.5} ${y2} L ${x2 - m.arrowLen} ${y2 + m.arrowHalfH}`}
+                          fill="none"
+                          stroke={meta.stroke}
+                          strokeWidth={1.45}
+                        />
                       )}
                       {count > 1 && (exact || incident) && (
                         <text x={(x1 + x2) / 2 + 5} y={(y1 + y2) / 2} className="fill-foreground font-mono text-[9px] font-semibold">
                           ×{count}
                         </text>
                       )}
-                      <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
+                      <path d={d} fill="none" stroke="transparent" strokeWidth={10} />
                     </g>
                   )
                 })}
@@ -620,6 +730,7 @@ export function SheafView() {
               <g>
                 {layout.rows.map((r) => {
                   const n = r.node
+                  const m = layout.metrics
                   const nx = layout.NODE_X0 + Math.min(r.depth, 5) * layout.STEP_X
                   const isRoot = n.id === data?.root
                   const isFocused = focusNodeId === n.id || Boolean(focusedClientTargets?.has(n.id))
@@ -628,9 +739,12 @@ export function SheafView() {
                   const isGated = n.state === "gated"
                   const isBlocked = n.state === "blocked"
                   const isMuted = n.state === "muted"
-                  const labelX = nx + (isRoot ? 15 : 13)
-                  const maxChars = Math.max(9, Math.floor((layout.TRACK_X0 - labelX - 18) / 6.3))
+                  const glyphHalf = isRoot ? m.rootHalf : n.room ? m.roomHalf : m.sheetW / 2
+                  const labelX = nx + glyphHalf + (m.compact ? 4.5 : 6.5)
+                  const charW = m.fontSize * 0.56
+                  const maxChars = Math.max(7, Math.floor((layout.TRACK_X0 - labelX - (r.hiddenChildren > 0 ? 22 : 8)) / charW))
                   const strokeColor = isRunning ? "var(--sheaf-teal)" : isGated ? "#d97706" : "var(--sheaf-ink)"
+                  const hitH = Math.max(r.rowH, 8)
 
                   return (
                     <g
@@ -639,7 +753,7 @@ export function SheafView() {
                       onMouseEnter={() => setHovered({ kind: "node", id: n.id })}
                       onMouseLeave={() => setHovered((h) => (h?.kind === "node" && h.id === n.id ? null : h))}
                     >
-                      {r.hasChildren && (
+                      {r.hasChildren && (!m.ultraDense || r.showLabel || isFocused) && (
                         <g
                           className="cursor-pointer"
                           onClick={(e) => {
@@ -647,11 +761,23 @@ export function SheafView() {
                             toggleCollapse(n.id)
                           }}
                         >
-                          <rect x={nx - 22} y={r.y - 9} width={14} height={18} fill="transparent" />
+                          <rect x={nx - glyphHalf - m.chevronSize - 4} y={r.y - hitH / 2} width={m.chevronSize + 4} height={hitH} fill="transparent" />
                           {r.hiddenChildren > 0 ? (
-                            <ChevronRight x={nx - 21} y={r.y - 6} width={12} height={12} className="text-muted-foreground" />
+                            <ChevronRight
+                              x={nx - glyphHalf - m.chevronSize - 2}
+                              y={r.y - m.chevronSize / 2}
+                              width={m.chevronSize}
+                              height={m.chevronSize}
+                              className="text-muted-foreground"
+                            />
                           ) : (
-                            <ChevronDown x={nx - 21} y={r.y - 6} width={12} height={12} className="text-muted-foreground" />
+                            <ChevronDown
+                              x={nx - glyphHalf - m.chevronSize - 2}
+                              y={r.y - m.chevronSize / 2}
+                              width={m.chevronSize}
+                              height={m.chevronSize}
+                              className="text-muted-foreground"
+                            />
                           )}
                         </g>
                       )}
@@ -663,49 +789,109 @@ export function SheafView() {
                           openThread(n.id)
                         }}
                       >
+                        <rect
+                          x={nx - glyphHalf - 2}
+                          y={r.y - hitH / 2}
+                          width={Math.max(16, layout.TRACK_X0 - (nx - glyphHalf - 2))}
+                          height={hitH}
+                          fill="transparent"
+                        />
+
                         {isRunning && (
-                          <circle cx={nx} cy={r.y} r={12.5} fill="none" stroke="var(--sheaf-teal)" strokeOpacity={0.35} strokeWidth={1.5} className="animate-pulse" />
+                          <circle
+                            cx={nx}
+                            cy={r.y}
+                            r={glyphHalf + (m.compact ? 2.8 : 4)}
+                            fill="none"
+                            stroke="var(--sheaf-teal)"
+                            strokeOpacity={0.38}
+                            strokeWidth={1.3}
+                            className="animate-pulse"
+                          />
                         )}
 
                         {isRoot ? (
                           <>
-                            <rect x={nx - 9} y={r.y - 9} width={18} height={18} fill="var(--background)" stroke={strokeColor} strokeWidth={2.2} />
-                            <rect x={nx - 3.5} y={r.y - 3.5} width={7} height={7} fill={strokeColor} />
+                            <rect
+                              x={nx - m.rootHalf}
+                              y={r.y - m.rootHalf}
+                              width={m.rootHalf * 2}
+                              height={m.rootHalf * 2}
+                              fill="var(--background)"
+                              stroke={strokeColor}
+                              strokeWidth={m.compact ? 1.6 : 2.1}
+                            />
+                            <rect
+                              x={nx - m.rootHalf * 0.42}
+                              y={r.y - m.rootHalf * 0.42}
+                              width={m.rootHalf * 0.84}
+                              height={m.rootHalf * 0.84}
+                              fill={strokeColor}
+                            />
                           </>
                         ) : n.room ? (
                           <rect
-                            x={nx - 6.5}
-                            y={r.y - 6.5}
-                            width={13}
-                            height={13}
+                            x={nx - m.roomHalf}
+                            y={r.y - m.roomHalf}
+                            width={m.roomHalf * 2}
+                            height={m.roomHalf * 2}
                             fill="var(--background)"
                             stroke={strokeColor}
-                            strokeWidth={isFocused ? 2.4 : 1.9}
+                            strokeWidth={isFocused ? 2 : m.compact ? 1.35 : 1.85}
+                          />
+                        ) : m.ultraDense ? (
+                          <circle
+                            cx={nx}
+                            cy={r.y}
+                            r={Math.max(1.5, m.roomHalf * 0.72)}
+                            fill={isMuted ? "var(--background)" : strokeColor}
+                            stroke={strokeColor}
+                            strokeWidth={1}
                           />
                         ) : (
                           <path
-                            d={`M ${nx - 5.5} ${r.y - 7} h 6.5 l 4.5 4.5 v 9.5 h -11 z`}
+                            d={`M ${nx - m.sheetW / 2} ${r.y - m.sheetH / 2} h ${m.sheetW * 0.6} l ${m.sheetW * 0.4} ${m.sheetW * 0.4} v ${m.sheetH - m.sheetW * 0.4} h ${-m.sheetW} z`}
                             fill={isMuted ? "var(--background)" : strokeColor}
                             stroke={isMuted ? strokeColor : "var(--background)"}
-                            strokeWidth={isMuted ? 1.5 : 1.8}
+                            strokeWidth={isMuted ? 1.2 : 1.4}
                             paintOrder="stroke"
                           />
                         )}
 
                         {(isGated || isBlocked) && (
-                          <circle cx={nx + 7.5} cy={r.y - 7} r={3} fill={isGated ? "#f59e0b" : "#0284c7"} stroke="var(--background)" strokeWidth={1.2} />
+                          <circle
+                            cx={nx + glyphHalf + 0.8}
+                            cy={r.y - glyphHalf + 0.5}
+                            r={m.compact ? 1.8 : 2.8}
+                            fill={isGated ? "#f59e0b" : "#0284c7"}
+                            stroke="var(--background)"
+                            strokeWidth={0.9}
+                          />
                         )}
 
-                        <text
-                          x={labelX}
-                          y={r.y + 3.5}
-                          className={cn("text-[11px]", isRoot || n.room ? "font-semibold" : "font-normal", isFocused ? "fill-foreground underline" : "fill-foreground/90")}
-                        >
-                          {trunc(n.title, maxChars)}
-                        </text>
+                        {r.showLabel && (
+                          <text
+                            x={labelX}
+                            y={r.y + m.fontSize * 0.34}
+                            fontSize={m.fontSize}
+                            stroke={m.ultraDense ? "var(--background)" : undefined}
+                            strokeWidth={m.ultraDense ? 3 : undefined}
+                            strokeLinejoin={m.ultraDense ? "round" : undefined}
+                            paintOrder={m.ultraDense ? "stroke" : undefined}
+                            className={cn(isRoot || n.room ? "font-semibold" : "font-normal", isFocused ? "fill-foreground underline" : "fill-foreground/90")}
+                          >
+                            {trunc(n.title, maxChars)}
+                          </text>
+                        )}
 
                         {r.hiddenChildren > 0 && (
-                          <text x={layout.TRACK_X0 - 6} y={r.y + 3.5} textAnchor="end" className="fill-muted-foreground font-mono text-[10px]">
+                          <text
+                            x={layout.TRACK_X0 - 5}
+                            y={r.y + m.fontSize * 0.34}
+                            textAnchor="end"
+                            fontSize={Math.max(8.5, m.fontSize - 1)}
+                            className="fill-muted-foreground font-mono"
+                          >
                             +{r.hiddenChildren}
                           </text>
                         )}
@@ -714,182 +900,48 @@ export function SheafView() {
                   )
                 })}
               </g>
+
+              {/* Layer 6: Floating focus label when hovering an unlabeled row in ultra-dense fit mode */}
+              {layout.metrics.ultraDense && focusNodeId != null && (() => {
+                const fr = layout.rowById.get(focusNodeId)
+                if (!fr || fr.showLabel) return null
+                const m = layout.metrics
+                const nx = layout.NODE_X0 + Math.min(fr.depth, 5) * layout.STEP_X
+                const labelX = nx + m.roomHalf + 6
+                const text = trunc(fr.node.title, 28)
+                const boxW = Math.min(layout.TRACK_X0 - labelX + 40, text.length * 6.2 + 12)
+                return (
+                  <g className="pointer-events-none">
+                    <rect
+                      x={labelX - 5}
+                      y={fr.y - 8}
+                      width={boxW}
+                      height={16}
+                      rx={3}
+                      fill="var(--background)"
+                      stroke="var(--sheaf-teal)"
+                      strokeWidth={1}
+                    />
+                    <text x={labelX} y={fr.y + 3.2} fontSize={10} className="fill-foreground font-medium">
+                      {text}
+                    </text>
+                  </g>
+                )
+              })()}
             </svg>
           </div>
         )}
       </div>
 
-      {/* Concise local detail bar (Tufte footer HUD) */}
-      <div className="shrink-0 border-t bg-muted/25 px-3 py-2 text-xs sm:px-5" data-sheaf-detail>
-        {activeTarget?.kind === "client" ? (() => {
-          const c = clientById.get(activeTarget.id)
-          if (!c) return null
-          const pc = layout?.placedClients.find((x) => x.client.id === c.id)
-          const latestEv = c.evidence[0]
-          const historicalIds = c.historicalThreads ?? []
-          const scopeBadge =
-            c.kind === "web"
-              ? "local web"
-              : c.status === "historical"
-                ? "historical · no active grant"
-                : c.readOnly
-                  ? "MCP read-only"
-                  : "MCP read + send"
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium text-foreground">{c.label}</span>
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-0.5 font-mono text-[10px] font-medium",
-                    c.status === "historical"
-                      ? "bg-muted text-muted-foreground"
-                      : "bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                  )}
-                >
-                  {scopeBadge}
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {c.threads.length > 0 ? `${c.threads.length} granted` : "0 granted"}
-                  {historicalIds.length > 0 ? ` · ${historicalIds.length} historical` : ""}
-                  {c.eventCount > 0 ? ` · ${c.eventCount} ${c.kind === "web" ? "turns" : "MCP msgs"}` : " · no msgs in window"}
-                  {c.lastAt ? ` · ${fmtRel(c.lastAt, data?.now)}` : ""}
-                  {pc && pc.hiddenTargets > 0 ? ` · +${pc.hiddenTargets} muted` : ""}
-                </span>
-                {latestEv?.preview && <span className="max-w-sm truncate text-muted-foreground">{latestEv.preview}</span>}
-              </div>
-              <div className="flex flex-wrap items-center gap-1">
-                {c.threads.slice(0, 4).map((tid) => {
-                  const tn = byId.get(tid)
-                  const canSend = c.kind === "web" || c.send.includes(tid)
-                  return (
-                    <button
-                      key={`cur-${tid}`}
-                      type="button"
-                      onClick={() => openThread(tid)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
-                    >
-                      <span>{tn?.title ?? `#${tid}`}</span>
-                      {c.kind === "mcp" && <span className="font-mono text-[9.5px] text-muted-foreground">{canSend ? "rw" : "r"}</span>}
-                      <ArrowUpRight className="size-3" />
-                    </button>
-                  )
-                })}
-                {historicalIds.slice(0, 3).map((tid) => {
-                  const tn = byId.get(tid)
-                  return (
-                    <button
-                      key={`hist-${tid}`}
-                      type="button"
-                      onClick={() => openThread(tid)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed bg-background/60 px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <span>{tn?.title ?? `#${tid}`}</span>
-                      <span className="font-mono text-[9.5px]">past</span>
-                      <ArrowUpRight className="size-3" />
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })() : activeTarget?.kind === "node" ? (() => {
-          const n = byId.get(activeTarget.id)
-          if (!n) return null
-          const inc = data?.edges.filter((e) => e.from === n.id || e.to === n.id).length ?? 0
-          const parent = n.home != null ? byId.get(n.home) : undefined
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium text-foreground">{n.title}</span>
-                {parent && <span className="text-muted-foreground">in {parent.title}</span>}
-                <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px] font-medium", STATE_META[n.state].badge)}>
-                  {n.state}
-                  {n.stateReason ? ` · ${n.stateReason}` : ""}
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {n.turnCount} turns · {fmtUsd(n.usd)} · {inc} edges{n.openTodos ? ` · ${n.openTodos} open todos` : ""} · {fmtRel(n.lastAt, data?.now)}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => openThread(n.id)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
-              >
-                Open {n.room ? "room" : "thread"}
-                <ArrowUpRight className="size-3" />
-              </button>
-            </div>
-          )
-        })() : activeTarget?.kind === "worker" ? (() => {
-          const w = activeTarget.worker
-          const owner = byId.get(w.thread)
-          const dur = fmtDur((w.ended ?? data?.now ?? Date.now()) - w.started)
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium text-foreground">{w.name}</span>
-                {owner && <span className="text-muted-foreground">from {owner.title}</span>}
-                <span className="rounded bg-teal-500/12 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-700 dark:text-teal-300">
-                  {w.status}
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {dur} · {fmtUsd(w.cost)}
-                  {w.cel ? ` · cel ${w.cel}` : ""}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => openWorker(w)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
-              >
-                Open worker
-                <ArrowUpRight className="size-3" />
-              </button>
-            </div>
-          )
-        })() : activeTarget?.kind === "edge" ? (() => {
-          const e = activeTarget.edge
-          const fromN = byId.get(e.from)
-          const toN = byId.get(e.to)
-          const meta = TRUTH_META[e.truth]
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <button type="button" onClick={() => openThread(e.from)} className="cursor-pointer font-medium text-foreground hover:underline">
-                  {fromN?.title ?? `#${e.from}`}
-                </button>
-                <span className="text-muted-foreground">→</span>
-                <button type="button" onClick={() => openThread(e.to)} className="cursor-pointer font-medium text-foreground hover:underline">
-                  {toN?.title ?? `#${e.to}`}
-                </button>
-                <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px] font-medium", meta.badge)}>
-                  Ω {meta.label}
-                </span>
-                {e.applied && <span className="font-mono text-[11px] text-foreground/80">{e.applied}</span>}
-                <span className="font-mono text-[10px] text-muted-foreground">{e.kind} · {fmtClock(e.at)}</span>
-                {Boolean(e.refsOk || e.refsBad) && (
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {e.refsOk ? `✓${e.refsOk}` : ""}{e.refsBad ? ` ✗${e.refsBad}` : ""}
-                  </span>
-                )}
-                {e.preview && <span className="max-w-md truncate text-muted-foreground">{e.preview}</span>}
-              </div>
-            </div>
-          )
-        })() : (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-            <span>
-              <span className="font-medium text-foreground">Sheaf</span> — click any client, room, artifact, or worker to inspect or open it; hover or click a curve for its Ω truth state.
-            </span>
-            {data && (
-              <span className="font-mono text-[11px] tabular-nums">
-                {data.clients?.length ? `${data.clients.length} clients · ` : ""}{layout?.rows.length ?? 0}/{data.nodes.length} nodes · {data.workers.length} workers · {data.edges.length} cross-branch edges
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      <SheafDetailBar
+        activeTarget={activeTarget}
+        data={data}
+        byId={byId}
+        clientById={clientById}
+        placedClients={layout?.placedClients}
+        visibleRows={layout?.rows.length ?? 0}
+        openWorker={openWorker}
+      />
     </div>
   )
 }
