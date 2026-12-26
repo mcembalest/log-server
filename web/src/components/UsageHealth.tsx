@@ -1,6 +1,8 @@
 // The Usage organ's Health & Reactions lens (7-day rolling window):
-// Cache anatomy (cold wakes vs mid-turn busts vs normal writes vs reads/output), Decisions API ROI (recall precision +
-// mail triage wakes saved), 7-day thread context/efficiency table, and automated Reactions ledger (usage/reactions.ts).
+// Cache anatomy (cold wakes vs mid-turn busts vs normal writes vs reads/output), fleet bottleneck & traffic balance
+// (per-thread concentration, Copy: CC quiet waste, daily hub trajectory), Decisions API ROI, thread context health,
+// and automated Reactions ledger (usage/reactions.ts).
+import { useState } from "react"
 import { openArtifact } from "@/components/ArtifactCard"
 import { cents, tokens, usd } from "@/lib/cost"
 import { cn } from "@/lib/utils"
@@ -9,6 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+const shortDay = (ymd: string) => {
+  const [, m, d] = ymd.split("-")
+  return m && d ? `${Number(m)}/${Number(d)}` : ymd
+}
 
 const ANATOMY_SERIES = [
   { key: "cacheWriteColdUsd", label: "Cache write · cold wake (>1h)", bg: "bg-amber-500", dot: "bg-amber-500" },
@@ -21,16 +27,21 @@ const ANATOMY_SERIES = [
 
 export function UsageHealth({ overview }: { overview?: Overview | null }) {
   const fetched = useOverview(overview ? undefined : "")
+  const [hoverDay, setHoverDay] = useState<string | null>(null)
   const data = overview ?? fetched.data
   if (!data) return <Skeleton className="h-72 rounded-xl bg-muted/60" />
 
   const h = data.health
   const a = h.anatomy
+  const b = h.balance
   const totalAnatomy = a.cacheWriteColdUsd + a.cacheWriteBustUsd + a.cacheWriteTurnUsd + a.cacheReadUsd + a.outputUsd + a.inputUsd
   const totalCw = a.cacheWriteColdUsd + a.cacheWriteBustUsd + a.cacheWriteTurnUsd
   const maxThreadUsd = Math.max(...h.threads.map((t) => t.usd), 0.01)
   const rec = h.decisions.recall
   const mail = h.decisions.mail
+  const maxDayThird = b ? Math.max(...b.history.map((d) => d.thirdTurns), 1) : 1
+  const maxHubShare = b ? Math.max(...b.threads.map((t) => t.thirdSharePct), 1) : 1
+  const activeDay = b ? b.history.find((d) => d.day === hoverDay) ?? b.history[b.history.length - 1] ?? null : null
 
   return (
     <div className="flex flex-col gap-8">
@@ -99,6 +110,145 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
           })}
         </div>
       </section>
+
+      {/* Fleet Bottleneck & Traffic Balance (views: bottleneck-balance, bottleneck-history) */}
+      {b && (
+        <section className="flex flex-col gap-3 border-t pt-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-meta font-medium tracking-wide text-muted-foreground uppercase">Bottleneck &amp; traffic balance · 7d</h3>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {b.totals.thirdSharePct}% third-person ({b.totals.thirdTurns}/{b.totals.turns} turns) · quiet &apos;·&apos; {cents(b.totals.quietUsd)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-b pb-3 text-xs tabular-nums text-muted-foreground">
+            <div>
+              <div className="text-meta uppercase">Top non-main hub</div>
+              <div className="text-sm font-medium text-foreground">
+                {b.totals.topNonMainHub ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openArtifact(b.totals.topNonMainHub!.id)}
+                      className="cursor-pointer hover:underline"
+                    >
+                      {b.totals.topNonMainHub.title}
+                    </button>{" "}
+                    <span className={cn("font-normal", b.totals.topNonMainHub.thirdSharePct >= 35 ? "text-amber-500" : "text-muted-foreground")}>
+                      {b.totals.topNonMainHub.thirdSharePct}% ({b.totals.topNonMainHub.thirdTurns})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">balanced</span>
+                )}
+              </div>
+            </div>
+            <div>
+              <div className="text-meta uppercase">Copy: CC wakes</div>
+              <div className={cn("text-sm font-medium", b.totals.copyTurns >= 5 && b.totals.copyQuietPct >= 70 ? "text-amber-500" : "text-foreground")}>
+                {b.totals.copyTurns}{" "}
+                <span className="font-normal text-muted-foreground">
+                  {b.totals.copyTurns > 0 ? `(${b.totals.copyQuietPct}% quiet · ${cents(b.totals.copyUsd)})` : "none"}
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-meta uppercase">Quiet turns</div>
+              <div className="text-sm font-medium text-foreground">
+                {b.totals.quietTurns} <span className="font-normal text-muted-foreground">({cents(b.totals.quietUsd)})</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 7-day daily third-person volume & top-hub concentration trajectory */}
+          {b.history.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs tabular-nums text-muted-foreground">
+                <span className="text-meta uppercase">Daily hub trajectory</span>
+                {activeDay && (
+                  <span>
+                    <span className="font-medium text-foreground">{activeDay.day}</span> · {activeDay.thirdTurns} 3rd-person ({activeDay.thirdSharePct}%)
+                    {activeDay.topHubTitle ? ` · top: ${activeDay.topHubTitle} ${activeDay.topHubTurns} (${activeDay.topHubSharePct}%)` : ""}
+                    {activeDay.copyTurns > 0 ? ` · ${activeDay.copyTurns} Copy:` : ""} · {cents(activeDay.thirdUsd)}
+                  </span>
+                )}
+              </div>
+              <svg viewBox={`0 0 ${Math.max(b.history.length * 44, 220)} 56`} className="h-14 w-full overflow-visible" role="img" aria-label="Daily third-person traffic and top hub share">
+                {b.history.map((d, i) => {
+                  const x = i * 44 + 4
+                  const totalH = Math.max(2, Math.round((d.thirdTurns / maxDayThird) * 36))
+                  const hubH = d.thirdTurns > 0 ? Math.max(1, Math.round((d.topHubTurns / maxDayThird) * 36)) : 0
+                  const selected = activeDay?.day === d.day
+                  return (
+                    <g
+                      key={d.day}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoverDay(d.day)}
+                      onFocus={() => setHoverDay(d.day)}
+                      onClick={() => setHoverDay(d.day)}
+                    >
+                      <rect x={x} y={40 - totalH} width={28} height={totalH} rx={2} className={selected ? "fill-viz-model/45" : "fill-muted-foreground/25"} />
+                      {hubH > 0 && (
+                        <rect x={x} y={40 - hubH} width={28} height={hubH} rx={2} className={d.topHubSharePct >= 35 ? "fill-amber-500" : "fill-viz-model"} />
+                      )}
+                      <text x={x + 14} y={53} textAnchor="middle" className="fill-muted-foreground text-[9px] tabular-nums">
+                        {shortDay(d.day)}
+                      </text>
+                    </g>
+                  )
+                })}
+              </svg>
+            </div>
+          )}
+
+          {/* Per-thread concentration breakdown */}
+          {b.threads.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <div className="hidden grid-cols-[minmax(0,1.5fr)_3.8rem_5.2rem_4.8rem_4.5rem_minmax(4.5rem,1fr)_4.5rem] gap-x-3 border-b pb-1 text-meta tracking-wide text-muted-foreground uppercase sm:grid">
+                <span>Thread</span>
+                <span className="text-right">Wake %</span>
+                <span className="text-right">3rd-person</span>
+                <span className="text-right">Copy: CC</span>
+                <span className="text-right">Quiet $</span>
+                <span />
+                <span className="text-right">Avg ctx</span>
+              </div>
+              <ul className="flex flex-col divide-y text-xs tabular-nums">
+                {b.threads.slice(0, 8).map((t) => (
+                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1.5fr)_3.8rem_5.2rem_4.8rem_4.5rem_minmax(4.5rem,1fr)_4.5rem]">
+                    <button
+                      type="button"
+                      onClick={() => t.id !== 1 && openArtifact(t.id)}
+                      className={cn("truncate text-left font-medium", t.id !== 1 && "cursor-pointer hover:underline")}
+                    >
+                      {t.title}
+                    </button>
+                    <span className="hidden text-right text-muted-foreground sm:inline">{t.wakeSharePct}%</span>
+                    <span className={cn("hidden text-right sm:inline", t.id !== 1 && t.thirdSharePct >= 35 ? "font-medium text-amber-500" : "text-foreground")}>
+                      {t.thirdTurns} <span className="text-muted-foreground">({t.thirdSharePct}%)</span>
+                    </span>
+                    <span className={cn("hidden text-right sm:inline", t.copyTurns >= 5 && t.copyQuietPct >= 70 ? "font-medium text-amber-500" : "text-muted-foreground")}>
+                      {t.copyTurns > 0 ? `${t.copyTurns} (${t.copyQuietPct}%)` : "—"}
+                    </span>
+                    <span className="hidden text-right text-muted-foreground sm:inline">{cents(t.quietUsd)}</span>
+                    <span className="hidden h-1.5 overflow-hidden rounded-full bg-muted sm:block">
+                      <span
+                        className={cn("block h-full rounded-full", t.id !== 1 && t.thirdSharePct >= 35 ? "bg-amber-500" : "bg-viz-model")}
+                        style={{ width: `${(t.thirdSharePct / maxHubShare) * 100}%` }}
+                      />
+                    </span>
+                    <span className="text-right text-muted-foreground">{tokens(t.avgFirstCtx)}</span>
+                    <span className="col-span-2 text-meta text-muted-foreground sm:hidden">
+                      {t.wakeSharePct}% wakes · {t.thirdTurns} 3rd-person ({t.thirdSharePct}%)
+                      {t.copyTurns > 0 ? ` · ${t.copyTurns} Copy: (${t.copyQuietPct}% quiet)` : ""} · quiet {cents(t.quietUsd)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Decisions API (gemini-decision-2) telemetry */}
       <section className="flex flex-col gap-2.5 border-t pt-5">

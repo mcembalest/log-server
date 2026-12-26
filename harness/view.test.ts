@@ -312,3 +312,25 @@ test("a live card before the boundary becomes a one-line label; the prose around
 	assert.match(texts[0], /^Before\n\n\[live card the user was shown: "Old plan"; .*\]\n\nAfter$/);
 	assert.equal(texts.at(-1), card("New plan"));
 });
+
+test("Copy: feedback-copy wakes run lean and do not reset the full-view cold gap clock", () => {
+	const t0 = 1_700_000_000_000;
+	const copyMsg = '[Dec 26, 2026 at 9:00 AM · third person: from Something\'s wrong, not the user] Copy: the user on Usage → Usage (42): quick note';
+	const msgs: any[] = [
+		sys({ keys: "k1" }, t0),
+		usr(pad(50_000), t0 + 1 * MIN),
+		asst("stop", "ok1", t0 + 2 * MIN),
+		usr(pad(50_000), t0 + 5 * MIN),
+		asst("stop", "ok2", t0 + 6 * MIN),
+		usr(copyMsg, t0 + 46 * MIN),
+	];
+	const lean = leanView(msgs);
+	assert.ok(lean, "Copy: wake should take the lean view");
+	assert.equal(lean.length, 2, "lean view omits prior transcript");
+	assert.match(lean[1].content, /Routine wake:/);
+
+	// After the Copy: wake ends quietly, a user turn >1h after ok2 still crosses the full-view cold gap.
+	msgs.push(asst("stop", "·", t0 + 47 * MIN));
+	msgs.push(usr("hi again", t0 + 76 * MIN));
+	assert.equal(coldLimit(msgs), 7);
+});

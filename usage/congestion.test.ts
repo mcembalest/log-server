@@ -292,8 +292,13 @@ describe("usage/congestion read model (production schema)", () => {
 			assert.equal(snap.summary.awaitingDelivery, 1);
 			assert.equal(snap.summary.blockedOwners, 1);
 			assert.equal(snap.summary.unownedActive, 0);
+			assert.equal(snap.summary.topOwnerKey, "502");
+			assert.equal(snap.summary.topOwnerSharePct, 100);
+			assert.equal(snap.summary.passiveFeedbackPointers, 0);
 			assert.equal(snap.owners.length, 1);
 			assert.equal(snap.owners[0]?.ownerId, 502);
+			assert.equal(snap.owners[0]?.activeLoad, 1);
+			assert.equal(snap.owners[0]?.activeSharePct, 100);
 			assert.equal(snap.owners[0]?.oldestBlocker?.id, "run-real-aged");
 
 			// Phantom owner gets NO congestion signal; real aged owner still gets its blocker signal.

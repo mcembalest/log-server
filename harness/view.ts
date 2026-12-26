@@ -44,8 +44,8 @@ const stripRecall = (content: any): any => {
 // 61% of such turns ended in "·" (Usage wake-cost-by-cause, 1-8 Dec), each having reloaded ~115-174k tokens. A lean
 // turn that finds real work reads what it needs with tools.history. The config's threads.lean turns it off.
 export const leanOn = (): boolean => conf("threads.lean");
-// Routine wakes: direct `[event · …]` / `[mail · …]` or thirdInput-wrapped `[job · …]` from Rexcel jobs (log.ts).
-const ROUTINE = /^(?:\[[^\]]* · third person: [^\]]*\]\s*)?\[(event|job|mail) · /;
+// Routine wakes: direct `[event · …]` / `[mail · …]`, thirdInput-wrapped `[job · …]`, or `Copy: ` feedback copies (server/dispatch.ts).
+const ROUTINE = /^(?:\[[^\]]* · third person: [^\]]*\]\s*)?(?:\[(event|job|mail) · |Copy:\s)/;
 const textOf = (c: any): string => (typeof c === "string" ? c : (c ?? []).map((p: any) => (p.type === "text" ? p.text : "")).join(""));
 const NOTE = "(Routine wake: your transcript is out of view to save cost; your rules, todos, standing asks and keys are above, and tools.history reads anything earlier. If this needs real work, read what you need first.)\n\n";
 // The run's messages from its routine trigger on, or undefined when the run was not started by one. Mail steered into a

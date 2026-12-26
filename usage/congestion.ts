@@ -59,6 +59,8 @@ export interface OwnerCongestion {
 	awaitingDelivery: StageBucket & { byOutcome: { success: number; failed: number; asking: number; unknown: number } };
 	askingOpen: StageBucket;
 	handoffAsks: StageBucket;
+	activeLoad: number;
+	activeSharePct: number;
 	blockers: CongestionBlocker[];
 	oldestBlocker: CongestionBlocker | null;
 	signal: string | null;
@@ -182,7 +184,9 @@ export const readCongestion = (opts: CongestionOptions = {}) => {
 			queued: 0, oldestQueuedMs: null as number | null, running: 0, oldestRunningMs: null as number | null,
 			awaitingDelivery: 0, oldestAwaitingDeliveryMs: null as number | null, failedAwaiting: 0,
 			askingOpen: 0, handoffAsks: 0, oldestHandoffAskMs: null as number | null,
-			missingBackingJobs: 0, review: "unknown" as const,
+			missingBackingJobs: 0, passiveFeedbackPointers: 0,
+			topOwnerKey: null as string | null, topOwnerLabel: null as string | null, topOwnerSharePct: 0,
+			review: "unknown" as const,
 		},
 		owners: [] as OwnerCongestion[],
 	};
@@ -334,9 +338,19 @@ export const readCongestion = (opts: CongestionOptions = {}) => {
 			}
 			blockers.sort((x, y) => y.ageMs - x.ageMs || x.id.localeCompare(y.id));
 			const state: OwnerState = blockers.length ? "blocked" : queued.count + running.count + awaitingDelivery.count + askingOpen.count + handoffAsks.count > 0 ? "active" : "quiet";
+			const activeLoad = queued.count + running.count + awaitingDelivery.count + askingOpen.count + handoffAsks.count;
 			const ownerLabel = a.unowned ? "Unowned" : a.ownerId != null ? titles.get(a.ownerId) ?? `Thread #${a.ownerId}` : a.ownerKey;
-			const base = { ownerKey: a.ownerKey, ownerId: a.ownerId, ownerLabel, unowned: a.unowned, state, review: "unknown" as const, queued, running, awaitingDelivery, askingOpen, handoffAsks, blockers, oldestBlocker: blockers[0] ?? null };
+			const base = { ownerKey: a.ownerKey, ownerId: a.ownerId, ownerLabel, unowned: a.unowned, state, review: "unknown" as const, queued, running, awaitingDelivery, askingOpen, handoffAsks, activeLoad, activeSharePct: 0, blockers, oldestBlocker: blockers[0] ?? null };
 			owners.push({ ...base, signal: formatSignal(base) });
+		}
+
+		const totalActiveLoad = owners.reduce((n, o) => n + o.activeLoad, 0);
+		for (const o of owners) o.activeSharePct = totalActiveLoad > 0 ? Math.round((1000 * o.activeLoad) / totalActiveLoad) / 10 : 0;
+		const topByLoad = [...owners].sort((a, b) => b.activeLoad - a.activeLoad || a.ownerLabel.localeCompare(b.ownerLabel))[0] ?? null;
+		let passiveFeedbackPointers = 0;
+		if (hasTable(db, "log_state")) {
+			const row = db.prepare("SELECT count(*) n FROM log_state WHERE store = 'feedback-index'").get() as { n?: number } | undefined;
+			passiveFeedbackPointers = Number(row?.n ?? 0);
 		}
 
 		const rank: Record<OwnerState, number> = { blocked: 0, active: 1, quiet: 2 };
@@ -361,6 +375,10 @@ export const readCongestion = (opts: CongestionOptions = {}) => {
 				handoffAsks: owners.reduce((n, o) => n + o.handoffAsks.count, 0),
 				oldestHandoffAskMs: maxAge(owners.map((o) => o.handoffAsks.oldestWaitMs)),
 				missingBackingJobs,
+				passiveFeedbackPointers,
+				topOwnerKey: topByLoad && topByLoad.activeLoad > 0 ? topByLoad.ownerKey : null,
+				topOwnerLabel: topByLoad && topByLoad.activeLoad > 0 ? topByLoad.ownerLabel : null,
+				topOwnerSharePct: topByLoad && topByLoad.activeLoad > 0 ? topByLoad.activeSharePct : 0,
 				review: "unknown" as const,
 			},
 			owners,

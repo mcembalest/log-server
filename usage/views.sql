@@ -624,3 +624,109 @@ select round(sum(week), 2) week, round(sum(usd), 2) lifetime, count(*) parts fro
 -- Rows: artifact-parts.
 -- @name room-cost  @rows artifact-parts
 select round(sum(week), 2) week, round(sum(usd), 2) lifetime, count(*) parts from item_parts;
+
+-- traffic-turns: one row per completed wake/turn in the window with its true trigger cause (skipping mid-turn mailHook
+-- steers), finer third-person source (copy, mail-sweep, external, tell), first-call context tokens, cost, quiet ('·')
+-- flag, and quiet-waste flag ('·' with no edits, commits, tells, memory or todo writes). ?thread= keeps one thread.
+-- @name traffic-turns
+with ev as (
+  select id, conversation_id c, json_extract(record,'$.kind') kind,
+    coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) at,
+    json_extract(record,'$.model[0].usage.cost.total') cost,
+    coalesce(json_extract(record,'$.model[0].usage.input'), 0)
+      + coalesce(json_extract(record,'$.model[0].usage.cacheRead'), 0)
+      + coalesce(json_extract(record,'$.model[0].usage.cacheWrite'), 0) ctx,
+    case when json_extract(record,'$.kind') = 'pi.assistant' then
+      (select group_concat(json_extract(v.value,'$.text'), '') from json_each(json_extract(record,'$.model[0].content')) v where json_extract(v.value,'$.type') = 'text') end txt,
+    case when json_extract(record,'$.kind') = 'pi.assistant' then
+      exists (select 1 from json_each(json_extract(record,'$.model[0].content')) v
+        where json_extract(v.value,'$.type') = 'toolCall' and (
+          json_extract(v.value,'$.name') in ('edit','write')
+          or (json_extract(v.value,'$.name') = 'artifact' and json_extract(v.value,'$.arguments.action') in ('create','update','delete','tell','flag','room','move'))
+          or (json_extract(v.value,'$.name') = 'todo' and (json_extract(v.value,'$.arguments.set') is not null or json_extract(v.value,'$.arguments.drop') is not null or json_extract(v.value,'$.arguments.items') is not null))
+          or (json_extract(v.value,'$.name') = 'bash' and json_extract(v.value,'$.arguments.command') like '%git commit%')
+          or (json_extract(v.value,'$.name') = 'codemode' and (
+            json_extract(v.value,'$.arguments.code') like '%tools.edit(%'
+            or json_extract(v.value,'$.arguments.code') like '%tools.write(%'
+            or json_extract(v.value,'$.arguments.code') like '%git commit%'
+            or json_extract(v.value,'$.arguments.code') like '%"tell"%'
+            or json_extract(v.value,'$.arguments.code') like '%"update"%'
+            or json_extract(v.value,'$.arguments.code') like '%"create"%'
+            or json_extract(v.value,'$.arguments.code') like '%tools.memory(%write%'
+            or json_extract(v.value,'$.arguments.code') like '%tools.todo(%set%'
+          ))
+        )) else 0 end did_work,
+    case json_extract(record,'$.kind') when 'log.user' then 'max'
+      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
+      when 'log.third' then case
+        when json_extract(record,'$.data.by') = 'mail' and json_extract(record,'$.byTaskId') is not null then null
+        when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine'
+        else 'talk' end end cause,
+    case json_extract(record,'$.kind') when 'log.user' then 'max'
+      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
+      when 'log.third' then case
+        when json_extract(record,'$.data.by') = 'mail' and json_extract(record,'$.byTaskId') is not null then null
+        when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine'
+        when json_extract(record,'$.data.text') like 'Copy:%' then 'copy'
+        when json_extract(record,'$.data.by') = 'mail' then 'mail-sweep'
+        when json_extract(record,'$.data.by') = 'Something''s wrong' then 'external'
+        else 'tell' end end source
+  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','log.user','log.third','log.event')
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) >= :from - 7 * 86400000
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) < :to),
+t as (select *, max(case when cause is not null then id end) over (partition by c order by id) trig from ev),
+calls as (select * from t where kind = 'pi.assistant' and cost is not null and at >= :from and at < :to),
+turns as (
+  select c, trig, min(id) first_id, max(id) last_id, min(at) at_ms, count(*) calls, sum(cost) usd, max(did_work) worked
+  from calls group by c, trig)
+select turns.trig e, turns.c thread,
+  datetime(turns.at_ms/1000, 'unixepoch', 'localtime') at,
+  date(turns.at_ms/1000, 'unixepoch', 'localtime') day,
+  coalesce(e2.cause, 'machine') cause, coalesce(e2.source, 'machine') source,
+  turns.calls, fc.ctx first_ctx, round(turns.usd, 4) usd,
+  case when trim(coalesce(lc.txt, '')) = '·' then 1 else 0 end dot,
+  turns.worked,
+  case when trim(coalesce(lc.txt, '')) = '·' and turns.worked = 0 then 1 else 0 end quiet_waste
+from turns left join ev e2 on e2.id = turns.trig left join calls fc on fc.id = turns.first_id left join calls lc on lc.id = turns.last_id
+where (:thread is null or turns.c = :thread)
+order by turns.at_ms;
+
+-- bottleneck-balance: fleet-wide per-thread/organ concentration and wake waste in the window: wake share, third-person
+-- hub share, Copy: CC quiet waste, quiet spend, average first-call context, and spend share. Rows: traffic-turns.
+-- @name bottleneck-balance  @rows traffic-turns
+with tt as (select * from (@traffic-turns)),
+tot as (select count(*) all_turns, sum(cause = 'talk') all_third, sum(usd) all_usd from tt)
+select tt.thread, count(*) turns,
+  round(100.0 * count(*) / nullif(tot.all_turns, 0), 1) wake_share_pct,
+  sum(tt.cause = 'talk') third_turns,
+  round(100.0 * sum(tt.cause = 'talk') / nullif(tot.all_third, 0), 1) third_share_pct,
+  sum(tt.source = 'copy') copy_turns,
+  round(100.0 * sum(case when tt.source = 'copy' and tt.dot = 1 then 1 else 0 end) / nullif(sum(tt.source = 'copy'), 0), 0) copy_quiet_pct,
+  round(sum(case when tt.source = 'copy' then tt.usd else 0 end), 2) copy_usd,
+  sum(tt.dot) quiet_turns,
+  round(sum(case when tt.dot = 1 then tt.usd else 0 end), 2) quiet_usd,
+  round(sum(case when tt.quiet_waste = 1 then tt.usd else 0 end), 2) quiet_waste_usd,
+  round(avg(tt.first_ctx)) avg_first_ctx,
+  round(sum(tt.usd), 2) usd,
+  round(100.0 * sum(tt.usd) / nullif(tot.all_usd, 0), 1) usd_share_pct
+from tt, tot group by tt.thread order by third_turns desc, usd desc;
+
+-- bottleneck-history: daily fleet traffic and hub concentration trajectory in the window: total turns/spend,
+-- third-person share, Copy: CC wakes, quiet spend, and the top third-person hub each day. Rows: traffic-turns.
+-- @name bottleneck-history  @rows traffic-turns
+with tt as (select * from (@traffic-turns)),
+by_day_thread as (select day, thread, sum(cause = 'talk') third_turns from tt group by day, thread),
+top_hub as (select day, thread, third_turns, row_number() over (partition by day order by third_turns desc, thread asc) rn
+  from by_day_thread where third_turns > 0)
+select tt.day, count(*) turns, round(sum(tt.usd), 2) usd,
+  sum(tt.cause = 'talk') third_turns,
+  round(sum(case when tt.cause = 'talk' then tt.usd else 0 end), 2) third_usd,
+  round(100.0 * sum(tt.cause = 'talk') / nullif(count(*), 0), 1) third_share_pct,
+  sum(tt.source = 'copy') copy_turns,
+  round(sum(case when tt.source = 'copy' then tt.usd else 0 end), 2) copy_usd,
+  sum(tt.dot) quiet_turns,
+  round(sum(case when tt.dot = 1 then tt.usd else 0 end), 2) quiet_usd,
+  th.thread top_third_thread, coalesce(th.third_turns, 0) top_third_turns,
+  round(100.0 * coalesce(th.third_turns, 0) / nullif(sum(tt.cause = 'talk'), 0), 1) top_third_share_pct
+from tt left join top_hub th on th.day = tt.day and th.rn = 1
+group by tt.day order by tt.day;
