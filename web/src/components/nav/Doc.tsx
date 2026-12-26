@@ -21,10 +21,11 @@ import { closeAll, replaceTop } from "@/lib/modals"
 import { OWNER } from "@/components/nav/flag"
 import { OwnerThread, Split } from "@/components/nav/Thread"
 
+import { readable } from "@/lib/reading"
 import { type Mention, mentionsOf } from "@/lib/mentions"
 export { type Mention, mentionsOf }
 
-const isLibrary = (path: string) => /^~\/Ref\//.test(path)
+const isLibrary = (path: string) => readable(path)
 
 export default function Doc({ owner, path, md, jump, onClose }: { owner: number; path: string; md: MarkdownSetup; jump: (id: number) => void; onClose: () => void }) {
   const target = useMemo(() => ({ path }), [path])

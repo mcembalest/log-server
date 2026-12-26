@@ -10,7 +10,7 @@ import { installation } from "./installation.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { bootstrapConfig, conf } from "./config.ts";
 import { logHome } from "./home.ts";
 
@@ -23,13 +23,40 @@ export type PlaceDef = {
 	backup?: string;
 };
 
-export type PlaceKey = "state" | "ref" | "shopping" | "artifacts" | "log" | "code" | "workers";
+export type PlaceKey = "state" | "library" | "ref" | "shopping" | "artifacts" | "log" | "code" | "workers";
+
+// Resolve the active Library folder relative to $HOME:
+// 1. Explicit non-default places.library wins.
+// 2. Explicit legacy places.ref override wins when places.library is at its default.
+// 3. Prefer <state>/library (default .log-server/library) once present on disk.
+// 4. Safe pre-migration fallback to ~/Ref if it exists on disk before migration.
+// 5. Fresh installs default cleanly inside Log's own dir (.log-server/library), never colliding with macOS ~/Library.
+export const resolveLibraryRel = (opts: {
+	home?: string;
+	stateRel?: string;
+	libraryConfig?: string;
+	refConfig?: string;
+	exists?: (p: string) => boolean;
+} = {}): string => {
+	const home = opts.home ?? homedir();
+	const stateRel = (opts.stateRel || ".log-server").replace(/\/+$/, "");
+	const defaultRel = `${stateRel}/library`;
+	const exists = opts.exists ?? existsSync;
+	const libCfg = (opts.libraryConfig ?? "").trim().replace(/\/+$/, "");
+	const refCfg = (opts.refConfig ?? "").trim().replace(/\/+$/, "");
+	if (libCfg && libCfg !== ".log-server/library" && libCfg !== defaultRel) return libCfg;
+	if (refCfg) return refCfg;
+	if (exists(join(home, defaultRel))) return defaultRel;
+	if (exists(join(home, "Ref"))) return "Ref";
+	return defaultRel;
+};
 
 // The design's places; an instance configures any of them via server/config.ts (places.*).
 const DEFAULTS: Record<PlaceKey, PlaceDef> = {
 	state: { path: ".log-server", aliases: [".log", ".rexcel"], root: true },
-	// Keep the disk folder "Ref" (never "Library"): ~/Library is macOS's protected system directory.
-	ref: { path: "Ref", aliases: ["Reference"], root: true },
+	library: { path: ".log-server/library", aliases: ["Ref", "Reference"], root: true },
+	// Legacy alias key kept in sync with `library` so older callers & placed() rewrites stay intact.
+	ref: { path: "Ref", aliases: ["Reference", ".log-server/library"], root: true },
 	shopping: { path: "Artifacts/Shopping", aliases: ["Shopping"] },
 	artifacts: { path: "Artifacts", aliases: [], root: true, backup: "artifacts" },
 	log: { path: "Code/log", aliases: ["Code/log-server"], backup: "rexcel" },
@@ -38,21 +65,48 @@ const DEFAULTS: Record<PlaceKey, PlaceDef> = {
 };
 
 bootstrapConfig();
+const resolvedStateRel = conf("places.state") || DEFAULTS.state.path;
+const resolvedLibraryRel = resolveLibraryRel({
+	stateRel: resolvedStateRel,
+	libraryConfig: conf("places.library"),
+	refConfig: conf("places.ref"),
+});
+const libraryAliases = [...new Set(["Ref", "Reference", `${resolvedStateRel}/library`, ".log-server/library"])].filter(
+	(a) => a !== resolvedLibraryRel,
+);
 export const PLACES: Record<PlaceKey, PlaceDef> = Object.fromEntries(
-	(Object.entries(DEFAULTS) as [PlaceKey, PlaceDef][]).map(([k, p]) => [k, { ...p, path: conf(`places.${k}` as const) || p.path }]),
+	(Object.entries(DEFAULTS) as [PlaceKey, PlaceDef][]).map(([k, p]) => {
+		if (k === "library" || k === "ref") return [k, { ...p, path: resolvedLibraryRel, aliases: libraryAliases }];
+		return [k, { ...p, path: conf(`places.${k}` as const) || p.path }];
+	}),
 ) as Record<PlaceKey, PlaceDef>;
 
 // A place as ~/…, and text (prompts, listener notes) with the design's default places rewritten to this instance's.
 export const tilde = (key: PlaceKey | string): string => `~/${PLACES[key as PlaceKey].path}`;
 export const placed = (text: string): string =>
-	(["log", "artifacts", "ref", "workers"] as const).reduce(
+	(["log", "artifacts", "library", "ref", "workers"] as const).reduce(
 		(t, k) => (DEFAULTS[k].path === PLACES[k].path ? t : t.replace(new RegExp(`~/${DEFAULTS[k].path}(?=[/\\s\`'".,;:)]|$)`, "g"), tilde(k))),
 		text,
 	);
 
+// If an absolute path targets a migrated place alias (e.g. legacy ~/Ref/... after moving to ~/.log-server/library/...),
+// map it onto the place's current disk path.
+export const resolvePlaceAlias = (absPath: string, home = homedir()): string | undefined => {
+	for (const p of Object.values(PLACES)) {
+		if (!p.root || !p.aliases.length) continue;
+		for (const alias of p.aliases) {
+			const oldRoot = join(home, alias);
+			if (absPath === oldRoot || absPath.startsWith(oldRoot + sep)) {
+				return join(home, p.path) + absPath.slice(oldRoot.length);
+			}
+		}
+	}
+	return undefined;
+};
+
 const abs = (p: string, home: string): string => join(home, p);
 export const placePath = (key: PlaceKey | string, home = homedir()): string => abs(PLACES[key as PlaceKey].path, home);
-export const roots = (home = homedir()): string[] => Object.values(PLACES).filter((p) => p.root).map((p) => abs(p.path, home));
+export const roots = (home = homedir()): string[] => [...new Set(Object.values(PLACES).filter((p) => p.root).map((p) => abs(p.path, home)))];
 // The git repos backup.ts bundles: the places marked backup, and every other repo directly under the code place, keyed
 // by its folder name's letters.
 export const repos = (home = homedir()): Record<string, string> => {

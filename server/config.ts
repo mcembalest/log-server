@@ -161,7 +161,8 @@ export const SCHEMA = {
 	"system.rexSession": { group: "system", type: "text", default: "rexcel", match: /^[A-Za-z0-9._-]+$/, applies: "restart", label: "Rex session", help: "Rex session holding the user's terminals and sheet." },
 
 	"places.state": { group: "places", type: "text", default: ".log-server", match: REL_PATH, applies: "restart", label: "State folder", help: "Relative to ~: holds log.sqlite, config.json, backups." },
-	"places.ref": { group: "places", type: "text", default: "Ref", match: REL_PATH, applies: "restart", label: "Library folder", help: "Relative to ~: reading material and software docs (default Ref; avoid ~/Library on macOS)." },
+	"places.library": { group: "places", type: "text", default: ".log-server/library", match: REL_PATH, applies: "restart", label: "Library folder", help: "Relative to ~: reading material, docs and library files (default .log-server/library; falls back to ~/Ref if present before migration)." },
+	"places.ref": { group: "places", type: "text", default: "", match: REL_PATH, applies: "restart", label: "Legacy Ref folder", help: "Optional legacy override for the Library folder (prefer places.library)." },
 	"places.artifacts": { group: "places", type: "text", default: "Artifacts", match: REL_PATH, applies: "restart", label: "Artifacts", help: "Relative to ~: file-backed artifacts and memos." },
 	"places.shopping": { group: "places", type: "text", default: "Artifacts/Shopping", match: REL_PATH, applies: "restart", label: "Shopping", help: "Relative to ~: shopping lists and collages." },
 	"places.log": { group: "places", type: "text", default: "Code/log", match: REL_PATH, applies: "restart", label: "Log codebase", help: "Relative to ~: this repository." },

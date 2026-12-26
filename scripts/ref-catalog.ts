@@ -11,12 +11,13 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { entries, get, getDoc, set, setDoc, setMany, stateDb } from "../server/state.ts";
+import { placePath } from "../server/places.ts";
 
 type CatalogRecord = { section: string; text: string; order: number };
 type CatalogRow = [string, CatalogRecord];
 
 const STORE = "ref-catalog";
-const readme = (): string => process.env.REF_README ?? join(homedir(), "Ref", "README.md");
+const readme = (): string => process.env.LIBRARY_README ?? process.env.REF_README ?? join(placePath("library"), "README.md");
 const hash = (s: string): string => createHash("sha256").update(s).digest("hex");
 const HEADER = `# Library
 

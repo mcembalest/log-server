@@ -70,12 +70,29 @@ export const refreshPlaces = (): Promise<Record<string, Place>> => {
   return req
 }
 
-// Only what is read: under ~/Ref (or its old name).
-export const readable = (path: string) => /^~\/Ref(erence)?\//.test(path)
-// Any concrete file under ~/Ref (not the root directory itself), eligible for Library's last-opened state.
-export const isRefFile = (path: string) => readable(path) && path !== "~/Ref" && path !== "~/Ref/" && path !== "~/Reference" && path !== "~/Reference/"
+// Library roots: configured places.library (default ~/.log-server/library), plus legacy ~/Ref aliases.
+const trimSlash = (p: string) => p.replace(/\/+$/, "")
+const configuredLibrary = (): string | undefined => {
+  const p = (globalThis as { __log?: { places?: { library?: string; ref?: string } } }).__log?.places
+  return p?.library ?? p?.ref
+}
+const libraryRoots = (): string[] => {
+  const cfg = configuredLibrary()
+  return [...new Set([...(cfg ? [trimSlash(cfg)] : []), "~/.log-server/library", "~/Ref", "~/Reference"])]
+}
+export const isLibraryRoot = (path: string) => libraryRoots().includes(trimSlash(path))
+export const stripLibraryPrefix = (path: string): string => {
+  for (const root of libraryRoots()) {
+    if (path.startsWith(`${root}/`)) return path.slice(root.length + 1)
+  }
+  return path
+}
+// Only what is read: under the Library root (or its legacy ~/Ref alias).
+export const readable = (path: string) => libraryRoots().some((root) => path.startsWith(`${root}/`))
+// Any concrete file under the Library root (not the root directory itself), eligible for Library's last-opened state.
+export const isRefFile = (path: string) => readable(path) && !isLibraryRoot(path)
 // What is read through and finished (papers, not docs or devices): reading/ (research/ is gone).
-export const tracked = (path: string) => /^~\/Ref\/reading\//.test(path)
+export const tracked = (path: string) => libraryRoots().some((root) => path.startsWith(`${root}/reading/`))
 
 // Library's last-opened file state (view store key "ref.open"): remembers the last file opened under ~/Ref so the
 // Library shelf can offer Resume, and tracks whether the file was left open (auto-reopen on fresh #library) vs.

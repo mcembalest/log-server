@@ -19,7 +19,7 @@ import { openArtifact } from "@/components/ArtifactCard"
 import { download, prepare } from "@/lib/download"
 import { cn } from "@/lib/utils"
 import { type FileTarget, fileUrl, fileVersion, resolveFrom } from "@/lib/files"
-import { type Pos, REF_OPEN, closeRefState, finished, isRefFile, markDone, openRefState, parseRefOpen, places, readable, refreshPlaces, remember, retitleRefState, tracked } from "@/lib/reading"
+import { type Pos, REF_OPEN, closeRefState, finished, isLibraryRoot, isRefFile, markDone, openRefState, parseRefOpen, places, readable, refreshPlaces, remember, retitleRefState, tracked } from "@/lib/reading"
 import Library, { findItem, type Item } from "@/components/Library"
 import { Button } from "@/components/ui/button"
 import { Modal, type ModalProps } from "@/components/Modal"
@@ -58,7 +58,7 @@ const formatTime = (ms: number) => {
 }
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(name)
 // Papers and books (not docs or code) are set in the serif.
-const prose = (path: string) => /^~\/Ref\/reading\//.test(path)
+const prose = (path: string) => tracked(path)
 
 async function load(path: string): Promise<Loaded> {
   const r = await fetch(`${fileUrl(path)}&meta=1`)
@@ -721,7 +721,7 @@ function Body({ loaded, line, md, go, raw, onPlace }: { loaded: Loaded; line?: n
   return <TextBody key={meta.path} meta={meta} line={line} md={md} go={go} place={place} onPlace={onPlace} />
 }
 
-const isLibrary = (path: string) => path === LIBRARY || path === "~/Ref" || path === "~/Reference"
+const isLibrary = (path: string) => path === LIBRARY || isLibraryRoot(path)
 
 // A markdown document's headings, gathered when asked for.
 function Contents({ scroller }: { scroller: React.RefObject<HTMLDivElement | null> }) {
@@ -885,7 +885,7 @@ export default function FileViewer({
 
   const actions = (
     <>
-      {threads && reading && /^~\/Ref\//.test(shownPath) && <RefProvenance key={shownPath} path={shownPath} className={icon} jump={jump} />}
+      {threads && reading && readable(shownPath) && <RefProvenance key={shownPath} path={shownPath} className={icon} jump={jump} />}
       {reading && meta.kind === "pdf" && (
         <DownloadButton path={shownPath} className={icon} />
       )}

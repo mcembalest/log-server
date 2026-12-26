@@ -61,12 +61,19 @@ function relativeRefPath(raw: string, home: string, refDir: string): string | nu
 	if (!raw || raw.includes("\0")) return null;
 	const expanded = raw.startsWith("~/") ? join(home, raw.slice(2)) : raw;
 	const norm = normalize(expanded);
-	const prefix = refDir.endsWith(sep) ? refDir : refDir + sep;
-	if (!norm.startsWith(prefix)) return null;
-	const rel = norm.slice(prefix.length).replace(/\\/g, "/");
-	if (!rel || rel.startsWith("..") || rel.includes("/../")) return null;
-	return rel;
+	const candidates = [...new Set([refDir, join(home, ".log-server", "library"), join(home, "Ref"), join(home, "Reference")])];
+	for (const base of candidates) {
+		const prefix = base.endsWith(sep) ? base : base + sep;
+		if (!norm.startsWith(prefix)) continue;
+		const rel = norm.slice(prefix.length).replace(/\\/g, "/");
+		if (!rel || rel.startsWith("..") || rel.includes("/../")) return null;
+		return rel;
+	}
+	return null;
 }
+
+const tildeOf = (dir: string, home: string): string =>
+	dir === home ? "~" : dir.startsWith(home + sep) ? `~/${dir.slice(home.length + 1).replace(/\\/g, "/")}` : dir;
 
 function lookupCatalog(dbPath: string, rel: string): RefProvenance["catalog"] {
 	if (!dbPath || !existsSync(dbPath)) return null;
@@ -144,7 +151,7 @@ function lookupMemory(dbPath: string, needle: string): RefProvenance["memory"] {
 export function makeProvenance({
 	dbPath,
 	userHome = homedir(),
-	refDir = placePath("ref", userHome),
+	refDir = placePath("library", userHome),
 	allowedRoots,
 	artifacts,
 	readArtifact,
@@ -234,7 +241,7 @@ export function makeProvenance({
 		]);
 		if (res.destroyed) return true;
 		const data: RefProvenance = {
-			path: `~/Ref/${rel}`,
+			path: `${tildeOf(refDir, userHome)}/${rel}`,
 			stem,
 			file,
 			catalog: lookupCatalog(dbPath, rel),

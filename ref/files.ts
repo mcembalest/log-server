@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { basename, extname, isAbsolute, join, resolve, sep } from "node:path";
 import { cachedPdfTail } from "../artifacts/pdftail.ts";
 import { COMPRESSIBLE } from "../server/http.ts";
-import { roots as placeRoots } from "../server/places.ts";
+import { resolvePlaceAlias, roots as placeRoots } from "../server/places.ts";
 
 const home = homedir();
 const ROOTS = placeRoots(home); // places.ts: .log, Ref, Artifacts, Code
@@ -126,13 +126,21 @@ export const locate = async (raw: string | null, media: string): Promise<{ statu
 	try {
 		real = await realpath(path);
 	} catch {
-		return { status: 404, error: "not found", path };
+		const aliased = resolvePlaceAlias(path, home);
+		if (!aliased || secret(aliased)) return { status: 404, error: "not found", path };
+		try {
+			real = await realpath(aliased);
+			path = aliased;
+		} catch {
+			return { status: 404, error: "not found", path };
+		}
 	}
-	const under = (await roots()).find((r) => real === r || real.startsWith(r + sep));
+	const under = (await roots()).filter((r) => real === r || real.startsWith(r + sep)).sort((a, b) => b.length - a.length)[0];
 	if (!under || secret(real)) return { status: 403, error: "not viewable", path };
 	// Show it by the path that was asked for when that is itself under a root (a symlink inside a root is fine).
 	const shown = ROOTS.some((r) => path === r || path.startsWith(r + sep)) ? path : real;
-	return { real, path: shown, root: ROOTS.find((r) => shown === r || shown.startsWith(r + sep)) ?? under };
+	const matchedRoot = ROOTS.filter((r) => shown === r || shown.startsWith(r + sep)).sort((a, b) => b.length - a.length)[0];
+	return { real, path: shown, root: matchedRoot ?? under };
 };
 
 const tilde = (p: string) => (p === home ? "~" : p.startsWith(home + sep) ? "~" + p.slice(home.length) : p);
