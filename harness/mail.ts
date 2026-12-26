@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { GenerationTask, hook } from "@earendil-works/pi-durable";
 import { bradleyGate, type GateResult, makeLocalD1Classifier, markSubmitted, publish, updateGate } from "../server/blackboard.ts";
+import { conf } from "../server/config.ts";
 import { entries, get, set, stateDb } from "../server/state.ts";
 
 const STORE = "mail";
@@ -118,8 +119,6 @@ type Wake = {
 const WAKES = "mail-wake";
 const minute = 60_000;
 const LOOP_WINDOW = 15 * minute;
-const ORIGIN_LOOP_LIMIT = 3;
-const DEST_LOOP_LIMIT = 6;
 const wakeOf = (key: string, home?: string): Wake | undefined => get(WAKES, key, undefined, home);
 const askOrigins = (batch: any[]): string[] => [
 	...new Set(batch.filter(l => l?.data?.kind === "ask").map(l => String(l?.data?.by ?? l?.by ?? "unknown"))),
@@ -136,6 +135,9 @@ const reserve = (key: string, batchId: string, now: number, batch: any[], home?:
 	}
 	const origins = askOrigins(batch);
 	if (!isRetry) {
+		// Loop ceilings (limits.mailOriginLoopLimit / limits.mailDestLoopLimit), per LOOP_WINDOW.
+		const ORIGIN_LOOP_LIMIT = conf("limits.mailOriginLoopLimit", home);
+		const DEST_LOOP_LIMIT = conf("limits.mailDestLoopLimit", home);
 		if (starts.length >= DEST_LOOP_LIMIT) return false; // destination ceiling bounds multi-sender/indirect storms
 		if (origins.length && !origins.some(o => (originStarts[o]?.length ?? 0) < ORIGIN_LOOP_LIMIT)) return false;
 	}

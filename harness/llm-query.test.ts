@@ -4,12 +4,14 @@ import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import { createCodemodeTool } from "@earendil-works/pi-durable/codemode";
 import {
 	createLlmQuery,
-	LLM_QUERY_MAX_INPUT_CHARS,
 	LLM_QUERY_TOOL,
 	normalizeModelsCompleteArgs,
 	parseJsonReply,
 	resolveChatModel,
 } from "./llm-query.ts";
+import { conf } from "../server/config.ts";
+
+const LLM_QUERY_MAX_INPUT_CHARS = conf("codemode.llmMaxInputChars");
 
 const fakeModel = (provider: string, id: string): any => ({ provider, id, api: "test-api", name: id });
 

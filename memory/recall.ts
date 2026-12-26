@@ -30,9 +30,8 @@ const DECISION_MIN_P = 0.65; // minimum P(relevant) from classifier to include a
 const COMPANION_MIN_P = 0.50; // Companion Noul gate: drop entire <recall> when P(any_relevant) < 0.50
 const TOPIC_SECOND_MIN = 0.75; // allow a 2nd paragraph from the same memory topic on strong relevance (eval 12-24: 17/18 -> 18/18, 0 FP)
 const MAX_PAIR_COSINE = 0.90; // drop near-duplicate user messages whose embeddings are >= 0.90 cosine apart
-const CLASSIFY_COOLDOWN_MS = 15 * 60_000; // circuit breaker when classifier fails/halts (e.g. holiday key pause)
-const CLASSIFY_FAIL_LIMIT = 2;
-const CHARS = 260; // per hit
+// Circuit breaker when the classifier fails/halts (e.g. holiday key pause): memory.recallClassifyFailLimit failures in a
+// row pause it for memory.recallCooldownMin. Each hit is clipped to memory.recallSnippetChars.
 
 type RecallKind = "memory" | "max";
 type VecEntry = { key: string; kind: RecallKind; ref: string; thread: number | null; at: number | null; text: string; v: Float32Array };
@@ -247,8 +246,8 @@ export function openRecall({
 		);
 	const day = (at: number | null): string => (at ? new Date(at).toLocaleDateString("en-CA", { timeZone: TZ }).slice(5) : "");
 	const clip = (s: string): string => {
-		const t = s.replace(/\s+/g, " ").trim();
-		return t.length > CHARS ? t.slice(0, CHARS - 1) + "…" : t;
+		const t = s.replace(/\s+/g, " ").trim(), chars = conf("memory.recallSnippetChars", home);
+		return t.length > chars ? t.slice(0, chars - 1) + "…" : t;
 	};
 
 	const search = async (text: string, thread: number, { pool = false }: { pool?: boolean } = {}): Promise<ScoredVec[]> => {
@@ -322,7 +321,7 @@ export function openRecall({
 		const clsMs = Date.now() - t1;
 		if (!res?.answers) {
 			clsFails++;
-			if (clsFails >= CLASSIFY_FAIL_LIMIT) clsCooldownUntil = Date.now() + CLASSIFY_COOLDOWN_MS;
+			if (clsFails >= conf("memory.recallClassifyFailLimit", home)) clsCooldownUntil = Date.now() + conf("memory.recallCooldownMin", home) * 60_000;
 			return fallback("failed");
 		}
 		clsFails = 0;

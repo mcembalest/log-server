@@ -34,14 +34,17 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { apply } from "@earendil-works/chord/delta";
 import { StorageRequestError } from "@earendil-works/pi-durable";
+import { conf } from "./config.ts";
 import { getDoc, setDoc } from "./state.ts";
 
-const FAST_MS = 60_000; // a run shorter than this that ended unplanned is a fast exit
-const LOOP_MS = 5 * 60_000; // a run that ended unplanned before this may be a loop's: notice waits past its length
+// FAST_MS (system.healFastSec): a run shorter than this that ended unplanned is a fast exit.
+const fastMs = (home?: string): number => conf("system.healFastSec", home) * 1000;
+// LOOP_MS (system.healLoopMin): a run that ended unplanned before this may be a loop's: notice waits past its length.
+const loopMs = (home: string): number => conf("system.healLoopMin", home) * 60_000;
 const BRAKE_AT = 3; // fast exits (or same-cause exits) in a row before a start checks the documents
 const SAME_MS = 30 * 60_000; // same-cause exits count toward the brake when each run lived less than this
-const HOLD_MS = 15 * 60_000; // a braked run that fails the same way again waits this long to exit
-const KEEP_RUNS = 60;
+// HOLD_MS (system.healHoldMin): a braked run that fails the same way again waits this long to exit.
+const holdMs = (home: string): number => conf("system.healHoldMin", home) * 60_000;
 // Exits log meant: launchd's stop, Ctrl-C, the view's Restart. Anything else (a heal, a crash, an exit code nobody
 // recorded) is unplanned.
 const PLANNED = new Set(["SIGTERM", "SIGINT", "restart"]);
@@ -110,21 +113,21 @@ const readState = (home: string): HealState => {
 };
 const writeState = (home: string, s: HealState): void => {
 	try {
-		s.runs = s.runs.slice(-KEEP_RUNS);
+		s.runs = s.runs.slice(-conf("system.healKeepRuns", home));
 		setDoc("heal", s, home);
 	} catch (e: unknown) {
 		console.log("heal: can't write the run ledger", errMessage(e));
 	}
 };
 const unplanned = (r: HealRun): boolean => r.end === undefined || !PLANNED.has(r.reason ?? "");
-const fast = (r: HealRun): boolean => r.end !== undefined && r.end - r.start < FAST_MS;
+const fast = (r: HealRun, ms: number): boolean => r.end !== undefined && r.end - r.start < ms;
 const dayOf = (t: number): string => new Date(t).toDateString();
 
 // Fast unplanned exits in a row, newest first, among finished runs.
-export const fastExits = (runs: HealRun[]): number => {
+export const fastExits = (runs: HealRun[], ms = fastMs()): number => {
 	let n = 0;
 	for (const r of [...runs].reverse()) {
-		if (!(unplanned(r) && fast(r))) break;
+		if (!(unplanned(r) && fast(r, ms))) break;
 		n++;
 	}
 	return n;
@@ -150,7 +153,7 @@ export const sameCause = (runs: HealRun[]): { n: number; cause?: string } => {
 // runs that each live a minute isn't a push a minute.
 export function startRun(home: string, now = Date.now(), settle = 15_000) {
 	const s = readState(home);
-	const fastN = fastExits(s.runs);
+	const fastN = fastExits(s.runs, fastMs(home));
 	const same = sameCause(s.runs);
 	const brake = fastN >= BRAKE_AT || same.n >= BRAKE_AT;
 	const run: HealRun = { pid: process.pid, start: now };
@@ -166,7 +169,7 @@ export function startRun(home: string, now = Date.now(), settle = 15_000) {
 		prior: s.runs.at(-2),
 		// Past the last run's length only when that run was short enough to be a loop's (under LOOP_MS); after a long
 		// healthy run, one exit is told after `settle` as (it waited up to 10 min there).
-		settleMs: brake || lived >= LOOP_MS ? settle : Math.max(settle, lived + settle),
+		settleMs: brake || lived >= loopMs(home) ? settle : Math.max(settle, lived + settle),
 	};
 }
 
@@ -178,10 +181,11 @@ export function holding(home: string, error: unknown): { first: boolean; holdMs:
 	const cause = causeOf(error);
 	if (!me?.loopCause || !cause || me.loopCause !== cause) return undefined;
 	const first = s.heldCause !== cause;
-	me.holding = { at: Date.now(), cause, untilMs: HOLD_MS };
+	const ms = holdMs(home);
+	me.holding = { at: Date.now(), cause, untilMs: ms };
 	s.heldCause = cause;
 	writeState(home, s);
-	return { first, holdMs: HOLD_MS, cause };
+	return { first, holdMs: ms, cause };
 }
 
 // Record this run's end once (the first reason wins: a heal's, then the exit hook's). Synchronous, for process "exit".

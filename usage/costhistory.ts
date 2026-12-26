@@ -64,10 +64,10 @@ import { claudeCodeCalls, ROOT as CLAUDE_ROOT } from "./claudecode.ts";
 import { createCostReader } from "./read-cost.ts";
 import { costItems } from "./cost-items.ts";
 import { readPiWorkerJobs } from "./pi-jobs.ts";
+import { conf } from "../server/config.ts";
 import { logHome } from "../server/places.ts";
 
 const SHOCK = 2.5;
-const WINDOW_DAYS = 14;
 const MIN_SHOCK = 1;
 const PARTS = ["input", "output", "cacheRead", "cacheWrite"] as const;
 export const CAUSES = ["io", "cacheRead", "turn", "idle", "compaction", "compactionCall", "query", "warm", "aborted"];
@@ -464,7 +464,8 @@ const fillsOf = (all) => {
 	return (all.fillsCache = { fills, reconciled, ledger });
 };
 
-export const dailyCost = ({ dbPath, telemetryPath, momentsPath, moments: momentRows, jobsDir, now = Date.now(), by = "day", from, to, withCalls = false, data, claudeRoot = CLAUDE_ROOT, claude }) => {
+// windowDays: the days before a day whose median judges a shock (limits.usageWindowDays); read only when shocks are.
+export const dailyCost = ({ dbPath, telemetryPath, momentsPath, moments: momentRows, jobsDir, now = Date.now(), by = "day", from, to, withCalls = false, data, claudeRoot = CLAUDE_ROOT, claude, configHome = undefined, windowDays = undefined }) => {
 	const bucket = keyOf(by);
 	const windowed = from !== undefined || to !== undefined;
 	const lo = from ?? -Infinity;
@@ -598,7 +599,8 @@ export const dailyCost = ({ dbPath, telemetryPath, momentsPath, moments: momentR
 	// Shocks are judged per day over log's life; not for a window.
 	const shocks = [];
 	if (!windowed) {
-		const daily = by === "day" ? days : dailyCost({ by: "day", now, data: all, claude: [] }).days;
+		const daily = by === "day" ? days : dailyCost({ by: "day", now, data: all, claude: [], windowDays: 0 }).days;
+		const WINDOW_DAYS = windowDays ?? conf("limits.usageWindowDays", configHome ?? logHome());
 		daily.forEach((d, i) => {
 			const before = daily.slice(Math.max(0, i - WINDOW_DAYS), i).map((x) => x.total).filter((x) => x > 0);
 			if (!before.length || d.total < MIN_SHOCK) return;
@@ -789,7 +791,7 @@ export const momentRows = (home, env = process.env) =>
 	env.LOG_MOMENTS ? undefined : entries("moments", home).map(([, m]) => m);
 export const costHistory = ({ home, claude = CLAUDE_ROOT, tell }) => {
 	const paths = {
-		dbPath: `${home}/log.sqlite`, telemetryPath: `${home}/telemetry.sqlite`, jobsDir: `${home}/jobs`, claudeRoot: claude,
+		dbPath: `${home}/log.sqlite`, telemetryPath: `${home}/telemetry.sqlite`, jobsDir: `${home}/jobs`, claudeRoot: claude, configHome: home,
 		// Getters, so each call (dailyCost) reads the moments as they are now.
 		get momentsPath() { return momentsPath(); },
 		get moments() { return momentRows(home); },

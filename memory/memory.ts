@@ -20,6 +20,7 @@ import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { addPin, pinPaths, pinPathsFor, removePin } from "./pins.ts";
 import { logHome, placed } from "../server/places.ts";
+import { conf } from "../server/config.ts";
 import { hasRows, liveTopics, memoryDb, readTopic, recent, stringOf, topicOf, writeTopic } from "./memtable.ts";
 
 const home = homedir();
@@ -115,13 +116,12 @@ export const pinnedSection = async (scopes?: readonly string[]): Promise<string 
 // copy in effect in its transcript, which pi-durable hands sections as `shown`, so it survives a restart), and
 // "pinned-changes" carries a short diff of the pins since then. When the prompt is written whole anyway (a new
 // conversation, or the first request after a compaction), "pinned" moves up to the current pins and the diff empties.
-// A diff over DELTA_CAP tokens refreshes "pinned" instead (one full re-send).
+// A diff over memory.deltaCapTokens tokens refreshes "pinned" instead (one full re-send).
 //
 // "pinned-changes" is never omitted once shown, only emptied (""; an empty section adds no text): pi-durable appends a
 // new section at the end, so adding it ahead of a later one (a thread's instructions) would re-send every section.
 // It is added only where pinned is the last section shown; elsewhere (threads from before this) pins re-send whole as
 // before, until the next compaction writes the prompt with it.
-export const DELTA_CAP = 3_000;
 const CHANGES = "pinned-changes";
 const CONTEXT = 2;
 
@@ -212,7 +212,7 @@ export const pinSections = ({
 	const text =
 		`<${CHANGES}>\nYour pinned files changed after the pinned section above was written; it is refreshed at the next compaction. ` +
 		`Where they differ, these changes are newer and win (unified diff per file: - was pinned, + is pinned now):\n${diff}\n</${CHANGES}>`;
-	if (tokens(text) > DELTA_CAP) return { pinned: current, changes: empty };
+	if (tokens(text) > conf("memory.deltaCapTokens")) return { pinned: current, changes: empty };
 	return { pinned: frozen, changes: text };
 };
 

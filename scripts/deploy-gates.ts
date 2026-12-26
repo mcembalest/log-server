@@ -1,6 +1,7 @@
 // Pre-promotion gates and release verification for scripts/deploy.ts:
 // - rebuild-installation.sh rehearsal (ensuring installation remains unmodified public Log + private overlay)
-// - active conversation & worker job draining before swap/restart
+// - polite grace wait for active conversation turns before swap/restart (system.deployDrainSec); worker jobs run
+//   under log.engine (Rex), a separate durable process, so they never hold a log.server deploy unless strictDrain
 // - isolated canary boot on ephemeral ports + disposable home
 // - strict dual-SHA (release.sha + release.upstreamSha), frontend/runtime asset, and affected-behavior checks
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -9,7 +10,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { ReleaseManifest } from "../server/release.ts";
+import { checked, SCHEMA } from "../server/config.ts";
+import { readActiveSettings, type ReleaseManifest } from "../server/release.ts";
 
 const BUN = process.execPath;
 const HARD_GIT = [
@@ -178,45 +180,90 @@ export const readActiveWork = (home: string, opts?: { ignoreSubmissionIds?: numb
 	return { activeSubmissions, activeJobs: [...jobsById.values()] };
 };
 
+// A deploy policy setting from the home's active config generation, or its schema default: config.ts's conf() for the
+// deploy path, read-only (readActiveSettings) so a deploy never opens or migrates the live log.sqlite for writing.
+export type DeploySetting = "system.deployDrainSec" | "system.keepReleases";
+export const conf = (path: DeploySetting, home: string): number => {
+	const v = readActiveSettings(home, 500).set[path];
+	if (v === undefined) return SCHEMA[path].default;
+	try {
+		return checked(path, v) as number;
+	} catch {
+		return SCHEMA[path].default;
+	}
+};
+
+const describeWork = (snap: ActiveWorkSnapshot, jobs = true): string => {
+	const parts: string[] = [];
+	if (snap.activeSubmissions.length > 0) {
+		parts.push(
+			`${snap.activeSubmissions.length} active conversation submission(s) [${snap.activeSubmissions
+				.slice(0, 5)
+				.map((s) => `${s.id}@c${s.conversationId}:${s.status}`)
+				.join(", ")}]`,
+		);
+	}
+	if (jobs && snap.activeJobs.length > 0) {
+		parts.push(
+			`${snap.activeJobs.length} active job(s) [${snap.activeJobs
+				.slice(0, 5)
+				.map((j) => `${j.name}(${j.id})`)
+				.join(", ")}]`,
+		);
+	}
+	return parts.join("; ");
+};
+
+export type DrainOutcome =
+	| { ok: true; waitedMs: number; graceExpired: boolean; pendingSubmissions: number; activeJobs: number; detail?: string }
+	| { ok: false; reason: string; activeSubmissions: number; activeJobs: number };
+
+// Polite by default: wait up to the grace period (timeoutMs, else LOG_DRAIN_TIMEOUT_MS, else system.deployDrainSec)
+// for active conversation submissions so quick turns finish, then proceed; pi-durable resumes whatever is still
+// running after restart. Running worker jobs belong to log.engine and are reported, never waited on.
+// strictDrain restores the old wall: wait for submissions and jobs, and refuse on timeout.
 export const drainActiveWork = async (
 	home: string,
-	opts?: { timeoutMs?: number; pollMs?: number; ignoreSubmissionIds?: number[] },
-): Promise<{ ok: true; waitedMs: number } | { ok: false; reason: string; activeSubmissions: number; activeJobs: number }> => {
-	const timeoutMs = opts?.timeoutMs ?? (Number(process.env.LOG_DRAIN_TIMEOUT_MS) || 30_000);
+	opts?: { timeoutMs?: number; pollMs?: number; ignoreSubmissionIds?: number[]; strictDrain?: boolean },
+): Promise<DrainOutcome> => {
+	const timeoutMs = opts?.timeoutMs ?? (Number(process.env.LOG_DRAIN_TIMEOUT_MS) || conf("system.deployDrainSec", home) * 1000);
 	const pollMs = opts?.pollMs ?? 150;
+	const strict = opts?.strictDrain === true;
 	const start = Date.now();
 	const deadline = start + timeoutMs;
-	let snap = readActiveWork(home, { ignoreSubmissionIds: opts?.ignoreSubmissionIds });
-	while (snap.activeSubmissions.length > 0 || snap.activeJobs.length > 0) {
+	const read = () => readActiveWork(home, { ignoreSubmissionIds: opts?.ignoreSubmissionIds });
+	const busy = (s: ActiveWorkSnapshot) => s.activeSubmissions.length > 0 || (strict && s.activeJobs.length > 0);
+	let snap = read();
+	while (busy(snap)) {
 		if (Date.now() >= deadline) {
-			const parts: string[] = [];
-			if (snap.activeSubmissions.length > 0) {
-				parts.push(
-					`${snap.activeSubmissions.length} active conversation submission(s) [${snap.activeSubmissions
-						.slice(0, 5)
-						.map((s) => `${s.id}@c${s.conversationId}:${s.status}`)
-						.join(", ")}]`,
-				);
-			}
-			if (snap.activeJobs.length > 0) {
-				parts.push(
-					`${snap.activeJobs.length} active job(s) [${snap.activeJobs
-						.slice(0, 5)
-						.map((j) => `${j.name}(${j.id})`)
-						.join(", ")}]`,
-				);
+			if (!strict) {
+				return {
+					ok: true,
+					waitedMs: Date.now() - start,
+					graceExpired: true,
+					pendingSubmissions: snap.activeSubmissions.length,
+					activeJobs: snap.activeJobs.length,
+					detail: describeWork(snap),
+				};
 			}
 			return {
 				ok: false,
-				reason: `drain timeout after ${Date.now() - start}ms: ${parts.join("; ")}`,
+				reason: `drain timeout after ${Date.now() - start}ms: ${describeWork(snap)}`,
 				activeSubmissions: snap.activeSubmissions.length,
 				activeJobs: snap.activeJobs.length,
 			};
 		}
 		await new Promise((r) => setTimeout(r, pollMs));
-		snap = readActiveWork(home, { ignoreSubmissionIds: opts?.ignoreSubmissionIds });
+		snap = read();
 	}
-	return { ok: true, waitedMs: Date.now() - start };
+	return {
+		ok: true,
+		waitedMs: Date.now() - start,
+		graceExpired: false,
+		pendingSubmissions: 0,
+		activeJobs: snap.activeJobs.length,
+		...(snap.activeJobs.length > 0 && { detail: describeWork(snap) }),
+	};
 };
 
 export interface HealthBody {

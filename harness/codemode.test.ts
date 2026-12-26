@@ -5,17 +5,19 @@ import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import { createCodemodeTool } from "@earendil-works/pi-durable/codemode";
 import {
 	bashCap,
-	BASH_INLINE_BYTES,
 	capHead,
 	capTail,
 	CODEMODE_MODEL_CONCURRENCY_DEFAULT,
 	codemodeMeter,
 	codemodeModelConcurrency,
 	replaySafe,
-	READ_INLINE_BYTES,
 	SYS1_CAPABILITY_SPEC,
 	sys1Description,
 } from "./codemode.ts";
+import { conf } from "../server/config.ts";
+
+const BASH_INLINE_BYTES = conf("codemode.bashInlineBytes");
+const READ_INLINE_BYTES = conf("codemode.readInlineBytes");
 
 test("capTail trims oversized output on line boundary and keeps tail", () => {
 	const lines = Array.from({ length: 600 }, (_, i) => `line-${i}: ${"a".repeat(40)}`);

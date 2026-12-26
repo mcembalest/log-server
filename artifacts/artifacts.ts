@@ -14,7 +14,7 @@
 // sources are compiled here with esbuild, and their Tailwind classes compiled with web/'s Tailwind, per version.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { rawView } from "./raw.ts";
-import { liveThinking, recent, TURNS } from "../server/messages.ts";
+import { initialTurns, liveThinking, recent } from "../server/messages.ts";
 import { contextView } from "../harness/context.ts";
 import { COMPACT_AT, CONTEXT_LIMIT } from "../usage/cost.ts";
 import { readFileSync, realpathSync, statSync, watch, type FSWatcher } from "node:fs";
@@ -683,7 +683,7 @@ export const startArtifacts = async ({
 			if (!t) return res.writeHead(404).end(), true;
 			const before = Number(url.searchParams.get("before"));
 			const all = url.searchParams.get("turns") === "all";
-			const want = all ? Infinity : Number(url.searchParams.get("turns")) || TURNS;
+			const want = all ? Infinity : Number(url.searchParams.get("turns")) || initialTurns();
 			if (all) await t.loadOlder?.(true);
 			else {
 				let end = before > 0 ? t.messages.findIndex((m: any) => m.id >= before) : t.messages.length;

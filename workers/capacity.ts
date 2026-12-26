@@ -1,11 +1,14 @@
 // A budget is advisory. The shared CPU slot itself is enforced by claimWaiting.
 // Admission pressure also accounts for free memory, disk space, and local provider quota state.
+// Floors and the quota ceiling come from server/config.ts (workers.*); explicit opts, then LOG_* env, override them.
+// Disk is also sensed as a trend (burn rate and time to exhaustion) so callers can see trouble coming; it never blocks.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statfsSync } from "node:fs";
 import { availableParallelism, freemem, homedir, loadavg, totalmem } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isGeminiWorkerModel } from "../harness/drivers.ts";
+import { conf, SCHEMA } from "../server/config.ts";
 import { lines } from "../server/state.ts";
 
 export interface QuotaPressureEntry {
@@ -21,8 +24,10 @@ export interface HostCapacity {
 	totalMiB: number;
 	diskFreeMiB?: number;
 	diskTotalMiB?: number;
+	/** Free disk trend over the recent sample window; burnMiBPerMin > 0 means free space is shrinking. */
+	diskTrend?: DiskTrend;
 	workerThreads: number;
-	thresholds: { minFreeMemMiB: number; minFreeDiskMiB: number };
+	thresholds: { minFreeMemMiB: number; minFreeDiskMiB: number; maxQuotaUtil?: number };
 	pressure: {
 		memory: boolean;
 		disk: boolean;
@@ -42,7 +47,57 @@ export interface CapacityOptions {
 	quotas?: Record<string, QuotaPressureEntry>;
 }
 
-const DEFAULT_MAX_QUOTA_UTIL = 0.98;
+export interface DiskTrend {
+	burnMiBPerMin: number;
+	/** Minutes until free disk reaches zero at the current burn rate (only while shrinking). */
+	etaMinutes?: number;
+	windowMin: number;
+}
+
+// A capacity setting from the home's config (or the default home's), falling back to its schema default if unreadable.
+type CapacitySetting = "workers.minFreeMemMiB" | "workers.minFreeDiskMiB" | "workers.maxQuotaUtilPct";
+function setting(p: CapacitySetting, read: () => number): number {
+	try {
+		return read();
+	} catch {
+		return SCHEMA[p].default;
+	}
+}
+
+export function maxQuotaUtil(home?: string): number {
+	return envNumber("LOG_MAX_QUOTA_UTILIZATION") ?? setting("workers.maxQuotaUtilPct", () => conf("workers.maxQuotaUtilPct", home)) / 100;
+}
+
+// Rolling free-disk samples per path. Samples closer than DISK_SAMPLE_GAP_MS are coalesced; older than the window drop.
+const DISK_SAMPLE_GAP_MS = 5_000;
+const DISK_WINDOW_MS = 30 * 60_000;
+const DISK_MIN_SPAN_MS = 60_000;
+const DISK_RING = 64;
+const diskSamples = new Map<string, Array<{ at: number; freeMiB: number }>>();
+
+export function sampleDisk(key: string, at: number, freeMiB: number): DiskTrend | undefined {
+	let ring = diskSamples.get(key);
+	if (!ring) diskSamples.set(key, (ring = []));
+	const last = ring[ring.length - 1];
+	if (last && at < last.at) ring.length = 0; // clock went backwards: start over
+	if (last && at - last.at < DISK_SAMPLE_GAP_MS && ring.length > 1) ring[ring.length - 1] = { at, freeMiB };
+	else ring.push({ at, freeMiB });
+	while (ring.length > DISK_RING || (ring.length > 2 && at - ring[0].at > DISK_WINDOW_MS)) ring.shift();
+	const first = ring[0];
+	const span = at - first.at;
+	if (ring.length < 2 || span < DISK_MIN_SPAN_MS) return undefined;
+	const burn = ((first.freeMiB - freeMiB) / span) * 60_000;
+	const burnMiBPerMin = Math.round(burn * 10) / 10;
+	return {
+		burnMiBPerMin,
+		...(burn > 0 && { etaMinutes: Math.round(freeMiB / burn) }),
+		windowMin: Math.round(span / 6_000) / 10,
+	};
+}
+
+export function resetDiskSamples(): void {
+	diskSamples.clear();
+}
 
 function envNumber(name: string): number | undefined {
 	const raw = process.env[name];
@@ -105,7 +160,7 @@ function readDiskMiB(path: string): { diskFreeMiB?: number; diskTotalMiB?: numbe
 export function readQuotaPressure(home?: string, now = Date.now()): Record<string, QuotaPressureEntry> {
 	const active: Record<string, QuotaPressureEntry> = {};
 	if (!home) return active;
-	const maxUtil = envNumber("LOG_MAX_QUOTA_UTILIZATION") ?? DEFAULT_MAX_QUOTA_UTIL;
+	const maxUtil = maxQuotaUtil(home);
 
 	if (existsSync(join(home, "log.sqlite"))) {
 		try {
@@ -183,10 +238,13 @@ export function hostCapacity(home?: string, opts: CapacityOptions = {}): HostCap
 	const mem = readMemoryMiB();
 	const freeMiB = opts.freeMiB ?? mem.freeMiB;
 	const totalMiB = opts.totalMiB ?? mem.totalMiB;
-	const disk = opts.diskFreeMiB !== undefined ? { diskFreeMiB: opts.diskFreeMiB, diskTotalMiB: opts.diskTotalMiB } : readDiskMiB(opts.diskPath ?? home ?? process.cwd());
-	const minFreeMemMiB = opts.minFreeMemMiB ?? envNumber("LOG_MIN_FREE_MEM_MIB") ?? 512;
-	const minFreeDiskMiB = opts.minFreeDiskMiB ?? envNumber("LOG_MIN_FREE_DISK_MIB") ?? 1024;
+	const diskPath = opts.diskPath ?? home ?? process.cwd();
+	const disk = opts.diskFreeMiB !== undefined ? { diskFreeMiB: opts.diskFreeMiB, diskTotalMiB: opts.diskTotalMiB } : readDiskMiB(diskPath);
+	const minFreeMemMiB = opts.minFreeMemMiB ?? envNumber("LOG_MIN_FREE_MEM_MIB") ?? setting("workers.minFreeMemMiB", () => conf("workers.minFreeMemMiB", home));
+	const minFreeDiskMiB = opts.minFreeDiskMiB ?? envNumber("LOG_MIN_FREE_DISK_MIB") ?? setting("workers.minFreeDiskMiB", () => conf("workers.minFreeDiskMiB", home));
+	const quotaUtil = maxQuotaUtil(home);
 	const quotas = opts.quotas ?? readQuotaPressure(home, opts.now);
+	const diskTrend = disk.diskFreeMiB !== undefined ? sampleDisk(diskPath, opts.now ?? Date.now(), disk.diskFreeMiB) : undefined;
 	return {
 		cores,
 		load1m: Math.round(load * 100) / 100,
@@ -194,8 +252,9 @@ export function hostCapacity(home?: string, opts: CapacityOptions = {}): HostCap
 		totalMiB,
 		...(disk.diskFreeMiB !== undefined && { diskFreeMiB: disk.diskFreeMiB }),
 		...(disk.diskTotalMiB !== undefined && { diskTotalMiB: disk.diskTotalMiB }),
+		...(diskTrend && { diskTrend }),
 		workerThreads: threadBudget(cores, load, freeMiB, minFreeMemMiB),
-		thresholds: { minFreeMemMiB, minFreeDiskMiB },
+		thresholds: { minFreeMemMiB, minFreeDiskMiB, maxQuotaUtil: quotaUtil },
 		pressure: {
 			memory: freeMiB < minFreeMemMiB,
 			disk: disk.diskFreeMiB !== undefined && disk.diskFreeMiB < minFreeDiskMiB,

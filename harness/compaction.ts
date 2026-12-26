@@ -1,4 +1,5 @@
 import { isRelay } from "../server/installation.ts";
+import { conf } from "../server/config.ts";
 // How log's context compacts: losslessly, with no model call. pi chooses the cut and keeps a
 // verbatim recent tail (everything from `firstKept` on); the hook replaces the range before it with a short fixed text
 // that this code builds (compactionText): the thread's open todos, the user's own messages from the replaced range verbatim,
@@ -99,13 +100,12 @@ export const compactionText = ({ todos = [], entries = [] }: { todos?: any[]; en
 // device. "His messages" are log.user entries only: no third-person drop-ins (log.third), events, wake-ups or job
 // notes. The range is the compaction's own `entries`: everything since the previous compaction's first kept entry, up
 // to this cut. Messages after the cut stay verbatim in the context anyway and are not repeated; the next compaction's
-// range starts at them, so each message lands in exactly one block. The block is capped at VERBATIM_MAX_TOKENS (pi-ai's
+// range starts at them, so each message lands in exactly one block. The block is capped at threads.verbatimMaxTokens (pi-ai's
 // estimate): past it the newest are kept, with one line counting the older ones left out, which tools.history finds.
 export const VERBATIM_HEADING = "The user's messages since the last compaction (verbatim):";
-export const VERBATIM_MAX_TOKENS = 4_000;
 const USER = "log.user";
 // Non-the user relays stored under log.user (e.g. laptop Claude Code / old handoffs): keep them from crowding the user's own
-// words out of VERBATIM_MAX_TOKENS; they remain searchable in log.sqlite via tools.history.
+// words out of threads.verbatimMaxTokens; they remain searchable in log.sqlite via tools.history.
 
 // "Sat 2030-01-05 19:26 EST", local time, as log.ts stamps inputs.
 export const stamp = (at: number | string | Date) => {
@@ -121,7 +121,7 @@ export const stamp = (at: number | string | Date) => {
 };
 
 // entries: the compaction's entries. Returns { text ("" when he said nothing), messages, kept, omitted, tokens }.
-export const verbatimBlock = (entries: readonly any[], max = VERBATIM_MAX_TOKENS) => {
+export const verbatimBlock = (entries: readonly any[], max = conf("threads.verbatimMaxTokens")) => {
 	const said = entries.filter((e: any) => e.kind === USER && typeof e.data?.text === "string" && e.data.text.trim() && !isRelay(e.data.text));
 	const shown = [];
 	let tokens = estimateTextTokens(VERBATIM_HEADING) + 40; // the heading and an omitted line
