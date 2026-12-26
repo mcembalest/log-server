@@ -5,7 +5,8 @@
 //   - `a | b` and `a && b` chain; for / while / if / bash -c nest recursively up to MAX_DEPTH = 6
 //   - python (-c or heredoc) delegates to the indentation-aware block parser (`python-subcircuit.ts`)
 //   - sqlite3 / duckdb CLI invocations & embedded Python/JS SQL attach `sqlPlan` for nested SqlCompoundBox rendering
-import { parsePythonSubcircuit, type SubStageKind, type SubStageOpClass } from "./python-subcircuit.ts"
+import { parseJsSubcircuit } from "./js-subcircuit.ts"
+import { parsePythonSubcircuit, type PyStage, type SubStageKind, type SubStageOpClass } from "./python-subcircuit.ts"
 import { extractFirstSqlPlan, extractStringLiterals, looksLikeSql, parseSqlToPlan, type SqlPlan } from "./sql-plan.ts"
 
 export type SubStage = {
@@ -430,7 +431,7 @@ function nestedShellBody(cmd: string): string | null {
 
 function nodeOrBunBody(cmd: string): string | null {
   const clean = cmd.replace(ENV_PREFIX, "").trim()
-  if (!/^(?:\S*\/)?(?:node|bun)\s/.test(clean)) return null
+  if (!/^(?:\S*\/)?(?:node|bun|tsx|deno)\s/.test(clean)) return null
   return extractFlagCode(clean, "-e") ?? extractFlagCode(clean, "--eval") ?? extractFlagCode(clean, "eval") ?? extractHeredocBody(clean)
 }
 
@@ -554,6 +555,52 @@ export function parseBashSubcircuit(cmd: string): SubStage[] | null {
     return [stages.length - 1]
   }
 
+  /** Splice nested Python or JS/TS subcircuit stages into `stages`, remapping `from` and `loopBodyIdxs`. */
+  const spliceSubStages = (
+    subStages: PyStage[],
+    from: number[],
+    kind: SubStage["edgeKind"],
+    label: string | undefined,
+  ): number[] => {
+    const base = stages.length
+    const idxMap = new Map<number, number>()
+    const leaves = new Set<number>()
+    for (let i = 0; i < subStages.length; i++) {
+      const ps = subStages[i]
+      const mappedFrom = ps.from.length
+        ? ps.from.map((f) => idxMap.get(f)).filter((x): x is number => x !== undefined)
+        : from
+      const gIdx = stages.length
+      idxMap.set(i, gIdx)
+      for (const f of mappedFrom) leaves.delete(f)
+      leaves.add(gIdx)
+      stages.push({
+        kind: ps.kind,
+        opClass: ps.opClass,
+        sym: ps.sym,
+        opLabel: ps.opLabel,
+        detail: ps.detail,
+        source: ps.source,
+        varName: ps.varName,
+        edgeKind: ps.from.length ? (ps.edgeKind ?? "data") : (ps.edgeKind ?? kind),
+        edgeLabel: ps.from.length ? ps.edgeLabel : (ps.edgeLabel ?? label),
+        from: mappedFrom,
+        staticIterations: ps.staticIterations,
+        iterLabels: ps.iterLabels,
+        sqlPlan: ps.sqlPlan,
+      })
+    }
+    for (let i = 0; i < subStages.length; i++) {
+      const body = subStages[i].loopBodyIdxs
+      const gIdx = idxMap.get(i)
+      if (body?.length && gIdx !== undefined) {
+        stages[gIdx].loopBodyIdxs = body.map((bi) => idxMap.get(bi)).filter((x): x is number => x !== undefined)
+      }
+    }
+    const outLeaves = [...leaves].filter((x) => x >= base)
+    return outLeaves.length ? outLeaves : [stages.length - 1]
+  }
+
   /** One command (possibly compound or polyglot). Recurses up to MAX_DEPTH across bash/python/node/SQL boundaries. */
   const command = (src: string, from: number[], kind: SubStage["edgeKind"], label: string | undefined, depth: number): number[] => {
     const trimmed = src.trim()
@@ -623,46 +670,7 @@ export function parseBashSubcircuit(cmd: string): SubStage[] | null {
       if (py) {
         const budget = Math.max(0, MAX_STAGES - stages.length)
         const pyStages = budget > 0 ? parsePythonSubcircuit(py, budget) : []
-        if (pyStages.length) {
-          const base = stages.length
-          const idxMap = new Map<number, number>()
-          const leaves = new Set<number>()
-          for (let i = 0; i < pyStages.length; i++) {
-            const ps = pyStages[i]
-            const mappedFrom = ps.from.length
-              ? ps.from.map((f) => idxMap.get(f)).filter((x): x is number => x !== undefined)
-              : from
-            const gIdx = stages.length
-            idxMap.set(i, gIdx)
-            for (const f of mappedFrom) leaves.delete(f)
-            leaves.add(gIdx)
-            stages.push({
-              kind: ps.kind,
-              opClass: ps.opClass,
-              sym: ps.sym,
-              opLabel: ps.opLabel,
-              detail: ps.detail,
-              source: ps.source,
-              varName: ps.varName,
-              edgeKind: ps.from.length ? (ps.edgeKind ?? "data") : (ps.edgeKind ?? kind),
-              edgeLabel: ps.from.length ? ps.edgeLabel : (ps.edgeLabel ?? label),
-              from: mappedFrom,
-              staticIterations: ps.staticIterations,
-              iterLabels: ps.iterLabels,
-              sqlPlan: ps.sqlPlan,
-            })
-          }
-          // Remap loopBodyIdxs to global stage indices
-          for (let i = 0; i < pyStages.length; i++) {
-            const body = pyStages[i].loopBodyIdxs
-            const gIdx = idxMap.get(i)
-            if (body?.length && gIdx !== undefined) {
-              stages[gIdx].loopBodyIdxs = body.map((bi) => idxMap.get(bi)).filter((x): x is number => x !== undefined)
-            }
-          }
-          const outLeaves = [...leaves].filter((x) => x >= base)
-          return outLeaves.length ? outLeaves : [stages.length - 1]
-        }
+        if (pyStages.length) return spliceSubStages(pyStages, from, kind, label)
       }
 
       // 6. Direct sqlite3 / duckdb CLI query -> nested SqlCompoundBox stage
@@ -671,9 +679,12 @@ export function parseBashSubcircuit(cmd: string): SubStage[] | null {
         return push(sqlCli, from, kind, label)
       }
 
-      // 7. Inline node -e / bun -e -> extract embedded SQL / fetch / JSON.parse
+      // 7. Inline bun -e / node -e / tsx -e / deno eval / heredoc -> full JS/TS AST subcircuit unpacker
       const jsBody = nodeOrBunBody(trimmed)
       if (jsBody) {
+        const budget = Math.max(0, MAX_STAGES - stages.length)
+        const jsStages = budget > 0 ? parseJsSubcircuit(jsBody, budget) : []
+        if (jsStages.length) return spliceSubStages(jsStages, from, kind, label)
         const jOps = nodeOps(jsBody)
         if (jOps.length) {
           return jOps.reduce((prev, op, i) => push(op, prev, i ? "data" : kind, i ? undefined : label), from)
