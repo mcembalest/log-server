@@ -473,7 +473,7 @@ export default function Library({ open, all }: { open: (path: string) => void; a
       )}
       <div className="mt-4 flex flex-wrap items-center">
         <Button variant="link" onClick={all} className="h-auto px-4 text-xs font-normal text-muted-foreground hover:text-foreground">
-          All files in ~/Ref
+          Browse all files
         </Button>
       </div>
     </div>

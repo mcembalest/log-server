@@ -10,7 +10,7 @@ import { LIBRARY, type Modal } from "@/lib/modals"
 export const SYSTEMS = [
   { name: "Topos", Icon: Waypoints, modal: { kind: "topos" }, hint: "Rooms, artifacts, live Sheaf and Explorer" },
   { name: "Todos", Icon: ListTodo, modal: { kind: "todos" }, hint: "Plans and decisions waiting on you" },
-  { name: "Library", Icon: BookOpen, modal: { kind: "file", path: LIBRARY }, hint: "Long-term disk files and reading materials in ~/Ref" },
+  { name: "Library", Icon: BookOpen, modal: { kind: "file", path: LIBRARY }, hint: "Papers, books, software docs and long-term files" },
   { name: "System", Icon: SlidersHorizontal, modal: { kind: "system" }, hint: "Settings, global memory & context, workers and Design Kit" },
   { name: "Usage", Icon: Coins, modal: { kind: "cost" }, hint: "Cost, allocation and plan usage" },
 ] as const satisfies readonly { name: string; Icon: unknown; modal: Modal; hint: string }[]
