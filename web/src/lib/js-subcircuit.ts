@@ -256,7 +256,7 @@ function classifyCall(
   // 3. Filesystem reads
   if (FS_READ.has(path) || FS_READ.has(method)) {
     const fn = FS_READ.has(path) ? path : method
-    const label = fn.replace(/Sync$/, "")
+    const label = fn === "Bun.file" ? "readFile" : fn.replace(/Sync$/, "")
     const target = shortTarget(firstStringArg(call.args, constStrings))
     return { kind: "transform", opClass: "parse", sym: "{}", opLabel: label, detail: target ?? "fs" }
   }
@@ -264,7 +264,7 @@ function classifyCall(
   // 4. Filesystem writes
   if (FS_WRITE.has(path) || FS_WRITE.has(method)) {
     const fn = FS_WRITE.has(path) ? path : method
-    const label = fn.replace(/Sync$/, "")
+    const label = fn === "Bun.write" ? "writeFile" : fn.replace(/Sync$/, "")
     const target = shortTarget(firstStringArg(call.args, constStrings))
     return { kind: "transform", opClass: "fn", sym: "✎", opLabel: label, detail: target ?? "fs" }
   }
