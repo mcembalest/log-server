@@ -78,6 +78,8 @@ export const pendingMail = (cid: number | string, home?: string): PendingMailIte
 };
 
 export const post = (cid: number | string, letter: any, home?: string) => {
+	const existingId = typeof letter?.id === "string" && letter.id ? letter.id : undefined;
+	if (existingId && mailbox(cid, home).some((l: any) => l?.id === existingId)) return;
 	let bbId = letter?.bbId;
 	if (!bbId) {
 		try {
@@ -95,18 +97,20 @@ export const post = (cid: number | string, letter: any, home?: string) => {
 			bbId = row.id;
 		} catch {}
 	}
-	const entry = { ...letter, id: letter?.id ?? randomUUID(), ...(bbId ? { bbId } : {}) };
-	runTx(home, (db) => {
+	const entry = { ...letter, id: existingId ?? randomUUID(), ...(bbId ? { bbId } : {}) };
+	const inserted = runTx(home, (db) => {
 		const row = db.prepare("SELECT value FROM log_state WHERE store = ? AND key = ?").get(STORE, String(cid)) as { value: string } | undefined;
 		const cur: any[] = row ? JSON.parse(row.value) : [];
+		if (existingId && cur.some((l: any) => l?.id === existingId)) return false;
 		db.prepare("INSERT OR REPLACE INTO log_state (store, key, value, at) VALUES (?, ?, ?, ?)").run(
 			STORE,
 			String(cid),
 			JSON.stringify([...cur, entry]),
 			Date.now(),
 		);
+		return true;
 	});
-	notifyMail(cid);
+	if (inserted) notifyMail(cid);
 };
 
 // Called inside the claim transaction. One row per participating owner, no body text.
