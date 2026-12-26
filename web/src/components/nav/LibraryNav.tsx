@@ -86,7 +86,7 @@ export default function LibraryNav({ onClose }: { onClose: () => void }) {
         title={i.title}
         serif={paper(i)}
         live={!path && !!by}
-        meta={path ? i.path : by ? <>{by}{where && ` · ${where}`}</> : [byline(i), where].filter(Boolean).join(" · ")}
+        meta={path ? i.path.replace(/^~\/Ref(?:erence)?\//, "") : by ? <>{by}{where && ` · ${where}`}</> : [byline(i), where].filter(Boolean).join(" · ")}
         onOpen={() => open(i)}
         wrap={(r) => (
           <PeekTrigger title={i.title} peek={() => <LibraryPeek item={i} place={p} />} onOpen={() => open(i)}>
@@ -100,7 +100,7 @@ export default function LibraryNav({ onClose }: { onClose: () => void }) {
   return (
     <NavShell
       organ="library"
-      sub={items ? `${items.length} items in ~/Ref` : undefined}
+      sub={items ? `${items.length} items` : undefined}
       lesson="library"
       q={q}
       setQ={setQ}
@@ -155,7 +155,7 @@ export default function LibraryNav({ onClose }: { onClose: () => void }) {
             ),
           )}
           <Button variant="link" onClick={() => openFile(`${LIBRARY}/`)} className="h-auto w-fit px-2 pt-3 text-xs font-normal text-muted-foreground hover:text-foreground">
-            All files in ~/Ref
+            Browse all files
           </Button>
         </div>
       )}

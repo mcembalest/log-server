@@ -111,12 +111,13 @@ function useText(path: string, size: number, version?: string) {
   return { text, done: loaded >= size, more: () => more(loaded), loaded }
 }
 
-// ~/Ref/reading/x.md → ~/Ref › reading › x.md, each folder tappable.
+// ~/Ref/reading/x.md → Library › reading › x.md, each folder tappable.
 function Crumbs({ meta, go }: { meta: Meta; go: (path: string) => void }) {
   const root = meta.root
+  const rootLabel = isLibrary(root) ? "Library" : root
   const inRoot = meta.path.startsWith(root) ? meta.path.slice(root.length).split("/").filter(Boolean) : meta.path.split("/").filter(Boolean)
   const base = meta.path.startsWith(root) ? root : ""
-  const crumbs = [{ label: root, path: root }, ...inRoot.map((seg, i) => ({ label: seg, path: `${base}/${inRoot.slice(0, i + 1).join("/")}` }))]
+  const crumbs = [{ label: rootLabel, path: root }, ...inRoot.map((seg, i) => ({ label: seg, path: `${base}/${inRoot.slice(0, i + 1).join("/")}` }))]
   return (
     <nav className="flex min-w-0 flex-wrap items-center gap-0.5">
       {crumbs.map((c, i) => {
@@ -864,12 +865,13 @@ export default function FileViewer({
   const go = useCallback((path: string) => setStack((s) => [...s, { path }]), [])
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), [])
 
-  const library = meta?.kind === "dir" && isLibrary(meta.path) && !raw
+  const isLibraryRoot = meta?.kind === "dir" && isLibrary(meta.path)
+  const library = isLibraryRoot && !raw
   const reading = !!meta && readable(meta.path) && meta.kind !== "dir"
   const shownPath = meta?.path ?? path
   // The item's own file, or its annotated scan: both are the item (title, byline, tabs).
   const itself = !!item && (item.path === shownPath || item.annotated === shownPath)
-  const name = library ? "Library" : (itself ? item?.title : undefined) ?? meta?.name ?? path.split("/").pop() ?? path
+  const name = isLibraryRoot ? "Library" : (itself ? item?.title : undefined) ?? meta?.name ?? path.split("/").pop() ?? path
   const byline = itself ? [item?.authors, item?.year].filter(Boolean).join(" · ") : ""
   const others = item?.others.filter((o) => o !== item.annotated) ?? []
   // A tab swaps the file in place: ‹ still goes back to where the item was opened from.

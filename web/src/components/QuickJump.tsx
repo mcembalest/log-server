@@ -26,7 +26,7 @@ const SYSTEM_ENTRIES: Entry[] = [
   { id: "sys:artifacts", group: "Systems", title: "Topos · Files", hint: "Browse all rooms and artifacts", modal: { kind: "topos", tab: "files" } },
   { id: "sys:explorer", group: "Systems", title: "Topos · Explorer", hint: "Universe, Threads, Almanac & Tape", modal: { kind: "topos", tab: "explorer" } },
   { id: "sys:todos", group: "Systems", title: "Todos", hint: "Open list & gates waiting on you", modal: { kind: "todos" } },
-  { id: "sys:library", group: "Systems", title: "Library", hint: "~/Ref papers, books & long-term files", modal: { kind: "file", path: LIBRARY } },
+  { id: "sys:library", group: "Systems", title: "Library", hint: "Papers, books & long-term files", modal: { kind: "file", path: LIBRARY } },
   { id: "sys:settings", group: "Systems", title: "System · Settings", hint: "Config, schedules, plugins & server", modal: { kind: "system", tab: "settings" } },
   { id: "sys:memory", group: "Systems", title: "System · Memory & Context", hint: "Pinned topics & global context", modal: { kind: "system", tab: "memory" } },
   { id: "sys:workers", group: "Systems", title: "System · Workers", hint: "Rexcel cels & background runs", modal: { kind: "system", tab: "workers" } },
@@ -90,7 +90,7 @@ export function QuickJump({ todos }: { todos: Todo[] }) {
       id: `ref:${f.name}`,
       group: "Library",
       title: f.name,
-      hint: f.dir ? "~/Ref folder" : "~/Ref file",
+      hint: f.dir ? "Library folder" : "Library file",
       modal: { kind: "file", path: `${LIBRARY}/${f.name}` },
     }))
     const todoEntries: Entry[] = todos
@@ -181,7 +181,7 @@ export function QuickJump({ todos }: { todos: Todo[] }) {
                       pick(items[idx])
                     }
                   }}
-                  placeholder="Jump to system, cel/:port, ~/Ref file, artifact, or todo…"
+                  placeholder="Jump to system, cel/:port, Library file, artifact, or todo…"
                   className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
                 <button type="button" onClick={() => setOpen(false)} className="rounded p-1 text-muted-foreground hover:bg-muted">
