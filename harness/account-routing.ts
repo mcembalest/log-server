@@ -141,6 +141,9 @@ export interface RoutingRegistry {
 	domains: DomainPolicy[];
 }
 
+/** Canonical health identity key scoped to a provider + account pair (e.g. "anthropic:work", "anthropic:personal"). */
+export const providerAccountHealthKey = (provider: string, accountId: string): string => `${provider}:${accountId}`;
+
 export const accountKind = (a: AccountEntry): AccountKind => a.kind ?? (a.orgBoundary === "work" ? "org" : a.orgBoundary === "local" ? "host" : "individual");
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -628,8 +631,10 @@ export const planRoute = (registry: RoutingRegistry, request: RouteRequest, runt
 			const missing = needCaps.filter((c) => !have.has(c));
 			if (missing.length) no("missing_capability", `missing ${missing.join(", ")}`);
 
-			// Live state. A tripped entry without a clock to expire it stays tripped.
-			const hk = payer.healthKey ?? payer.provider;
+			// Live state. Prefer explicit payer.healthKey, then account-scoped provider:account key, then bare provider key.
+			// A tripped entry without a clock to expire it stays tripped.
+			const scopedHk = payer.healthKey ?? providerAccountHealthKey(payer.provider, payer.accountId);
+			const hk = runtime.health?.[scopedHk] !== undefined ? scopedHk : payer.provider;
 			const h = runtime.health?.[hk];
 			if (h?.status === "tripped") {
 				const cooldown = h.cooldownMs ?? runtime.failover?.cooldownMs;
