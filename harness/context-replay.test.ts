@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -63,6 +63,30 @@ test("automatic context removes proven duplicate boilerplate while preserving ev
 	assert.match(HOW, /Keep this for every version/);
 	assert.match(HOW, /Just this once/);
 	assert.match(pre, /Keep independent goals alive/);
+
+	// Live config proprioception + worker strategy surface directly in harnessText from config.json.
+	const tmpHome = mkdtempSync(join(tmpdir(), "log-harness-cfg-"));
+	try {
+		writeFileSync(join(tmpHome, "config.json"), JSON.stringify({
+			"threads.model": "NeonApi",
+			"threads.account": "ap",
+			"workers.model": "opus",
+			"workers.account": "ap",
+			"workers.strategy": "Neon threads + Opus workers via dual-RLM coordination.",
+		}));
+		const liveHarness = harnessText({
+			agent: { model: "synthetic-model" },
+			harnesses: { describe: () => "Model: synthetic." },
+			dbPath: join(tmpHome, "log.sqlite"),
+			PORT: 4747,
+			LAUNCHD: false,
+			SERVER_LABEL: "test.log.server",
+		});
+		assert.match(liveHarness, /Config: threads=NeonApi \(ap\), workers=opus \(ap\)/);
+		assert.match(liveHarness, /Worker strategy: Neon threads \+ Opus workers via dual-RLM coordination\./);
+	} finally {
+		rmSync(tmpHome, { recursive: true, force: true });
+	}
 	assert.match(pre, /Apply corrections and stops only to the intended work/);
 });
 

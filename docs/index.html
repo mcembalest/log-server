@@ -749,7 +749,7 @@ blockquote.lead {
  <a href="#architecture">Architecture</a>
  <a href="#codemode">Code Mode<span>Wiring diagrams and examples</span></a>
  <a href="#models">Models and workers</a>
- <a href="#config-reference">Configuration <span>103 settings</span></a>
+ <a href="#config-reference">Configuration <span>104 settings</span></a>
  <a href="#module-reference">Module reference <span>107 modules</span></a>
  </div>
  <footer>
@@ -906,7 +906,7 @@ return { s1: s1.answers.keep.choice, s2: s2.text, model: s2.model };</code></pre
 <section id="config-reference" data-file="server/config.ts" hidden>
  <div class="eyebrow">Configuration</div><h1 tabindex="-1">Configuration reference</h1>
 
- <p class="lead"><code>config.json</code> · 103 settings</p>
+ <p class="lead"><code>config.json</code> · 104 settings</p>
  <h2 id="manage"><a href="#manage">Manage versions</a></h2>
  <div class="snippet"><div>Terminal<button type="button" data-copy>Copy</button></div><pre><code>bun server/config.ts export &gt; my.json
 bun server/config.ts apply my.json</code></pre></div>
@@ -1168,6 +1168,12 @@ bun server/config.ts apply my.json</code></pre></div>
    <p>Whose account pays for jobs (AP or Personal).</p>
    <div class="meta">Type <code>choice</code> Default <code>&quot;ap&quot;</code></div>
    <div class="meta">Options <code>ap</code> <code>personal</code></div>
+   </article>
+<article>
+   <h2 id="workers.strategy"><a href="#workers.strategy">workers.strategy</a></h2>
+   <p>Compact strategy shown live to every thread so you can control how workers are deployed.</p>
+   <div class="meta">Type <code>text</code> Default <code>&quot;Coordinate Opus workers for bounded parallel/deep work; compose dual-RLM circuits (code + Sys1 + Opus) for max leverage per token &amp; second.&quot;</code></div>
+
    </article>
  <footer><a href="#cfg-threads">← Threads</a>
  <a class="next" href="#cfg-nightly">Nightly jobs →</a></footer></section>

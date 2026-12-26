@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+import { conf } from "../server/config.ts";
 import { installation } from "../server/installation.ts";
 import { placed } from "../server/places.ts";
 import { MAIN, ORGANS } from "../server/organs.ts";
@@ -20,9 +22,26 @@ export const rexcelText = () => placed(
 	"The Rex session `rexcel` holds the user's own terminals: never type into them. " +
 	"The owner verifies the result before reporting success. Give independent jobs a clear outcome and shared constraints.");
 
-export const harnessText = ({ agent, harnesses, dbPath, PORT, LAUNCHD, SERVER_LABEL }: { agent: any; harnesses: any; dbPath: string; PORT: number | string; LAUNCHD: boolean; SERVER_LABEL: string }) => placed(
+const configProprioception = (home: string): string => {
+	try {
+		const tModel = conf("threads.model", home);
+		const tAcct = conf("threads.account", home);
+		const wModel = conf("workers.model", home);
+		const wAcct = conf("workers.account", home);
+		const nOn = conf("nightly.on", home);
+		const nSpec = nOn ? `${conf("nightly.model", home)} (${conf("nightly.account", home)}) @ ${conf("nightly.time", home)}` : "off";
+		const muted = conf("activity.mutedRooms", home).length;
+		const strategy = conf("workers.strategy", home).trim();
+		return `Config: threads=${tModel} (${tAcct}), workers=${wModel} (${wAcct}), nightly=${nSpec}, muted=${muted} rooms. ` + (strategy ? `Worker strategy: ${strategy} ` : "");
+	} catch {
+		return "";
+	}
+};
+
+export const harnessText = ({ agent, harnesses, dbPath, PORT, LAUNCHD, SERVER_LABEL, home }: { agent: any; harnesses: any; dbPath: string; PORT: number | string; LAUNCHD: boolean; SERVER_LABEL: string; home?: string }) => placed(
 	`Log is a TypeScript server built on Pi Durable. ` +
 	`${harnesses.describe(agent.model).trimEnd()} ` +
+	configProprioception(home ?? dirname(dbPath)) +
 	`This conversation outlives any view. ` +
 	`People see it as a chat at http://localhost:${PORT}: your text and one line naming each tool ` +
 	`call, never tool output, so report what you find. For math, use \\(...\\) inline and \\[...\\] or $$...$$ display (single $ stays plain text). ` +
