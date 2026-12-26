@@ -17,7 +17,7 @@ import {
 	type ArtifactIndexDoc,
 	type ArtifactWriter,
 } from "./docs.ts";
-import { applyEdits, askingMessage, deleteIn, flagNotes, flagUp, idOf, isRoom, listText, maxAsked, mustChange, nameOf, noTodo, resolveTarget, roomActIn, roomArg, roomCreateIn, roomOf, syncRooms, thingOf, version, withTodoLines } from "./rooms.ts";
+import { applyEdits, askingMessage, deleteIn, flagNotes, flagUp, idOf, isRoom, listText, maxAsked, mustChange, nameOf, noTodo, resolveTargetInfo, roomActIn, roomArg, roomCreateIn, roomOf, syncRooms, thingOf, version, withTodoLines } from "./rooms.ts";
 import { BINARY, fileInfo, ingestSoon, OUTSIDE, writable, writeThrough } from "./filebacked.ts";
 import { droppedNotes, notesGuard, type DroppedNotes } from "./notes.ts";
 import { post } from "../harness/mail.ts";
@@ -80,6 +80,7 @@ export interface ArtifactToolArgs {
 	version?: number;
 	text?: string;
 	now?: boolean;
+	steer?: boolean;
 	kind?: "ask" | "report" | "fyi";
 	refs?: string[];
 	panel?: boolean;
@@ -242,7 +243,7 @@ export const ARTIFACT_INSTRUCTIONS =
 	"html (whole page; Tailwind works), markdown, svg, code. No network.\n" +
 	"File-backed: create {path} opens a text file (same path opens same artifact; binaries refused; read-only if server can't write); each version writes to the file, outside edits become versions, and stale updates refuse unless base matches.\n" +
 	"Rooms: a room is a thread holding artifacts/rooms (main chat is outermost). Every thing has one home room. Home room may update/move/retitle/delete; anyone may read/tell. delete {id} on a room moves members up.\n" +
-	"Tell & Flag: tell is mail (read now if working, else next wake; now: true only when urgent); give kind (ask|report|fyi) and verifiable refs [commit:<hash>[@<repo>], entry:<id>, todo:<id>, path:<file>]. flag {text} goes to main chat (or todo owner if todo named).\n" +
+	"Tell & Flag: tell queues as follow-up if the target is busy (no mid-turn steer) or mails for next wake if idle; pass now: true to wake an idle thread, or steer: true only for explicit urgent mid-turn corrections; give kind (ask|report|fyi) and verifiable refs [commit:<hash>[@<repo>], entry:<id>, todo:<id>, path:<file>]. flag {text} goes to main chat (or todo owner if todo named).\n" +
 	"Clothes: shape the whole window (thread, artifact, split). wear {clothes: {garments, theme?, css?, layout?}} replaces outfit; wear {put: garment} adds/replaces by id; wear {take: id} removes; wear {layout} sets layout only; wear {} reads.\n" +
 	"Garment: {id?, where, title?, summary?, expiresAt?, height?, folded?, bare?} holding one of artifact (id, live), cel (address, live terminal), view ('meaning'), url (https page), live ({state, headline?, progress?, startedAt?, rows?, foot?}), or inline html/svg/markdown.\n" +
 	"where: top | bottom | side | behind | instead | full | float (minimizable corner popup; expiresAt for ephemeral) | room (room panel above grid: best stage for canvases/tui).\n" +
@@ -273,7 +274,7 @@ export const artifactTool = defineTool({
 		"create {title, type, source, room?, panel?} or create {path, room?} (don't repeat source in chat); " +
 		"update {id, source | edits[] | title | path, base?}; read {id, version?}; delete {id} (the user asks first). " +
 		"Rooms: room {title, room?}, move {id, room}, list {room?}. " +
-		"Mail/Flags: tell {id, text, kind: ask|report|fyi, refs?, now?}; flag {text, todo?} (goes to main chat or todo owner). " +
+		"Mail/Flags: tell {id, text, kind: ask|report|fyi, refs?, now?, steer?}; flag {text, todo?} (goes to main chat or todo owner). " +
 		"Clothes: wear {clothes | put | take | layout | {}} or panel {id | cel | view, height?, off?}. " +
 		"For full clothes/garments/theme/css/layout/screenshot & file-backed rules, call describeNamespace('log_artifacts') in codemode.",
 	parameters: {
@@ -296,7 +297,8 @@ export const artifactTool = defineTool({
 			},
 			version: { type: "number", description: "read: which version (default the newest)" },
 			text: { type: "string", description: "tell: the message for the thread; flag: what the user must decide, and why" },
-			now: { type: "boolean", description: "tell: true to wake the thread now instead of mailing it; only when the answer can't wait" },
+			now: { type: "boolean", description: "tell: true to wake an idle thread now instead of mailing it; queues as follow-up if busy" },
+			steer: { type: "boolean", description: "tell: true only for explicit urgent corrections that must steer a busy target mid-turn (default queues follow-up / mailbox with no mid-turn context shift)" },
 			kind: { type: "string", enum: ["ask", "report", "fyi"], description: "tell: what the message is: ask (wants an answer or an action), report (says what was done), fyi (context, no reply)" },
 			refs: { type: "array", items: { type: "string" }, description: "tell: what the receiver can check instead of taking your word: commit:<hash>[@<repo>], entry:<id>, todo:<id>, path:<file>, artifact:<id>; each is checked on send and shown ✓/✗" },
 			panel: { type: "boolean", description: "create: also wear it at the top of your thread's view" },
@@ -359,7 +361,7 @@ export const artifactTool = defineTool({
 			return { output: [{ type: "text", text: `Flagged to ${to}.` }] };
 		}
 		if (args.action === "tell") {
-			return await executeTell({ to: args.id, text: args.text, kind: args.kind, refs: args.refs, now: args.now }, api, context);
+			return await executeTell({ to: args.id, text: args.text, kind: args.kind, refs: args.refs, now: args.now, steer: args.steer }, api, context);
 		}
 		const id = idOf(args.id)!;
 		if (args.action === "move") {
@@ -403,47 +405,111 @@ export interface TellToolArgs {
 	kind?: "ask" | "report" | "fyi";
 	refs?: string[];
 	now?: boolean;
+	steer?: boolean;
 }
 
-const executeTell = async (args: { to?: string | number; text?: string; kind?: string; refs?: string[]; now?: boolean }, api: any, context: any) => {
+type PinnedTellTarget = { id: number; title: string; requestId?: string };
+
+export const executeTell = async (
+	args: { to?: string | number; text?: string; kind?: string; refs?: string[]; now?: boolean; steer?: boolean },
+	api: any,
+	context: any,
+	opts: { home?: string } = {},
+) => {
 	const as = api.conversationId as number;
+	const home = opts.home ?? logHome();
 	const said = String(args.text ?? "").trim();
 	if (!said) throw new Error("tell needs text");
 	const ix = (await api.snapshot(ArtifactIndex, context)) ?? { items: [], rooms: [] };
-	const id = resolveTarget(ix, args.to);
+	// Pin resolved target + requestId across retries via pi-durable memo so name changes or new collisions cannot retarget a retry.
+	const existingPin = typeof api.memo === "function" ? (await api.memo("tell.target", context)) as PinnedTellTarget | undefined : undefined;
+	let id: number;
+	let title: string;
+	let requestId: string | undefined;
+	if (existingPin && typeof existingPin.id === "number" && Number.isFinite(existingPin.id)) {
+		id = existingPin.id;
+		title = thingOf(ix, id)?.title ?? existingPin.title ?? (id === ix.root ? "Main chat" : `thread ${id}`);
+		requestId = typeof existingPin.requestId === "string" && existingPin.requestId ? existingPin.requestId : undefined;
+	} else {
+		const resolved = resolveTargetInfo(ix, args.to);
+		id = resolved.id;
+		title = resolved.title;
+		requestId = typeof api.callId === "string" && api.callId ? `tell:${as}:${api.callId}` : undefined;
+		if (typeof api.memo === "function") {
+			const pinned = (await api.memo("tell.target", { id, title, ...(requestId ? { requestId } : {}) }, context)) as PinnedTellTarget | undefined;
+			if (pinned && typeof pinned.id === "number") {
+				id = pinned.id;
+				title = thingOf(ix, id)?.title ?? pinned.title ?? title;
+				requestId = typeof pinned.requestId === "string" && pinned.requestId ? pinned.requestId : requestId;
+			}
+		}
+	}
 	const conv = await api.conversation(id as ConversationId, context);
 	if (!conv) throw new Error(`no artifact thread ${id}`);
 	// A todo it names: its state as of now, read here at delivery, not as the sender saw it.
 	const items = ((await api.snapshot(Todos, ix.root as ConversationId, context))?.items ?? []) as any[];
 	// Typed between threads: a kind, and refs checked here.
 	const kind = args.kind && ["ask", "report", "fyi"].includes(args.kind) ? args.kind : undefined;
-	const checked = checkRefs(args.refs, { todoIds: new Set(items.map((t) => t.id)), db: `${logHome()}/log.sqlite`, artifactIndex: ix });
+	const checked = checkRefs(args.refs, { todoIds: new Set(items.map((t) => t.id)), db: `${home}/log.sqlite`, artifactIndex: ix });
 	const head = kind ? `(${kind}) ` : "";
 	const draft = thirdInput(withTodoLines(ix, head + said + refsLine(checked), said, items), as === ix.root || !thingOf(ix, as) ? "log (main chat)" : nameOf(ix, as));
-	Object.assign(draft.entry.data, { from: as, to: Number(id), ...(kind && { kind }), ...(checked.length && { refs: checked }), how: args.now === true ? "now" : "mail" });
-	const label = thingOf(ix, id)?.title ? `${id} ("${thingOf(ix, id)!.title}")` : String(id);
-	if (args.now === true) {
-		await conv.submit({ ...draft, whenBusy: "followUp" } as any, context);
-		return { output: [{ type: "text" as const, text: `Told ${label} now, in the third person.` }] };
+	const steer = args.steer === true;
+	const wakeNow = args.now === true;
+	const whenBusy = steer ? "steer" : "followUp";
+	const label = `${id} ("${title}")`;
+	const finish = async (delivery: "queued_followUp" | "queued_steer" | "placed" | "mailbox", text: string) => {
+		if (typeof api.details === "function") {
+			await api.details({ tell: { id, title, delivery, handling: "pending", ...(steer && delivery === "queued_steer" ? { steer: true } : {}) } }, context);
+		}
+		return { output: [{ type: "text" as const, text }] };
+	};
+	const entryData = draft.entry.data as Record<string, unknown>;
+	Object.assign(entryData, {
+		from: as,
+		to: Number(id),
+		toTitle: title,
+		...(kind && { kind }),
+		...(checked.length && { refs: checked }),
+		how: steer ? "steer" : wakeNow ? "now" : "followUp",
+		deliveryMode: whenBusy,
+		...(steer ? { steer: true } : {}),
+	});
+	if (wakeNow) {
+		const sub = await conv.submit({ ...draft, whenBusy, ...(requestId ? { requestId } : {}) } as any, context);
+		if (sub?.status === "queued") {
+			if (steer) return finish("queued_steer", `Steered ${label} mid-turn (delivery: queued steer; handling: pending next tool-round boundary).`);
+			return finish("queued_followUp", `Queued follow-up for ${label} (delivery: queued followUp, no mid-turn steer; handling: pending until current turn finishes).`);
+		}
+		return finish("placed", `Delivered to ${label} now (delivery: placed/wake; handling: pending).`);
 	}
-	// Mail (harness/mail.ts): joins its current work if it is busy, else waits for its next wake.
+	// Routine tells queue as followUp on a busy thread (no mid-turn context shift) and mail on idle;
+	// only explicit steer: true interrupts a busy target mid-turn.
 	try {
-		await conv.submit({ ...draft, whenBusy: "steer", whenIdle: "reject" } as any, context);
-		return { output: [{ type: "text" as const, text: `Told ${label}; it was working, so it reads it now.` }] };
+		await conv.submit({ ...draft, whenBusy, whenIdle: "reject", ...(requestId ? { requestId } : {}) } as any, context);
+		if (steer) return finish("queued_steer", `Steered ${label} mid-turn (delivery: queued steer; handling: pending next tool-round boundary).`);
+		return finish("queued_followUp", `Queued follow-up for ${label} (delivery: queued followUp, no mid-turn steer; handling: pending until current turn finishes).`);
 	} catch (e) {
 		const err = e as { name?: string; message?: string } | null;
 		if (err?.name !== "ConversationIdle" && !/idle/i.test(String(err?.message))) throw e;
-		post(id as number, { text: draft.content, by: draft.entry.data.by, at: draft.entry.data.at, data: draft.entry.data }, logHome());
-		return { output: [{ type: "text" as const, text: `Mailed to ${label}; it reads it when it next wakes (add now: true if it can't wait).` }] };
+		entryData.how = "mail";
+		entryData.deliveryMode = "mailbox";
+		delete entryData.steer;
+		post(
+			id as number,
+			{ ...(requestId ? { id: requestId } : {}), text: draft.content, by: draft.entry.data.by, at: draft.entry.data.at, data: entryData },
+			home,
+		);
+		return finish("mailbox", `Mailed to ${label} (delivery: mailbox; handling: pending next wake — pass now: true to wake immediately).`);
 	}
 };
 
 export const tellTool = defineTool({
 	name: "tell",
-	subject: (args: any) => ({ to: String(args?.to ?? ""), ...(args?.kind ? { kind: String(args.kind) } : {}) }),
+	subject: (args: any) => ({ to: String(args?.to ?? ""), ...(args?.kind ? { kind: String(args.kind) } : {}), ...(args?.steer ? { steer: true } : {}) }),
 	description:
 		"Send a message to another thread by name or id (e.g. to: 'codemode', 'ui', 'core', 'library', or '267519'). " +
-		"Joins its current work if busy, otherwise mails it for next wake (pass now: true only when the answer can't wait). " +
+		"Routine tells queue as follow-up if the target is busy (no mid-turn context shift) or mail for next wake if idle. " +
+		"Pass now: true to wake an idle thread immediately; pass steer: true only for explicit urgent corrections that must steer a busy target mid-turn. " +
 		"Defaults to kind: 'fyi'; use 'ask' (wants answer/action) or 'report' (says what was done), plus optional refs.",
 	parameters: {
 		type: "object",
@@ -453,12 +519,13 @@ export const tellTool = defineTool({
 			text: { type: "string", description: "Message for the target thread" },
 			kind: { type: "string", enum: ["ask", "report", "fyi"], description: "ask | report | fyi (default: fyi)" },
 			refs: { type: "array", items: { type: "string" }, description: "Verifiable refs: commit:<hash>[@<repo>], entry:<id>, todo:<id>, path:<file>, artifact:<id>" },
-			now: { type: "boolean", description: "true to wake the thread now instead of mailing it; only when urgent" },
+			now: { type: "boolean", description: "true to wake an idle thread immediately; queues as follow-up if busy" },
+			steer: { type: "boolean", description: "true only for explicit urgent corrections that must interrupt a busy target mid-turn" },
 		},
 	},
 	execute: async (rawArgs, api, context) => {
 		const args = rawArgs as TellToolArgs;
-		return await executeTell({ to: args.to, text: args.text, kind: args.kind ?? "fyi", refs: args.refs, now: args.now }, api, context);
+		return await executeTell({ to: args.to, text: args.text, kind: args.kind ?? "fyi", refs: args.refs, now: args.now, steer: args.steer }, api, context);
 	},
 });
 
@@ -470,7 +537,7 @@ export const tellStep = (c: { id: string; name: string; arguments?: Record<strin
 	const to = a.to ?? a.id ?? "";
 	const kind = a.kind ?? "fyi";
 	const text = String(a.text ?? "").trim();
-	const summary = `tell ${to}${kind ? ` (${kind})` : ""}${a.now ? " now" : ""}`;
+	const summary = `tell ${to}${kind ? ` (${kind})` : ""}${a.steer ? " steer" : ""}${a.now ? " now" : ""}`;
 	return { id: c.id, name: c.name, summary, artifact: { action: "tell", ...(to !== "" && { id: to }), ...(text && { text: text.length > 280 ? `${text.slice(0, 279)}…` : text }), call: c.id } };
 };
 
