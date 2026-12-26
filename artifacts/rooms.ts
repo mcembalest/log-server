@@ -81,6 +81,47 @@ export const nameOf = (ix: ArtifactIndexView, id: number | string | null | undef
 	const i = itemOf(ix, id);
 	return i ? `artifact ${id} "${i.title}"` : String(id);
 };
+const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+// Resolve a thread target from either a numeric id or a room/artifact name (case-insensitive, unique prefix/substring).
+export const resolveTarget = (ix: ArtifactIndexView, raw: number | string | null | undefined): number => {
+	if (raw === undefined || raw === null) throw new Error("tell needs a thread id or name");
+	if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+	const text = String(raw).trim();
+	if (!text) throw new Error("tell needs a thread id or name");
+	if (/^\d+$/.test(text)) return Number(text);
+	const q = text.toLowerCase();
+	if ((q === "main" || q === "main chat") && ix.root !== undefined) return ix.root;
+	const qNorm = normName(text);
+	const seen = new Set<number>();
+	const all: { id: number; title: string; room: boolean }[] = [];
+	for (const r of ix.rooms ?? []) {
+		if (seen.has(r.id)) continue;
+		seen.add(r.id);
+		all.push({ id: r.id, title: r.title, room: true });
+	}
+	for (const i of ix.items) {
+		if (seen.has(i.id)) continue;
+		seen.add(i.id);
+		all.push({ id: i.id, title: i.title, room: false });
+	}
+	const tiers: ((t: { title: string }) => boolean)[] = [
+		(t) => t.title.trim().toLowerCase() === q,
+		(t) => qNorm.length > 0 && normName(t.title) === qNorm,
+		(t) => t.title.trim().toLowerCase().startsWith(q) || (qNorm.length > 0 && normName(t.title).startsWith(qNorm)),
+		(t) => t.title.trim().toLowerCase().includes(q) || (qNorm.length > 0 && normName(t.title).includes(qNorm)),
+	];
+	for (const match of tiers) {
+		const hits = all.filter(match);
+		if (hits.length === 1) return hits[0].id;
+		if (hits.length > 1) {
+			const rooms = hits.filter((h) => h.room);
+			if (rooms.length === 1) return rooms[0].id;
+			const sample = hits.slice(0, 5).map((h) => `${h.id} "${h.title}"`).join(", ");
+			throw new Error(`ambiguous thread "${text}": ${sample}${hits.length > 5 ? "…" : ""}. Pass a more specific name or numeric id.`);
+		}
+	}
+	throw new Error(`no thread matching "${text}"`);
+};
 // as: the conversation asking (a tool call's); undefined for the user themselves (the view's HTTP calls).
 const mayChange = (ix: ArtifactIndexView, id: number | string, as: number | undefined): boolean => {
 	const t = thingOf(ix, id);
