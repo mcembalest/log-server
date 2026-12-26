@@ -4,8 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { change } from "../server/config.ts";
 import { append, stateDb } from "../server/state.ts";
-import { admissionBlockers, computeCommand, hostCapacity, readQuotaPressure, shellEnvironment, threadBudget, workerPath } from "./capacity.ts";
+import { admissionBlockers, computeCommand, hostCapacity, readQuotaPressure, resetDiskSamples, sampleDisk, shellEnvironment, threadBudget, workerPath } from "./capacity.ts";
 
 test("recognize direct and wrapped encodes without claiming probes, prompts or stream copies", () => {
 	for (const command of [
@@ -148,4 +149,72 @@ test("workerPath appends existing user tool directories without overriding calle
 		dirExists: (p) => p === "/home/tester/.bun/bin",
 	});
 	assert.equal(linuxOut, "/usr/bin:/home/tester/.bun/bin");
+});
+
+test("capacity floors and quota ceiling come from config, with env and explicit opts overriding", () => {
+	const home = mkdtempSync(join(tmpdir(), "cap-config-"));
+	const saved = { mem: process.env.LOG_MIN_FREE_MEM_MIB, disk: process.env.LOG_MIN_FREE_DISK_MIB, util: process.env.LOG_MAX_QUOTA_UTILIZATION };
+	delete process.env.LOG_MIN_FREE_MEM_MIB;
+	delete process.env.LOG_MIN_FREE_DISK_MIB;
+	delete process.env.LOG_MAX_QUOTA_UTILIZATION;
+	try {
+		stateDb(home);
+		const base = { freeMiB: 1000, totalMiB: 16384, diskFreeMiB: 3000, diskTotalMiB: 100000, quotas: {} };
+		const defaults = hostCapacity(home, base);
+		assert.deepEqual(defaults.thresholds, { minFreeMemMiB: 512, minFreeDiskMiB: 1024, maxQuotaUtil: 0.98 });
+		assert.equal(defaults.pressure.disk, false);
+
+		change({ set: { "workers.minFreeMemMiB": 2048, "workers.minFreeDiskMiB": 4096, "workers.maxQuotaUtilPct": 80 } }, "test", home, undefined, { mirror: false });
+		const tuned = hostCapacity(home, base);
+		assert.deepEqual(tuned.thresholds, { minFreeMemMiB: 2048, minFreeDiskMiB: 4096, maxQuotaUtil: 0.8 });
+		assert.equal(tuned.pressure.memory, true);
+		assert.equal(tuned.pressure.disk, true);
+
+		// Quota pressure at 85% now counts (ceiling 80%).
+		const now = 1_700_000_000_000;
+		append("quota", { kind: "pressure", provider: "google", utilization: 0.85, resetsAt: now + 60_000, at: now }, home, now);
+		assert.ok(readQuotaPressure(home, now).google);
+
+		process.env.LOG_MIN_FREE_DISK_MIB = "100";
+		process.env.LOG_MAX_QUOTA_UTILIZATION = "0.9";
+		const envd = hostCapacity(home, base);
+		assert.equal(envd.thresholds.minFreeDiskMiB, 100);
+		assert.equal(envd.thresholds.maxQuotaUtil, 0.9);
+		assert.equal(readQuotaPressure(home, now).google, undefined);
+		assert.equal(hostCapacity(home, { ...base, minFreeDiskMiB: 5000 }).thresholds.minFreeDiskMiB, 5000);
+	} finally {
+		for (const [k, v] of [["LOG_MIN_FREE_MEM_MIB", saved.mem], ["LOG_MIN_FREE_DISK_MIB", saved.disk], ["LOG_MAX_QUOTA_UTILIZATION", saved.util]] as const) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+		rmSync(home, { recursive: true, force: true });
+	}
+});
+
+test("disk burn rate and time to exhaustion are sensed without blocking admission", () => {
+	resetDiskSamples();
+	const t0 = 1_700_000_000_000;
+	// Too little history: no trend yet.
+	assert.equal(sampleDisk("/probe", t0, 10_000), undefined);
+	assert.equal(sampleDisk("/probe", t0 + 30_000, 9_900), undefined);
+	// 1000 MiB gone over 5 minutes -> 200 MiB/min, 9000 MiB left -> 45 minutes.
+	const trend = sampleDisk("/probe", t0 + 5 * 60_000, 9_000)!;
+	assert.equal(trend.burnMiBPerMin, 200);
+	assert.equal(trend.etaMinutes, 45);
+	assert.equal(trend.windowMin, 5);
+	// Free space growing: negative burn, no ETA.
+	resetDiskSamples();
+	sampleDisk("/grow", t0, 5_000);
+	const grow = sampleDisk("/grow", t0 + 120_000, 5_600)!;
+	assert.equal(grow.burnMiBPerMin, -300);
+	assert.equal(grow.etaMinutes, undefined);
+
+	// Surfaced on hostCapacity; a burning disk above the floor adds no admission blocker.
+	resetDiskSamples();
+	const opts = { diskPath: "/cap-trend", freeMiB: 8000, totalMiB: 16384, diskTotalMiB: 100000, minFreeMemMiB: 512, minFreeDiskMiB: 1024, quotas: {} };
+	assert.equal(hostCapacity(undefined, { ...opts, now: t0, diskFreeMiB: 6000 }).diskTrend, undefined);
+	const cap = hostCapacity(undefined, { ...opts, now: t0 + 10 * 60_000, diskFreeMiB: 5000 });
+	assert.deepEqual(cap.diskTrend, { burnMiBPerMin: 100, etaMinutes: 50, windowMin: 10 });
+	assert.equal(cap.pressure.disk, false);
+	assert.deepEqual(admissionBlockers({ kind: "shell", heavy: true }, cap), []);
 });

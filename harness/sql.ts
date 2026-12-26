@@ -9,13 +9,13 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { defineTool } from "@earendil-works/pi-durable";
 import { arr, map, num, obj, opt, str, unknown } from "@earendil-works/pi-schema";
+import { conf } from "../server/config.ts";
 import { parseSqlToPlan, type SqlOpKind, type SqlPlan, type SqlPlanNode } from "../web/src/lib/sql-plan.ts";
 
 export { parseSqlToPlan, type SqlOpKind, type SqlPlan, type SqlPlanNode };
 
 const execFileAsync = promisify(execFile);
 const DUCKDB_BIN = "/opt/homebrew/bin/duckdb";
-const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 2000;
 
 const expandHome = (p: string) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
@@ -284,7 +284,7 @@ export const sqlTool = ({
 		callers: ["tools"],
 		replay: "safe",
 		execute: async ({ query, db, attach, tables, out, limit }, api) => {
-			const cap = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit ?? DEFAULT_LIMIT)));
+			const cap = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit ?? conf("codemode.sqlDefaultLimit"))));
 			const dir = mkdtempSync(join(tmpdir(), "log-sql-"));
 			const profPath = join(dir, "profile.json");
 			const jsFiles = new Map<string, string>();

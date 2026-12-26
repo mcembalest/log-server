@@ -46,9 +46,9 @@ import type { Context as ChordContext } from "@earendil-works/chord/context";
 import { defineTool, type ConversationId, type Cursor, type JsonObject, type ToolExecutionResult } from "@earendil-works/pi-durable";
 import { logHome } from "../server/places.ts";
 import { stateDb } from "../server/state.ts";
+import { conf } from "../server/config.ts";
 
 const USER = "log.user";
-export const SECTION_CAP = 6_000; // tokens of standing lines shown; older ones past it are named, not shown
 const tokens = (s: string): number => Math.ceil(s.length / 4);
 
 // ---- The ledger ----
@@ -348,9 +348,11 @@ export const standingSection = (home: string | undefined, cid: number | string):
 	if (!l.asks.length && !l.replaced.length) return `The user's standing asks for this thread: none recorded yet.\n\n${HOW}`;
 	const lines: string[] = [];
 	let used = 0;
+	// memory.standingCapTokens: tokens of standing lines shown; older ones past it are named, not shown.
+	const cap = conf("memory.standingCapTokens", home);
 	for (let i = l.asks.length - 1; i >= 0; i--) {
 		const s = lineOf(l.asks[i]);
-		if (used + tokens(s) > SECTION_CAP) break;
+		if (used + tokens(s) > cap) break;
 		lines.unshift(s);
 		used += tokens(s);
 	}

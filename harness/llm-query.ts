@@ -20,7 +20,6 @@ export const LLM_QUERY_MAX_CALLS_DEFAULT = 32;
 export const LLM_QUERY_MAX_USD_DEFAULT = 2.0;
 export const LLM_QUERY_MAX_TOKENS_DEFAULT = 2048;
 export const LLM_QUERY_MAX_TOKENS_CAP = 16_384;
-export const LLM_QUERY_MAX_INPUT_CHARS = 200_000;
 export const LLM_QUERY_RECURSIVE_TURNS_DEFAULT = 8;
 export const LLM_QUERY_RECURSIVE_TURNS_CAP = 24;
 
@@ -495,8 +494,9 @@ export const createLlmQuery = (options: LlmQueryOptions = {}) => {
 			const prompt = (args.prompt ?? "").trim();
 			if (!prompt) throw new Error("llm_query: prompt must be a non-empty string.");
 			const inputChars = prompt.length + (args.system?.length ?? 0);
-			if (inputChars > LLM_QUERY_MAX_INPUT_CHARS) {
-				throw new Error(`llm_query: input is ${inputChars} chars, over the ${LLM_QUERY_MAX_INPUT_CHARS}-char per-call cap; chunk or filter before calling.`);
+			const maxInput = conf("codemode.llmMaxInputChars");
+			if (inputChars > maxInput) {
+				throw new Error(`llm_query: input is ${inputChars} chars, over the ${maxInput}-char per-call cap; chunk or filter before calling.`);
 			}
 
 			const now = api.now();

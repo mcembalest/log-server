@@ -35,9 +35,8 @@ export const replaySafe = defineExtension({ name: "replay", tools: [observeTool]
 
 // Context-boundary membrane for direct top-level tool calls (nested calls inside codemode keep full output out of
 // context — up to 1 MiB for bash — so scripts can filter without extra round-trips).
-export const BASH_INLINE_BYTES = 16_000;
-export const BASH_INLINE_LINES = 400;
-export const READ_INLINE_BYTES = 16_000;
+// Byte/line/time caps are codemode.bashInlineBytes, codemode.bashInlineLines, codemode.readInlineBytes and
+// codemode.bashTimeoutSec in server/config.ts, read live.
 export const READ_INLINE_LINES = 400;
 export const CODEMODE_MAX_OUTPUT_TOKENS = 4_000;
 export const CODEMODE_MODEL_CONCURRENCY_DEFAULT = 16;
@@ -51,7 +50,7 @@ export const codemodeModelConcurrency = (raw = process.env.LOG_CODEMODE_MODEL_CO
 };
 export const codemodeMaxOutputTokens = (): number => conf("codemode.maxOutputTokens");
 
-export const capTail = (text: string, maxBytes = BASH_INLINE_BYTES, maxLines = BASH_INLINE_LINES) => {
+export const capTail = (text: string, maxBytes = conf("codemode.bashInlineBytes"), maxLines = conf("codemode.bashInlineLines")) => {
 	const lines = text.split("\n");
 	let out = lines.length > maxLines ? lines.slice(-maxLines).join("\n") : text;
 	if (Buffer.byteLength(out, "utf8") > maxBytes) {
@@ -62,7 +61,7 @@ export const capTail = (text: string, maxBytes = BASH_INLINE_BYTES, maxLines = B
 	return { text: out, truncated: out.length < text.length, totalBytes: Buffer.byteLength(text, "utf8"), totalLines: lines.length };
 };
 
-export const capHead = (text: string, maxBytes = READ_INLINE_BYTES, maxLines = READ_INLINE_LINES) => {
+export const capHead = (text: string, maxBytes = conf("codemode.readInlineBytes"), maxLines = READ_INLINE_LINES) => {
 	const lines = text.split("\n");
 	const kept: string[] = [];
 	let bytes = 0;
@@ -76,15 +75,14 @@ export const capHead = (text: string, maxBytes = READ_INLINE_BYTES, maxLines = R
 	return { text: out, truncated: kept.length < lines.length, shownLines: kept.length, totalLines: lines.length };
 };
 
-// A thread's bash stops at BASH_CAP_S whatever timeout it asks for: the user's message waits behind a running tool
+// A thread's bash stops at codemode.bashTimeoutSec whatever timeout it asks for: the user's message waits behind a running tool
 // And an unbounded grep held main for 2.4 h. Longer work goes to a durable job.
-export const BASH_CAP_S = 300;
 export const bashCap = defineExtension({
 	name: "bash-cap",
 	wraps: [
 		wrapTool({ name: "bash" } as any, (tool: any) => ({
 			...tool,
-			description: `${tool.description ?? ""} Inline commands block this thread for up to ${BASH_CAP_S}s; submit long work via rexcel.`,
+			description: `${tool.description ?? ""} Inline commands block this thread for up to ${conf("codemode.bashTimeoutSec")}s; submit long work via rexcel.`,
 			subject: (args: any): Record<string, string> => {
 				const raw = typeof args?.command === "string" ? args.command : "";
 				const line =
@@ -96,12 +94,14 @@ export const bashCap = defineExtension({
 				return { command: line.slice(0, 160) };
 			},
 			execute: async (args: Record<string, any>, api: any, context: any) => {
-				const timeout = Math.min(args?.timeout ?? BASH_CAP_S, BASH_CAP_S);
+				const cap = conf("codemode.bashTimeoutSec");
+				const timeout = Math.min(args?.timeout ?? cap, cap);
 				try {
 					const res = await tool.execute({ ...args, timeout }, api, context);
 					if (api?.caller !== "tools" && typeof res?.structuredOutput?.output === "string") {
 						const raw: string = res.structuredOutput.output;
-						const capped = capTail(raw);
+						const maxBytes = conf("codemode.bashInlineBytes"), maxLines = conf("codemode.bashInlineLines");
+						const capped = capTail(raw, maxBytes, maxLines);
 						if (capped.truncated) {
 							let spill = res.structuredOutput.fullOutputPath as string | undefined;
 							if (!spill) {
@@ -112,7 +112,7 @@ export const bashCap = defineExtension({
 									spill = undefined;
 								}
 							}
-							const msg = `Inline bash output capped to ${BASH_INLINE_LINES} lines / ${Math.round(BASH_INLINE_BYTES / 1000)}KB (${capped.totalLines} lines, ${capped.totalBytes} bytes total).${spill ? ` Full output: ${spill} — inspect with codemode or read.` : " Use codemode to filter large output out of context."}`;
+							const msg = `Inline bash output capped to ${maxLines} lines / ${Math.round(maxBytes / 1000)}KB (${capped.totalLines} lines, ${capped.totalBytes} bytes total).${spill ? ` Full output: ${spill} — inspect with codemode or read.` : " Use codemode to filter large output out of context."}`;
 							return {
 								...res,
 								output: [{ type: "text", text: capped.text }],
@@ -134,11 +134,12 @@ export const bashCap = defineExtension({
 				const res = await tool.execute(args, api, context);
 				if (api?.caller !== "tools" && args?.limit === undefined && Array.isArray(res?.output) && res.output.length === 1 && res.output[0]?.type === "text") {
 					const raw: string = res.output[0].text;
-					const capped = capHead(raw);
+					const maxBytes = conf("codemode.readInlineBytes");
+					const capped = capHead(raw, maxBytes);
 					if (capped.truncated) {
 						const start = Math.max(1, Number(args?.offset ?? 1));
 						const end = start + capped.shownLines - 1;
-						const msg = `Inline read capped to ${capped.shownLines} lines / ${Math.round(READ_INLINE_BYTES / 1000)}KB (showing lines ${start}-${end}). Use offset=${end + 1} with limit, or tools.read inside codemode to filter out of context.`;
+						const msg = `Inline read capped to ${capped.shownLines} lines / ${Math.round(maxBytes / 1000)}KB (showing lines ${start}-${end}). Use offset=${end + 1} with limit, or tools.read inside codemode to filter out of context.`;
 						return {
 							...res,
 							output: [{ type: "text", text: capped.text }],

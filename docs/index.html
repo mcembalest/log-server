@@ -749,7 +749,7 @@ blockquote.lead {
  <a href="#architecture">Architecture</a>
  <a href="#codemode">Code Mode<span>Wiring diagrams and examples</span></a>
  <a href="#models">Models and workers</a>
- <a href="#config-reference">Configuration <span>104 settings</span></a>
+ <a href="#config-reference">Configuration <span>133 settings</span></a>
  <a href="#module-reference">Module reference <span>107 modules</span></a>
  </div>
  <footer>
@@ -906,13 +906,13 @@ return { s1: s1.answers.keep.choice, s2: s2.text, model: s2.model };</code></pre
 <section id="config-reference" data-file="server/config.ts" hidden>
  <div class="eyebrow">Configuration</div><h1 tabindex="-1">Configuration reference</h1>
 
- <p class="lead"><code>config.json</code> · 104 settings</p>
+ <p class="lead"><code>config.json</code> · 133 settings</p>
  <h2 id="manage"><a href="#manage">Manage versions</a></h2>
  <div class="snippet"><div>Terminal<button type="button" data-copy>Copy</button></div><pre><code>bun server/config.ts export &gt; my.json
 bun server/config.ts apply my.json</code></pre></div>
  <p><code>bun server/config.ts rollback &lt;generation&gt;</code></p>
  <h2 id="settings"><a href="#settings">Settings by group</a></h2>
- <div class="links"><a href="#cfg-activity">Global activity<span>Which rooms, threads, plugins and nightly jobs run on their own</span></a><a href="#cfg-visual">Visual identity<span>Root colors, typography, and arrangement style shared by all artifacts, live blocks, and Design Kit</span></a><a href="#cfg-threads">Threads<span>What answers you, here and in every thread</span></a><a href="#cfg-workers">Workers<span>What runs a job that doesn't say</span></a><a href="#cfg-nightly">Nightly jobs<span>The jobs Log starts on its own each night</span></a><a href="#cfg-backup">When a model is down<span>Which model takes over, and for how long</span></a><a href="#cfg-routing">Account routing (shadow)<span>Shadow-only domain assignment for Usage and dry-run routing plans; never switches live models or runs probes</span></a><a href="#cfg-codemode">Codemode &amp; sub-calls<span>Budgets and parallelism for scripts and child models</span></a><a href="#cfg-limits">Limits and alerts<span>How much waits on you, and what counts as expensive</span></a><a href="#cfg-memory">Memory<span>What Log looks up before it answers</span></a><a href="#cfg-local">Local model<span>A model running on your own machine</span></a><a href="#cfg-backups">Backups<span>Daily local snapshots and encrypted off-machine R2 backups</span></a><a href="#cfg-wiring">Connections<span>The outside services Log is wired to</span></a><a href="#cfg-system">System<span>Plugins, ports, timezone and Rex session</span></a><a href="#cfg-places">Folders<span>Where Log's files live, relative to your home folder</span></a><a href="#cfg-organs">Organ threads<span>Which thread ID plays each organ's role (0 = unset)</span></a></div>
+ <div class="links"><a href="#cfg-activity">Global activity<span>Which rooms, threads, plugins and nightly jobs run on their own</span></a><a href="#cfg-visual">Visual identity<span>Root colors, typography, and arrangement style shared by all artifacts, live blocks, and Design Kit</span></a><a href="#cfg-threads">Threads<span>What answers you, here and in every thread</span></a><a href="#cfg-workers">Workers<span>What runs a job that doesn't say, and when the host has room for it</span></a><a href="#cfg-nightly">Nightly jobs<span>The jobs Log starts on its own each night</span></a><a href="#cfg-backup">When a model is down<span>Which model takes over, and for how long</span></a><a href="#cfg-routing">Account routing (shadow)<span>Shadow-only domain assignment for Usage and dry-run routing plans; never switches live models or runs probes</span></a><a href="#cfg-codemode">Codemode &amp; sub-calls<span>Budgets and parallelism for scripts and child models</span></a><a href="#cfg-limits">Limits and alerts<span>How much waits on you, and what counts as expensive</span></a><a href="#cfg-memory">Memory<span>What Log looks up before it answers</span></a><a href="#cfg-local">Local model<span>A model running on your own machine</span></a><a href="#cfg-backups">Backups<span>Daily local snapshots and encrypted off-machine R2 backups</span></a><a href="#cfg-wiring">Connections<span>The outside services Log is wired to</span></a><a href="#cfg-system">System<span>Plugins, ports, timezone, Rex session and deploys</span></a><a href="#cfg-places">Folders<span>Where Log's files live, relative to your home folder</span></a><a href="#cfg-organs">Organ threads<span>Which thread ID plays each organ's role (0 = unset)</span></a></div>
  <footer><a href="#models">← Models and workers</a>
  <a class="next" href="#cfg-activity">Global activity →</a></footer></section>
 <section id="cfg-activity" data-file="server/config.ts" hidden>
@@ -1153,11 +1153,23 @@ bun server/config.ts apply my.json</code></pre></div>
    <div class="meta">Type <code>number</code> Default <code>60</code></div>
 
    </article>
+<article>
+   <h2 id="threads.verbatimMaxTokens"><a href="#threads.verbatimMaxTokens">threads.verbatimMaxTokens</a></h2>
+   <p>How much of your own messages a compaction keeps verbatim; past it the newest are kept and older ones are counted.</p>
+   <div class="meta">Type <code>number</code> Default <code>4000</code></div>
+
+   </article>
+<article>
+   <h2 id="threads.initialTurns"><a href="#threads.initialTurns">threads.initialTurns</a></h2>
+   <p>How many recent turns a newly opened thread view gets before Show earlier.</p>
+   <div class="meta">Type <code>number</code> Default <code>24</code></div>
+
+   </article>
  <footer><a href="#cfg-visual">← Visual identity</a>
  <a class="next" href="#cfg-workers">Workers →</a></footer></section>
 <section id="cfg-workers" data-file="server/config.ts" hidden>
  <div class="eyebrow">Configuration</div><h1 tabindex="-1">Workers</h1>
- <p class="lead">What runs a job that doesn't say</p><article>
+ <p class="lead">What runs a job that doesn't say, and when the host has room for it</p><article>
    <h2 id="workers.model"><a href="#workers.model">workers.model</a></h2>
    <p>What a job runs on when it doesn't name a model.</p>
    <div class="meta">Type <code>choice</code> Default <code>&quot;sonnet&quot;</code></div>
@@ -1173,6 +1185,24 @@ bun server/config.ts apply my.json</code></pre></div>
    <h2 id="workers.strategy"><a href="#workers.strategy">workers.strategy</a></h2>
    <p>Compact strategy shown live to every thread so you can control how workers are deployed.</p>
    <div class="meta">Type <code>text</code> Default <code>&quot;Coordinate Opus workers for bounded parallel/deep work; compose dual-RLM circuits (code + Sys1 + Opus) for max leverage per token &amp; second.&quot;</code></div>
+
+   </article>
+<article>
+   <h2 id="workers.minFreeMemMiB"><a href="#workers.minFreeMemMiB">workers.minFreeMemMiB</a></h2>
+   <p>Below this, heavy and contained jobs wait and worker threads shrink (LOG_MIN_FREE_MEM_MIB overrides).</p>
+   <div class="meta">Type <code>number</code> Default <code>512</code></div>
+
+   </article>
+<article>
+   <h2 id="workers.minFreeDiskMiB"><a href="#workers.minFreeDiskMiB">workers.minFreeDiskMiB</a></h2>
+   <p>Below this, heavy, contained, checkpoint and publish jobs wait (LOG_MIN_FREE_DISK_MIB overrides).</p>
+   <div class="meta">Type <code>number</code> Default <code>1024</code></div>
+
+   </article>
+<article>
+   <h2 id="workers.maxQuotaUtilPct"><a href="#workers.maxQuotaUtilPct">workers.maxQuotaUtilPct</a></h2>
+   <p>Agent jobs wait while a provider's reported quota use is at or above this (LOG_MAX_QUOTA_UTILIZATION overrides as a fraction).</p>
+   <div class="meta">Type <code>number</code> Default <code>98</code></div>
 
    </article>
  <footer><a href="#cfg-threads">← Threads</a>
@@ -1323,6 +1353,42 @@ bun server/config.ts apply my.json</code></pre></div>
    <div class="meta">Type <code>number</code> Default <code>8</code></div>
 
    </article>
+<article>
+   <h2 id="codemode.bashInlineBytes"><a href="#codemode.bashInlineBytes">codemode.bashInlineBytes</a></h2>
+   <p>Bytes of a top-level bash result kept in context; the rest is spilled to a file. Calls inside codemode are not capped.</p>
+   <div class="meta">Type <code>number</code> Default <code>16000</code></div>
+
+   </article>
+<article>
+   <h2 id="codemode.bashInlineLines"><a href="#codemode.bashInlineLines">codemode.bashInlineLines</a></h2>
+   <p>Lines of a top-level bash result kept in context (the tail).</p>
+   <div class="meta">Type <code>number</code> Default <code>400</code></div>
+
+   </article>
+<article>
+   <h2 id="codemode.readInlineBytes"><a href="#codemode.readInlineBytes">codemode.readInlineBytes</a></h2>
+   <p>Bytes of a top-level read without a limit kept in context (the head).</p>
+   <div class="meta">Type <code>number</code> Default <code>16000</code></div>
+
+   </article>
+<article>
+   <h2 id="codemode.bashTimeoutSec"><a href="#codemode.bashTimeoutSec">codemode.bashTimeoutSec</a></h2>
+   <p>A thread's bash stops after this whatever timeout it asks for; longer work goes to a job.</p>
+   <div class="meta">Type <code>number</code> Default <code>300</code></div>
+
+   </article>
+<article>
+   <h2 id="codemode.sqlDefaultLimit"><a href="#codemode.sqlDefaultLimit">codemode.sqlDefaultLimit</a></h2>
+   <p>Rows tools.sql returns when a query doesn't give a limit (at most 2,000).</p>
+   <div class="meta">Type <code>number</code> Default <code>200</code></div>
+
+   </article>
+<article>
+   <h2 id="codemode.llmMaxInputChars"><a href="#codemode.llmMaxInputChars">codemode.llmMaxInputChars</a></h2>
+   <p>Longest prompt plus system text one llm_query call accepts.</p>
+   <div class="meta">Type <code>number</code> Default <code>200000</code></div>
+
+   </article>
  <footer><a href="#cfg-routing">← Account routing (shadow)</a>
  <a class="next" href="#cfg-limits">Limits and alerts →</a></footer></section>
 <section id="cfg-limits" data-file="server/config.ts" hidden>
@@ -1345,6 +1411,48 @@ bun server/config.ts apply my.json</code></pre></div>
    <div class="meta">Type <code>number</code> Default <code>100</code></div>
 
    </article>
+<article>
+   <h2 id="limits.listenersPerThread"><a href="#limits.listenersPerThread">limits.listenersPerThread</a></h2>
+   <p>The most watchers one thread may keep.</p>
+   <div class="meta">Type <code>number</code> Default <code>10</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.listenerDailyCap"><a href="#limits.listenerDailyCap">limits.listenerDailyCap</a></h2>
+   <p>A new listener's daily cap when it doesn't name one.</p>
+   <div class="meta">Type <code>number</code> Default <code>20</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.listenerKeepDays"><a href="#limits.listenerKeepDays">limits.listenerKeepDays</a></h2>
+   <p>How long a listener's run history (its dedupe rows) is kept.</p>
+   <div class="meta">Type <code>number</code> Default <code>30</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.listenerDiffLines"><a href="#limits.listenerDiffLines">limits.listenerDiffLines</a></h2>
+   <p>Lines of diff a software-docs report includes before pointing at the folder.</p>
+   <div class="meta">Type <code>number</code> Default <code>200</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.mailOriginLoopLimit"><a href="#limits.mailOriginLoopLimit">limits.mailOriginLoopLimit</a></h2>
+   <p>Wakes one asker may cause a thread in 15 minutes before mail stops waking it (loop protection).</p>
+   <div class="meta">Type <code>number</code> Default <code>3</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.mailDestLoopLimit"><a href="#limits.mailDestLoopLimit">limits.mailDestLoopLimit</a></h2>
+   <p>Wakes a thread may get from mail in 15 minutes, from anyone (loop protection).</p>
+   <div class="meta">Type <code>number</code> Default <code>6</code></div>
+
+   </article>
+<article>
+   <h2 id="limits.usageWindowDays"><a href="#limits.usageWindowDays">limits.usageWindowDays</a></h2>
+   <p>Days before a day whose median it is judged against for a cost spike.</p>
+   <div class="meta">Type <code>number</code> Default <code>14</code></div>
+
+   </article>
  <footer><a href="#cfg-codemode">← Codemode &amp; sub-calls</a>
  <a class="next" href="#cfg-memory">Memory →</a></footer></section>
 <section id="cfg-memory" data-file="server/config.ts" hidden>
@@ -1353,6 +1461,36 @@ bun server/config.ts apply my.json</code></pre></div>
    <h2 id="memory.recall"><a href="#memory.recall">memory.recall</a></h2>
    <p>Adds a few related lines from memory and your past messages to what you send.</p>
    <div class="meta">Type <code>switch</code> Default <code>true</code></div>
+
+   </article>
+<article>
+   <h2 id="memory.recallSnippetChars"><a href="#memory.recallSnippetChars">memory.recallSnippetChars</a></h2>
+   <p>How much of each recalled line is shown.</p>
+   <div class="meta">Type <code>number</code> Default <code>260</code></div>
+
+   </article>
+<article>
+   <h2 id="memory.recallClassifyFailLimit"><a href="#memory.recallClassifyFailLimit">memory.recallClassifyFailLimit</a></h2>
+   <p>Failures in a row before recall stops asking the classifier for a while.</p>
+   <div class="meta">Type <code>number</code> Default <code>2</code></div>
+
+   </article>
+<article>
+   <h2 id="memory.recallCooldownMin"><a href="#memory.recallCooldownMin">memory.recallCooldownMin</a></h2>
+   <p>How long recall skips the classifier after it keeps failing.</p>
+   <div class="meta">Type <code>number</code> Default <code>15</code></div>
+
+   </article>
+<article>
+   <h2 id="memory.standingCapTokens"><a href="#memory.standingCapTokens">memory.standingCapTokens</a></h2>
+   <p>Estimated tokens of a thread's standing asks shown; older ones past it are named, not shown.</p>
+   <div class="meta">Type <code>number</code> Default <code>6000</code></div>
+
+   </article>
+<article>
+   <h2 id="memory.deltaCapTokens"><a href="#memory.deltaCapTokens">memory.deltaCapTokens</a></h2>
+   <p>Estimated tokens a pinned-files diff may take before the pinned section is re-sent whole instead.</p>
+   <div class="meta">Type <code>number</code> Default <code>3000</code></div>
 
    </article>
  <footer><a href="#cfg-limits">← Limits and alerts</a>
@@ -1455,7 +1593,7 @@ bun server/config.ts apply my.json</code></pre></div>
  <a class="next" href="#cfg-system">System →</a></footer></section>
 <section id="cfg-system" data-file="server/config.ts" hidden>
  <div class="eyebrow">Configuration</div><h1 tabindex="-1">System</h1>
- <p class="lead">Plugins, ports, timezone and Rex session</p><article>
+ <p class="lead">Plugins, ports, timezone, Rex session and deploys</p><article>
    <h2 id="system.plugins"><a href="#system.plugins">system.plugins</a></h2>
    <p>Optional personal integrations loaded on startup.</p>
    <div class="meta">Type <code>list</code> Default <code>[&quot;tweets&quot;,&quot;sharing&quot;,&quot;reading&quot;,&quot;scan&quot;,&quot;night&quot;,&quot;voice&quot;]</code> · Restart required</div>
@@ -1486,9 +1624,45 @@ bun server/config.ts apply my.json</code></pre></div>
 
    </article>
 <article>
+   <h2 id="system.deployDrainSec"><a href="#system.deployDrainSec">system.deployDrainSec</a></h2>
+   <p>How long a deploy politely waits for active conversation turns before restarting; anything still running resumes durably. Worker jobs never hold a deploy.</p>
+   <div class="meta">Type <code>number</code> Default <code>15</code></div>
+
+   </article>
+<article>
+   <h2 id="system.keepReleases"><a href="#system.keepReleases">system.keepReleases</a></h2>
+   <p>Newest deploy snapshots kept after a verified promotion (live, previous and last-good always stay); unreferenced dependency stores are pruned.</p>
+   <div class="meta">Type <code>number</code> Default <code>5</code></div>
+
+   </article>
+<article>
    <h2 id="system.rexSession"><a href="#system.rexSession">system.rexSession</a></h2>
    <p>Rex session holding the user's terminals and sheet.</p>
    <div class="meta">Type <code>text</code> Default <code>&quot;rexcel&quot;</code> · Restart required</div>
+
+   </article>
+<article>
+   <h2 id="system.healFastSec"><a href="#system.healFastSec">system.healFastSec</a></h2>
+   <p>A run shorter than this that ended unplanned counts toward the crash-loop brake.</p>
+   <div class="meta">Type <code>number</code> Default <code>60</code></div>
+
+   </article>
+<article>
+   <h2 id="system.healLoopMin"><a href="#system.healLoopMin">system.healLoopMin</a></h2>
+   <p>A run that ended unplanned sooner than this may be a loop's: the next restart notice waits past its length.</p>
+   <div class="meta">Type <code>number</code> Default <code>5</code></div>
+
+   </article>
+<article>
+   <h2 id="system.healHoldMin"><a href="#system.healHoldMin">system.healHoldMin</a></h2>
+   <p>A braked run that fails the same way again waits this long before exiting.</p>
+   <div class="meta">Type <code>number</code> Default <code>15</code></div>
+
+   </article>
+<article>
+   <h2 id="system.healKeepRuns"><a href="#system.healKeepRuns">system.healKeepRuns</a></h2>
+   <p>How many runs the self-heal ledger keeps.</p>
+   <div class="meta">Type <code>number</code> Default <code>60</code></div>
 
    </article>
  <footer><a href="#cfg-wiring">← Connections</a>
@@ -1745,7 +1919,7 @@ to watch, and what each new event does. Built so far: source software, action no
   an exit code, and three in a row tell the thread once. The note carries files, diffstat and the report path, and asks the thread
   to decide (nothing / todo / tell) and to check for cruft a new upstream feature could replace.</p><p>The tool (log.ts wraps listenerOp in defineTool as LISTENER_TOOL, a script-only tool like standing):
 add / list / remove / pause / resume / test, on the calling thread's own listeners only, at most 10 per thread.</p>
-  <details><summary>Exports (27)</summary><code>ListenerParams</code> <code>ListenerRow</code> <code>Listener</code> <code>ListenerStats</code> <code>ListenerEvent</code> <code>ListenerRef</code> <code>ListenerSource</code> <code>ListenerStore</code> <code>TICK_MS</code> <code>MAX_PER_THREAD</code> <code>TEST_N</code> <code>retryBusy</code> <code>openListenerStore</code> <code>SoftwareUpdateResult</code> <code>updateSoftware</code> <code>softwareReport</code> <code>RexState</code> <code>RexCheckResult</code> <code>rexCheck</code> <code>softwareSource</code> <code>dailySource</code> <code>parseEvery</code> <code>parseCap</code> <code>startListeners</code> <code>LISTENER_TOOL</code> <code>ListenerOpArgs</code> <code>listenerOp</code></details>
+  <details><summary>Exports (27)</summary><code>ListenerParams</code> <code>ListenerRow</code> <code>Listener</code> <code>ListenerStats</code> <code>ListenerEvent</code> <code>ListenerRef</code> <code>ListenerSource</code> <code>ListenerStore</code> <code>TICK_MS</code> <code>maxPerThread</code> <code>TEST_N</code> <code>retryBusy</code> <code>openListenerStore</code> <code>SoftwareUpdateResult</code> <code>updateSoftware</code> <code>softwareReport</code> <code>RexState</code> <code>RexCheckResult</code> <code>rexCheck</code> <code>softwareSource</code> <code>dailySource</code> <code>parseEvery</code> <code>parseCap</code> <code>startListeners</code> <code>LISTENER_TOOL</code> <code>ListenerOpArgs</code> <code>listenerOp</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/server/listeners.ts">View source ↗</a></article>
 <article>
   <h2 id="server/mcp-edge.ts"><a href="#server/mcp-edge.ts">server/mcp-edge.ts</a></h2>
@@ -2085,7 +2259,7 @@ Gives scripts single-step Dual-RLM: bulk System One sweeps (<code>models.classif
 fresh-context System Two synthesis/extraction (<code>llm_query</code> / <code>models.complete</code>) that stays out of the outer
 thread's context window, meters tokens + USD into Pi Durable's <code>pi.usage</code>, enforces concurrency + per-script
 spend budgets, and skips halted providers (failover-aware).</p>
-  <details><summary>Exports (20)</summary><code>LLM_QUERY_TOOL</code> <code>LLM_QUERY_CONCURRENCY_DEFAULT</code> <code>LLM_QUERY_CONCURRENCY_MAX</code> <code>LLM_QUERY_MAX_CALLS_DEFAULT</code> <code>LLM_QUERY_MAX_USD_DEFAULT</code> <code>LLM_QUERY_MAX_TOKENS_DEFAULT</code> <code>LLM_QUERY_MAX_TOKENS_CAP</code> <code>LLM_QUERY_MAX_INPUT_CHARS</code> <code>LLM_QUERY_RECURSIVE_TURNS_DEFAULT</code> <code>LLM_QUERY_RECURSIVE_TURNS_CAP</code> <code>LiveSys2Stream</code> <code>liveSys2Streams</code> <code>llmQueryConcurrency</code> <code>llmQueryMaxCalls</code> <code>llmQueryMaxUsd</code> <code>LlmQueryOptions</code> <code>parseJsonReply</code> <code>resolveChatModel</code> <code>normalizeModelsCompleteArgs</code> <code>createLlmQuery</code></details>
+  <details><summary>Exports (19)</summary><code>LLM_QUERY_TOOL</code> <code>LLM_QUERY_CONCURRENCY_DEFAULT</code> <code>LLM_QUERY_CONCURRENCY_MAX</code> <code>LLM_QUERY_MAX_CALLS_DEFAULT</code> <code>LLM_QUERY_MAX_USD_DEFAULT</code> <code>LLM_QUERY_MAX_TOKENS_DEFAULT</code> <code>LLM_QUERY_MAX_TOKENS_CAP</code> <code>LLM_QUERY_RECURSIVE_TURNS_DEFAULT</code> <code>LLM_QUERY_RECURSIVE_TURNS_CAP</code> <code>LiveSys2Stream</code> <code>liveSys2Streams</code> <code>llmQueryConcurrency</code> <code>llmQueryMaxCalls</code> <code>llmQueryMaxUsd</code> <code>LlmQueryOptions</code> <code>parseJsonReply</code> <code>resolveChatModel</code> <code>normalizeModelsCompleteArgs</code> <code>createLlmQuery</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/harness/llm-query.ts">View source ↗</a></article>
 <article>
   <h2 id="harness/local.ts"><a href="#harness/local.ts">harness/local.ts</a></h2>
@@ -2182,8 +2356,10 @@ The config's threads.trim turns it off.</p>
  <p class="lead">17 modules · <code>workers/</code></p><article>
   <h2 id="workers/capacity.ts"><a href="#workers/capacity.ts">workers/capacity.ts</a></h2>
   <p>A budget is advisory. The shared CPU slot itself is enforced by claimWaiting.
-Admission pressure also accounts for free memory, disk space, and local provider quota state.</p>
-  <details><summary>Exports (11)</summary><code>QuotaPressureEntry</code> <code>HostCapacity</code> <code>CapacityOptions</code> <code>readQuotaPressure</code> <code>threadBudget</code> <code>hostCapacity</code> <code>providerOfJob</code> <code>admissionBlockers</code> <code>computeCommand</code> <code>workerPath</code> <code>shellEnvironment</code></details>
+Admission pressure also accounts for free memory, disk space, and local provider quota state.
+Floors and the quota ceiling come from server/config.ts (workers.*); explicit opts, then LOG_* env, override them.
+Disk is also sensed as a trend (burn rate and time to exhaustion) so callers can see trouble coming; it never blocks.</p>
+  <details><summary>Exports (15)</summary><code>QuotaPressureEntry</code> <code>HostCapacity</code> <code>CapacityOptions</code> <code>DiskTrend</code> <code>maxQuotaUtil</code> <code>sampleDisk</code> <code>resetDiskSamples</code> <code>readQuotaPressure</code> <code>threadBudget</code> <code>hostCapacity</code> <code>providerOfJob</code> <code>admissionBlockers</code> <code>computeCommand</code> <code>workerPath</code> <code>shellEnvironment</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/workers/capacity.ts">View source ↗</a></article>
 <article>
   <h2 id="workers/jobs-lifecycle.ts"><a href="#workers/jobs-lifecycle.ts">workers/jobs-lifecycle.ts</a></h2>
@@ -2654,7 +2830,7 @@ Long-term memory is rows of log.sqlite's <code>memory</code> table (memtable.ts)
                             a topic (&quot;me/x&quot;, &quot;memory:me/x&quot; or &quot;me/x.md&quot;), stored as &quot;&lt;topic&gt;.md&quot;.
 Pins: rows of <code>pins</code> (a topic plus &quot;.md&quot;, position). pinnedSection() is log.ts's &quot;pinned&quot; prompt section: read when
 the section is rendered (before every model request), so a pin is in mind next turn.</p>
-  <details><summary>Exports (12)</summary><code>PIN_CAP</code> <code>readPins</code> <code>PinnedFile</code> <code>SkippedPin</code> <code>PinnedResult</code> <code>pinned</code> <code>pinnedSection</code> <code>DELTA_CAP</code> <code>pinDiff</code> <code>pinSections</code> <code>freshPrompt</code> <code>handleMemory</code></details>
+  <details><summary>Exports (11)</summary><code>PIN_CAP</code> <code>readPins</code> <code>PinnedFile</code> <code>SkippedPin</code> <code>PinnedResult</code> <code>pinned</code> <code>pinnedSection</code> <code>pinDiff</code> <code>pinSections</code> <code>freshPrompt</code> <code>handleMemory</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/memory/memory.ts">View source ↗</a></article>
 <article>
   <h2 id="memory/memtable.ts"><a href="#memory/memtable.ts">memory/memtable.ts</a></h2>
@@ -2714,7 +2890,7 @@ older context, after the pinned sections. It is always present, also empty, so i
 new section goes last, behind a thread's instructions, and re-sends every section). pi-durable re-sends only a
 section that changed, so a change re-sends this section alone.</p><p>  bun standing.ts --show CID           print a ledger section as the model sees it
   bun standing.ts --ledger CID         print a thread's whole ledger, standing and replaced</p>
-  <details><summary>Exports (22)</summary><code>SECTION_CAP</code> <code>HOWS</code> <code>StandingHow</code> <code>StandingAsk</code> <code>StandingLedger</code> <code>StandingMessage</code> <code>StandingAskInput</code> <code>emptyLedger</code> <code>ensureStanding</code> <code>standingDb</code> <code>readLedger</code> <code>renderLedger</code> <code>change</code> <code>verbatim</code> <code>maxMessages</code> <code>distinct</code> <code>applyAsks</code> <code>HOW</code> <code>standingSection</code> <code>standingForPrompt</code> <code>standingTool</code> <code>moveAsks</code></details>
+  <details><summary>Exports (21)</summary><code>HOWS</code> <code>StandingHow</code> <code>StandingAsk</code> <code>StandingLedger</code> <code>StandingMessage</code> <code>StandingAskInput</code> <code>emptyLedger</code> <code>ensureStanding</code> <code>standingDb</code> <code>readLedger</code> <code>renderLedger</code> <code>change</code> <code>verbatim</code> <code>maxMessages</code> <code>distinct</code> <code>applyAsks</code> <code>HOW</code> <code>standingSection</code> <code>standingForPrompt</code> <code>standingTool</code> <code>moveAsks</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/memory/standing.ts">View source ↗</a></article>
  <footer><a href="#mod-artifacts">← Artifacts &amp; Rooms</a>
  <a class="next" href="#mod-todos">Todos &amp; Gates →</a></footer></section>

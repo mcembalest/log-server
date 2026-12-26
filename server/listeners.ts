@@ -32,6 +32,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
+import { conf } from "./config.ts";
 import { logHome, placed, placePath, tilde } from "./places.ts";
 
 export type ListenerParams = Record<string, unknown>;
@@ -88,12 +89,15 @@ const errMessage = (e: unknown): string => (e instanceof Error ? e.message : Str
 const errCode = (e: unknown): unknown => (e as { code?: unknown } | null)?.code;
 
 export const TICK_MS = 60_000;
-export const MAX_PER_THREAD = 10;
+// How many listeners one thread may keep (limits.listenersPerThread).
+export const maxPerThread = (home = logHome()): number => conf("limits.listenersPerThread", home);
 export const TEST_N = 5;
-const KEEP_RUNS_MS = 30 * 86_400_000;
+// How long run (dedupe) rows are kept (limits.listenerKeepDays).
+const keepRunsMs = (home: string): number => conf("limits.listenerKeepDays", home) * 86_400_000;
 const MIN_EVERY = 60_000;
 const DEFAULT_EVERY = "5m";
-const DEFAULT_CAP = 20;
+// A listener's daily cap when it names none (limits.listenerDailyCap).
+const defaultCap = (home = logHome()): number => conf("limits.listenerDailyCap", home);
 const MAX_CAP = 500;
 
 const isBusy = (e: unknown) => /database is locked|SQLITE_BUSY/i.test(String((e as { message?: unknown })?.message ?? e));
@@ -114,7 +118,7 @@ export const retryBusy = async <T>(fn: () => T, limitMs = 5000): Promise<T> => {
 
 // ---- The store ----
 
-export const openListenerStore = (dbPath: string, { busyTimeout = 5000 } = {}) => {
+export const openListenerStore = (dbPath: string, { busyTimeout = 5000, home = logHome() } = {}) => {
 	const db = new DatabaseSync(dbPath, { timeout: 5000 });
 	db.exec(`CREATE TABLE IF NOT EXISTS listeners (
 		id INTEGER PRIMARY KEY AUTOINCREMENT, thread INTEGER NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL,
@@ -186,7 +190,7 @@ export const openListenerStore = (dbPath: string, { busyTimeout = 5000 } = {}) =
 		mark: (id: number, eid: string, matched: number) => q.mark.run(matched, id, String(eid)),
 		firedSince: (id: number, t: number): number => Number((q.fired.get(id, t) as { n: number } | undefined)?.n ?? 0),
 		stats: (id: number): ListenerStats => (q.stats.get(id) as ListenerStats | undefined) ?? { seen: 0, fired: 0, failed: 0, last: null, cost: 0 },
-		prune: (now: number) => q.prune.run(now - KEEP_RUNS_MS),
+		prune: (now: number) => q.prune.run(now - keepRunsMs(home)),
 		close: () => db.close(),
 	};
 };
@@ -206,7 +210,6 @@ const updateEnv = (): NodeJS.ProcessEnv => {
 	const have = (process.env.PATH ?? "").split(":").filter(Boolean);
 	return { ...process.env, PATH: [...have, ...extra.filter((d) => !have.includes(d)), "/usr/bin", "/bin"].filter((d, i, a) => a.indexOf(d) === i).join(":") };
 };
-const DIFF_LINES = 200;
 const NOISE = new Set(["fetched-at.txt", "update.sh", "scripts"]);
 const readTree = (root: string, top: string[]): Map<string, Buffer> => {
 	const m = new Map<string, Buffer>();
@@ -338,8 +341,9 @@ const diffstat = (stat: DiffStatItem[]): string => {
 	const add = stat.reduce((n, s) => n + s.add, 0), del = stat.reduce((n, s) => n + s.del, 0);
 	return `${stat.length} file${stat.length === 1 ? "" : "s"} changed, +${add} -${del}`;
 };
-export const softwareReport = (tool: string, r: SoftwareUpdateResult, at: number): string => {
+export const softwareReport = (tool: string, r: SoftwareUpdateResult, at: number, home = logHome()): string => {
 	const lines = r.diff.split("\n");
+	const DIFF_LINES = conf("limits.listenerDiffLines", home);
 	const L = [`# ${tool} docs · ${dayOf(at)}`, "", `Refreshed by ${tilde("ref")}/software/${tool}/update.sh; the folder now holds the new copy. ${diffstat(r.stat)}.`, ""];
 	for (const status of ["added", "removed", "changed"] as const) {
 		const list = r.files.filter((f) => f.status === status);
@@ -729,7 +733,7 @@ export const parseEvery = (s: string | number = DEFAULT_EVERY): number => {
 	if (ms < MIN_EVERY) throw new Error("every: at least 1m");
 	return ms;
 };
-export const parseCap = (s: string | number = DEFAULT_CAP): number => {
+export const parseCap = (s: string | number = defaultCap()): number => {
 	const m = /^(\d+)(?:\s*\/\s*(?:day|d))?$/.exec(String(s).trim());
 	if (!m || Number(m[1]) < 1) throw new Error(`cap: "${s}" is not like 20/day`);
 	if (Number(m[1]) > MAX_CAP) throw new Error(`cap: at most ${MAX_CAP}/day`);
@@ -893,7 +897,7 @@ export interface ListenerOpArgs {
 
 // One op for thread `thread`; resolves the text the thread sees. A thread reaches only its own listeners: any other id
 // or name is "no listener … in this thread", whether or not it exists elsewhere.
-export const listenerOp = async ({ store, sources, now = Date.now }: { store: ListenerStore; sources: Record<string, ListenerSource>; now?: () => number }, thread: number, args: ListenerOpArgs = {}): Promise<string> => {
+export const listenerOp = async ({ store, sources, now = Date.now, home = logHome() }: { store: ListenerStore; sources: Record<string, ListenerSource>; now?: () => number; home?: string }, thread: number, args: ListenerOpArgs = {}): Promise<string> => {
 	const own = async (): Promise<Listener> => {
 		const mine = await retryBusy(() => store.mine(thread));
 		const l = args.id !== undefined ? mine.find((x) => x.id === Number(args.id)) : args.name !== undefined ? mine.find((x) => x.name === args.name) : undefined;
@@ -909,9 +913,9 @@ export const listenerOp = async ({ store, sources, now = Date.now }: { store: Li
 			const params = src.checkParams(args.params ?? {});
 			if ((args.action ?? "note") !== "note") throw new Error('listener add: action must be "note" (code actions come later)');
 			const every = parseEvery(args.every ?? src.defaultEvery);
-			const cap = parseCap(args.cap);
+			const cap = parseCap(args.cap ?? defaultCap(home));
 			const mine = await retryBusy(() => store.mine(thread));
-			if (mine.length >= MAX_PER_THREAD) throw new Error(`listener add: this thread has ${mine.length} listeners, the most there can be; remove one first`);
+			if (mine.length >= maxPerThread(home)) throw new Error(`listener add: this thread has ${mine.length} listeners, the most there can be; remove one first`);
 			if (mine.some((x) => x.name === args.name)) throw new Error(`listener add: this thread already has a listener named ${args.name}`);
 			const id = await retryBusy(() => store.add({ thread, name: args.name!, source: args.source!, params, action: "note", every, cap }, now()));
 			if (args.source === "daily") return `Added listener ${id} "${args.name}": ${src.describe(params)}. At most ${cap} a day.`;

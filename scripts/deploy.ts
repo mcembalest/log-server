@@ -5,6 +5,9 @@
 // Promotion is serialized through restart by <LOG_HOME>/deploy.lock, checks restart exit status, verifies exact
 // release identity + frontend/runtime assets on the configured port (never "any HTTP 200 on 4747"), and atomically
 // rolls back to the prior complete release on failure.
+// Before the swap it waits politely (system.deployDrainSec) for active conversation turns, never for log.engine
+// worker jobs; after a verified promotion it keeps the newest system.keepReleases releases (plus live, prev and
+// last-good) and prunes dependency stores no kept release references, so snapshots never pile up.
 //
 //   bun scripts/deploy.ts [REV] [--sync]     stage isolated candidate and promote (detached unless --sync)
 //   bun scripts/deploy.ts stage [REV]        stage and verify isolated candidate only (no restart)
@@ -13,6 +16,7 @@
 import {
 	type ActiveWorkSnapshot,
 	type BehaviorCheck,
+	conf,
 	drainActiveWork,
 	probeHealthOnce,
 	readActiveWork,
@@ -45,6 +49,7 @@ import { fileURLToPath } from "node:url";
 export {
 	type ActiveWorkSnapshot,
 	type BehaviorCheck,
+	conf,
 	drainActiveWork,
 	readActiveWork,
 	rehearseInstallationRebuild,
@@ -601,6 +606,10 @@ export interface PromoteOptions {
 	skipCanary?: boolean;
 	skipDrain?: boolean;
 	drainTimeoutMs?: number;
+	/** Refuse promotion unless every submission and worker job drains (the old wall). Off by default. */
+	strictDrain?: boolean;
+	/** Override system.keepReleases for retention after a verified promotion. */
+	keepReleases?: number;
 	rebuildTimeoutMs?: number;
 	upstreamRepo?: string;
 	instanceDir?: string;
@@ -610,6 +619,130 @@ export interface PromoteOptions {
 	rollbackBehaviorCheck?: BehaviorCheck;
 	ignoreSubmissionIds?: number[];
 }
+
+const reportDrain = (p: DeployPaths, d: Awaited<ReturnType<typeof drainActiveWork>>, what: string): void => {
+	if (!d.ok) return;
+	if (d.graceExpired) {
+		say(p, `grace wait ended after ${d.waitedMs}ms with ${d.pendingSubmissions} submission(s) still active before ${what}; pi-durable resumes them after restart`);
+	} else if (d.waitedMs >= 150) {
+		say(p, `active turns finished in ${d.waitedMs}ms before ${what}`);
+	}
+	if (d.activeJobs > 0) say(p, `${d.activeJobs} worker job(s) keep running under log.engine through ${what}${d.detail ? ` (${d.detail})` : ""}`);
+};
+
+// ---- Homeostatic retention: bounded release snapshots and dependency stores ----
+
+export interface RetentionOutcome {
+	keep: number;
+	removedReleases: string[];
+	removedDeps: string[];
+	errors: string[];
+}
+
+const readPointer = (file: string): string | null => {
+	try {
+		return readFileSync(file, "utf8").trim() || null;
+	} catch {
+		return null;
+	}
+};
+
+const realOrNull = (path: string): string | null => {
+	try {
+		return realpathSync(path);
+	} catch {
+		return null;
+	}
+};
+
+// Keep the newest `keep` complete releases plus whatever live, live-prev and live-good-release point at; remove the
+// rest, then remove deps/ stores no remaining release links to. Staging dirs, unmanifested dirs and anything touched
+// within the grace window are left alone. Best-effort: a failure is reported, never thrown.
+export const retainReleases = (
+	p: DeployPaths,
+	opts?: { keep?: number; graceMs?: number; now?: number },
+): RetentionOutcome => {
+	const keep = Math.max(1, Math.floor(opts?.keep ?? conf("system.keepReleases", p.home)));
+	const graceMs = opts?.graceMs ?? 15 * 60_000;
+	const now = opts?.now ?? Date.now();
+	const out: RetentionOutcome = { keep, removedReleases: [], removedDeps: [], errors: [] };
+	// An in-flight store build (.tmp-*) gets a day before it counts as abandoned.
+	const fresh = (path: string): boolean => {
+		try {
+			const name = path.slice(path.lastIndexOf("/") + 1);
+			return now - lstatSync(path).mtimeMs < (name.startsWith(".") ? Math.max(graceMs, 86_400_000) : graceMs);
+		} catch {
+			return true;
+		}
+	};
+	try {
+		if (!existsSync(p.releases)) return out;
+		const protectedDirs = new Set<string>();
+		for (const link of [p.live, p.prev]) {
+			const r = realOrNull(link);
+			if (r) protectedDirs.add(r);
+		}
+		const goodId = readPointer(p.goodRelease);
+		if (goodId) {
+			const r = realOrNull(join(p.releases, goodId));
+			if (r) protectedDirs.add(r);
+		}
+
+		const releases: { id: string; dir: string; createdAt: number }[] = [];
+		for (const id of readdirSync(p.releases)) {
+			if (id.startsWith(".")) continue;
+			const dir = join(p.releases, id);
+			const m = readReleaseManifest(dir);
+			if (!m) continue;
+			releases.push({ id, dir: realOrNull(dir) ?? dir, createdAt: typeof m.createdAt === "number" ? m.createdAt : 0 });
+		}
+		releases.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+		releases.forEach((r, i) => {
+			if (i < keep || protectedDirs.has(r.dir) || fresh(r.dir)) return;
+			try {
+				rmSync(r.dir, { recursive: true, force: true });
+				out.removedReleases.push(r.id);
+			} catch (e: unknown) {
+				out.errors.push(`release ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
+			}
+		});
+
+		if (existsSync(p.deps)) {
+			const referenced = new Set<string>();
+			for (const id of readdirSync(p.releases)) {
+				const dir = join(p.releases, id);
+				for (const nm of [join(dir, "node_modules"), join(dir, "web", "node_modules")]) {
+					const r = realOrNull(nm);
+					if (r) referenced.add(realOrNull(dirname(r)) ?? dirname(r));
+				}
+				const m = readReleaseManifest(dir);
+				if (m?.deps?.rootDepsHash) referenced.add(join(p.deps, `root-${m.deps.rootDepsHash}`));
+				if (m?.deps?.webDepsHash) referenced.add(join(p.deps, `web-${m.deps.webDepsHash}`));
+			}
+			const depsReal = realOrNull(p.deps) ?? p.deps;
+			for (const key of readdirSync(p.deps)) {
+				const path = join(p.deps, key);
+				if (referenced.has(path) || referenced.has(join(depsReal, key)) || fresh(path)) continue;
+				try {
+					rmSync(path, { recursive: true, force: true });
+					out.removedDeps.push(key);
+				} catch (e: unknown) {
+					out.errors.push(`deps ${key}: ${e instanceof Error ? e.message : String(e)}`);
+				}
+			}
+		}
+	} catch (e: unknown) {
+		out.errors.push(e instanceof Error ? e.message : String(e));
+	}
+	if (out.removedReleases.length || out.removedDeps.length || out.errors.length) {
+		say(
+			p,
+			`retention (keep ${keep}): pruned ${out.removedReleases.length} release(s), ${out.removedDeps.length} deps store(s)` +
+				`${out.errors.length ? `; errors: ${out.errors.slice(0, 3).join("; ")}` : ""}`,
+		);
+	}
+	return out;
+};
 
 export const finishPromotion = async (
 	p: DeployPaths,
@@ -632,11 +765,12 @@ export const finishPromotion = async (
 			await new Promise((r) => setTimeout(r, opts.delayMs));
 		}
 
-		// Drain active conversations and running worker jobs before touching live or restarting.
+		// Give active conversation turns a polite grace period before touching live or restarting.
 		if (!opts?.skipDrain) {
 			const drained = await drainActiveWork(p.home, {
 				timeoutMs: opts?.drainTimeoutMs,
 				ignoreSubmissionIds: opts?.ignoreSubmissionIds,
+				strictDrain: opts?.strictDrain,
 			});
 			if (!drained.ok) {
 				say(p, `${manifest.shortSha} refused before swap: ${drained.reason}`);
@@ -648,7 +782,7 @@ export const finishPromotion = async (
 					reason: drained.reason,
 				};
 			}
-			if (drained.waitedMs > 0) say(p, `drained active work in ${drained.waitedMs}ms before promoting ${manifest.shortSha}`);
+			reportDrain(p, drained, manifest.shortSha);
 		}
 
 		if (priorDir && priorManifest && prevReleaseId !== releaseId) {
@@ -675,6 +809,7 @@ export const finishPromotion = async (
 						`${manifest.instanceSha ? ` · instance ${short(manifest.instanceSha)}` : ""}` +
 						`${manifest.upstreamSha ? ` · upstream ${short(manifest.upstreamSha)}` : ""}`,
 				);
+				retainReleases(p, { keep: opts?.keepReleases });
 				return { ok: true, releaseId: manifest.releaseId, sha: manifest.sha, rolledBack: false };
 			}
 			failReason = verified.reason;
@@ -780,7 +915,7 @@ export const promoteSync = async (
 export const rollbackTo = async (
 	p: DeployPaths,
 	explicitReleaseId?: string,
-	opts?: { timeoutMs?: number; drainTimeoutMs?: number; skipDrain?: boolean; behaviorCheck?: BehaviorCheck },
+	opts?: { timeoutMs?: number; drainTimeoutMs?: number; skipDrain?: boolean; strictDrain?: boolean; behaviorCheck?: BehaviorCheck },
 ): Promise<{ ok: boolean; releaseId?: string; reason?: string }> => {
 	let targetDir: string | null = null;
 	if (explicitReleaseId) {
@@ -797,8 +932,9 @@ export const rollbackTo = async (
 	if (!lock.ok) return { ok: false, reason: lock.reason };
 	try {
 		if (!opts?.skipDrain) {
-			const drained = await drainActiveWork(p.home, { timeoutMs: opts?.drainTimeoutMs });
+			const drained = await drainActiveWork(p.home, { timeoutMs: opts?.drainTimeoutMs, strictDrain: opts?.strictDrain });
 			if (!drained.ok) return { ok: false, releaseId: manifest.releaseId, reason: drained.reason };
+			reportDrain(p, drained, `rollback ${manifest.shortSha}`);
 		}
 		const port = resolveConfiguredPort(p.home);
 		const priorHealth = await probeHealthOnce(port);

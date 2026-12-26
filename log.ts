@@ -84,7 +84,7 @@ import { authPath, credentials, modelName, MODELS, piAdapters } from "./harness/
 import { bashCap, codemodeMaxOutputTokens, codemodeMeter, codemodeModelConcurrency, createLlmQuery, replaySafe, sys1Description } from "./harness/codemode.ts";
 import { harnessText, latentText, memoryText, preambleText, rexcelText, OWNER_ROLE, TODOS_ROLE, WORKERS_ROLE } from "./harness/prompt.ts";
 import { EVENT, excerpt, sender, USER, userInput } from "./server/inputs.ts";
-import { COMPACTION, liveThinking, recent, text, toMessage, TURNS } from "./server/messages.ts";
+import { COMPACTION, liveThinking, initialTurns, recent, text, toMessage } from "./server/messages.ts";
 import { startFlow } from "./usage/daily-flow.ts";
 import { body, buildId, json, readBuilt, send, TYPES } from "./server/http.ts";
 import { serveHealth } from "./server/health.ts";
@@ -918,11 +918,11 @@ const serve = async (req, res) => {
 		return out ? json(req, res, out) : res.writeHead(404).end();
 	}
 	if (url.pathname === "/api/messages") {
-		// For Show earlier: the TURNS turns before message `before`, or all of them with turns=all.
+		// For Show earlier: the threads.initialTurns turns before message `before`, or all of them with turns=all.
 		const before = Number(url.searchParams.get("before"));
 		const end = messages.findIndex((m) => m.id >= before);
 		const older = messages.slice(0, end < 0 ? messages.length : end);
-		return json(req, res, recent(older, url.searchParams.get("turns") === "all" ? Infinity : TURNS));
+		return json(req, res, recent(older, url.searchParams.get("turns") === "all" ? Infinity : initialTurns()));
 	}
 	if (url.pathname === "/api/send" && req.method === "POST") {
 		// With dryRun it answers the input it would submit (images as their size), and submits nothing.

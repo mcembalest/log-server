@@ -1,6 +1,7 @@
 import { THIRD } from "../artifacts/docs.ts";
 import { artifactStep, tellStep } from "../artifacts/tool.ts";
 import { EVENT, USER } from "./inputs.ts";
+import { conf } from "./config.ts";
 
 export const text = (message: any): string =>
 	typeof message?.content === "string"
@@ -77,11 +78,11 @@ export const toMessage = (entry: any) => {
 	return { id: i, role: "assistant", text: text(message), tools, ...(parts && { parts }), at: message.timestamp, ...(message.usage?.cost?.total > 0 && { cost: message.usage.cost.total }), ...(message.stopReason === "aborted" && { stopped: true }), ...(message.stopReason === "error" && { error: failure(message.errorMessage) }) };
 };
 
-// The view shows its last TURNS turns at first (web/src/App.tsx), so a new view is sent only those, and asks for
+// The view shows its last threads.initialTurns turns at first (web/src/App.tsx), so a new view is sent only those, and asks for
 // older ones with GET /api/messages?before=<id> when Show earlier is tapped. A turn starts at a user message, or at
 // the first assistant message after one, as the view's toTurns counts them.
-export const TURNS = 24;
-export const recent = <T extends { role: string }>(list: readonly T[], turns = TURNS) => {
+export const initialTurns = (): number => conf("threads.initialTurns");
+export const recent = <T extends { role: string }>(list: readonly T[], turns = initialTurns()) => {
 	const starts = list.flatMap((m, i) => (i === 0 || m.role !== "assistant" || list[i - 1].role !== "assistant" ? [i] : []));
 	const from = starts.length > turns ? starts[starts.length - turns] : 0;
 	return { messages: list.slice(from), more: from > 0 };

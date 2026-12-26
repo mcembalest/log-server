@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,10 +13,12 @@ import { openStore as openJobStore } from "../workers/jobs-store.ts";
 import { sweepRuns, type RunRecord } from "../workers/runner.ts";
 import {
 	deployPaths,
+	conf as deployConf,
 	drainActiveWork,
 	promoteSync,
 	readActiveWork,
 	rehearseInstallationRebuild,
+	retainReleases,
 	rollbackTo,
 	runCanary,
 	stageCandidate,
@@ -697,7 +699,7 @@ describe("release reliability (disposable harness)", () => {
 		assert.equal(Number(readFileSync(fx.pidFile, "utf8").trim()), pidBefore);
 	});
 
-	test("drains active conversations and running worker jobs before restart, refusing on drain timeout", async () => {
+	test("polite drain waits for active turns, never for log.engine worker jobs; strictDrain keeps the old wall", { timeout: 60_000 }, async () => {
 		const fx = await makeFixture();
 		process.env.LOG_RESTART_CMD = fx.restartCmd;
 		const sha1 = fx.commitRelease("v1");
@@ -711,7 +713,7 @@ describe("release reliability (disposable harness)", () => {
 		db.prepare("INSERT INTO submissions (id, conversation_id, request_id, status) VALUES (101, 1, 'req-active', 'placed')").run();
 		db.close();
 		mkdirSync(join(fx.home, "jobs"), { recursive: true });
-		const liveWorker = spawn("sleep", ["30"], { stdio: "ignore" });
+		const liveWorker = spawn("sleep", ["60"], { stdio: "ignore" });
 		const jobPath = join(fx.home, "jobs", "run-active.json");
 		writeFileSync(
 			jobPath,
@@ -723,33 +725,122 @@ describe("release reliability (disposable harness)", () => {
 			assert.equal(snap.activeSubmissions.length, 1);
 			assert.equal(snap.activeJobs.length, 1);
 
-			// Promotion refuses cleanly on drain timeout without touching live or restarting.
+			// Polite grace expiry proceeds (pi-durable resumes the turn) and reports, but never waits on, the job.
+			const polite = await drainActiveWork(fx.home, { timeoutMs: 300 });
+			assert.equal(polite.ok, true);
+			assert.ok(polite.ok && polite.graceExpired && polite.pendingSubmissions === 1 && polite.activeJobs === 1);
+
+			// Explicit strictDrain refuses cleanly on timeout without touching live or restarting.
 			const sha2 = fx.commitRelease("v2");
-			const blocked = await promoteSync(fx.paths, sha2, { timeoutMs: 5000, drainTimeoutMs: 350 });
+			const blocked = await promoteSync(fx.paths, sha2, { timeoutMs: 5000, drainTimeoutMs: 350, strictDrain: true });
 			assert.equal(blocked.ok, false);
 			assert.equal(blocked.rolledBack, false);
 			assert.match(blocked.reason ?? "", /drain timeout.*1 active conversation submission.*1 active job/);
 			assert.equal(realpathSync(fx.paths.live), v1Dir);
 			assert.equal(Number(readFileSync(fx.pidFile, "utf8").trim()), pidBefore);
 
-			// Clear both active submission and worker mid-drain -> promotion completes cleanly.
+			// A quick turn finishing mid-grace ends the wait at once; the Rex job is reported, not waited on.
 			setTimeout(() => {
 				const dbClear = new DatabaseSync(join(fx.home, "log.sqlite"));
 				dbClear.prepare("UPDATE submissions SET status = 'done' WHERE id = 101").run();
 				dbClear.close();
-				writeFileSync(jobPath, JSON.stringify({ id: "run-active", name: "encode-1", outcome: "DONE" }));
-				try {
-					liveWorker.kill("SIGKILL");
-				} catch {}
 			}, 300);
+			const quick = await drainActiveWork(fx.home, { timeoutMs: 6000 });
+			assert.ok(quick.ok && !quick.graceExpired && quick.pendingSubmissions === 0 && quick.activeJobs === 1);
+			assert.ok(quick.ok && quick.waitedMs >= 250 && quick.waitedMs < 6000, `waited ${quick.ok && quick.waitedMs}ms`);
 
-			const drainedRes = await promoteSync(fx.paths, sha2, { timeoutMs: 8000, drainTimeoutMs: 4000 });
+			// The deploy lands while the Rex job keeps running.
+			const drainedRes = await promoteSync(fx.paths, sha2, { timeoutMs: 8000 });
 			assert.equal(drainedRes.ok, true);
 			assert.equal(readReleaseManifest(realpathSync(fx.paths.live))?.sha, sha2);
+			assert.equal(readActiveWork(fx.home).activeJobs.length, 1);
+			assert.match(readFileSync(fx.paths.logFile, "utf8"), /1 worker job\(s\) keep running under log\.engine/);
+
+			// Only Rex jobs active: no wait at all.
+			const jobsOnly = await drainActiveWork(fx.home, { timeoutMs: 5000 });
+			assert.ok(jobsOnly.ok && !jobsOnly.graceExpired && jobsOnly.activeJobs === 1 && jobsOnly.waitedMs < 1000);
+
+			// A long turn outlives the grace period: the deploy still lands and leaves it to pi-durable.
+			const db2 = new DatabaseSync(join(fx.home, "log.sqlite"));
+			db2.prepare("INSERT INTO submissions (id, conversation_id, request_id, status) VALUES (102, 1, 'req-long', 'placed')").run();
+			db2.close();
+			const sha3 = fx.commitRelease("v3");
+			const graceRes = await promoteSync(fx.paths, sha3, { timeoutMs: 8000, drainTimeoutMs: 300 });
+			assert.equal(graceRes.ok, true);
+			assert.equal(readReleaseManifest(realpathSync(fx.paths.live))?.sha, sha3);
+			assert.match(readFileSync(fx.paths.logFile, "utf8"), /1 submission\(s\) still active.*pi-durable resumes them/);
 		} finally {
 			try {
 				liveWorker.kill("SIGKILL");
 			} catch {}
+		}
+	});
+
+	test("grace period defaults to system.deployDrainSec from the active config", async () => {
+		const home = mkdtempSync(join(tmpdir(), "drain-config-"));
+		const saved = process.env.LOG_DRAIN_TIMEOUT_MS;
+		delete process.env.LOG_DRAIN_TIMEOUT_MS;
+		try {
+			assert.equal(deployConf("system.deployDrainSec", home), 15);
+			assert.equal(deployConf("system.keepReleases", home), 5);
+			writeFileSync(join(home, "config.json"), JSON.stringify({ "system.deployDrainSec": 0, "system.keepReleases": 1 }));
+			assert.equal(deployConf("system.deployDrainSec", home), 0);
+			assert.equal(deployConf("system.keepReleases", home), 5); // below min 2 counts as default
+			const db = new DatabaseSync(join(home, "log.sqlite"));
+			db.exec("CREATE TABLE submissions (id INTEGER PRIMARY KEY, conversation_id INTEGER, request_id TEXT, status TEXT)");
+			db.prepare("INSERT INTO submissions (id, conversation_id, request_id, status) VALUES (1, 1, 'r', 'placed')").run();
+			db.close();
+			const d = await drainActiveWork(home);
+			assert.ok(d.ok && d.graceExpired && d.pendingSubmissions === 1 && d.waitedMs < 1000);
+		} finally {
+			if (saved === undefined) delete process.env.LOG_DRAIN_TIMEOUT_MS;
+			else process.env.LOG_DRAIN_TIMEOUT_MS = saved;
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
+
+	test("retention keeps newest releases plus live, prev and last-good, and prunes unreferenced deps", () => {
+		const home = mkdtempSync(join(tmpdir(), "retain-"));
+		try {
+			const p = deployPaths({ repo: REAL_REPO, home });
+			const mkDeps = (key: string) => {
+				mkdirSync(join(p.deps, key, "node_modules"), { recursive: true });
+				return join(p.deps, key, "node_modules");
+			};
+			const ids: string[] = [];
+			for (let i = 1; i <= 8; i++) {
+				const id = `20260101-00000${i}-000-abc000${i}`;
+				const dir = join(p.releases, id);
+				mkdirSync(join(dir, "web"), { recursive: true });
+				writeFileSync(join(dir, "release.json"), JSON.stringify({ releaseId: id, createdAt: 1000 * i, deps: { rootDepsHash: `h${i}`, webDepsHash: null } }));
+				symlinkSync(mkDeps(`root-h${i}`), join(dir, "node_modules"));
+				symlinkSync(mkDeps(i % 2 ? "web-odd" : "web-even"), join(dir, "web", "node_modules"));
+				ids.push(id);
+			}
+			mkDeps("root-orphan");
+			mkdirSync(join(p.releases, ".staging-x-1"), { recursive: true });
+			mkdirSync(join(p.releases, "legacy-no-manifest"), { recursive: true });
+			mkdirSync(join(p.deps, ".tmp-root-inflight-1"), { recursive: true });
+			symlinkSync(join(p.releases, ids[7]), p.live);
+			symlinkSync(join(p.releases, ids[1]), p.prev);
+			writeFileSync(p.goodRelease, `${ids[0]}\n`);
+
+			// Everything is fresh: nothing is pruned inside the grace window.
+			assert.deepEqual(retainReleases(p, { keep: 3 }).removedReleases, []);
+
+			const out = retainReleases(p, { keep: 3, graceMs: 0 });
+			assert.deepEqual(out.errors, []);
+			assert.deepEqual(out.removedReleases.sort(), [ids[2], ids[3], ids[4]].sort());
+			const left = readdirSync(p.releases).sort();
+			assert.deepEqual(left, [".staging-x-1", ids[0], ids[1], ids[5], ids[6], ids[7], "legacy-no-manifest"].sort());
+			assert.deepEqual(out.removedDeps.sort(), ["root-h3", "root-h4", "root-h5", "root-orphan"]);
+			assert.ok(existsSync(join(p.deps, "web-odd")) && existsSync(join(p.deps, "web-even")));
+			assert.ok(existsSync(join(p.deps, ".tmp-root-inflight-1")), "in-flight store builds get a day");
+			assert.equal(realpathSync(p.live), realpathSync(join(p.releases, ids[7])));
+			// Idempotent once at equilibrium.
+			assert.deepEqual(retainReleases(p, { keep: 3, graceMs: 0 }).removedReleases, []);
+		} finally {
+			rmSync(home, { recursive: true, force: true });
 		}
 	});
 
