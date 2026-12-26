@@ -299,6 +299,7 @@ export function MorphismBox({
   dimmed,
   highlighted,
   suppressTitle,
+  allowScrollOverlay = true,
   onHover,
   onSelect,
   onSelectIteration,
@@ -318,6 +319,7 @@ export function MorphismBox({
   dimmed?: boolean
   highlighted?: boolean
   suppressTitle?: boolean
+  allowScrollOverlay?: boolean
   onHover?: (over: boolean, el?: SVGGElement | null) => void
   onSelect?: (call: CodemodeCall) => void
   onSelectIteration?: (k: number) => void
@@ -410,7 +412,7 @@ export function MorphismBox({
           barFrac={barFrac}
           bad={bad}
           running={running}
-          scrollOverlay={sqlNeedsScroll(call.sqlPlan, w)}
+          scrollOverlay={allowScrollOverlay && sqlNeedsScroll(call.sqlPlan, w)}
           onHeaderPopover={wrapHeader}
         />
       </g>

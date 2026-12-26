@@ -826,6 +826,7 @@ export function AstDataflowDiagram({
                   dimmed={dim}
                   highlighted={hot}
                   suppressTitle={gwernEnabled}
+                  allowScrollOverlay={effScale === 1}
                   onHover={(over, el) => handleNodeHover(p.node, over, el)}
                   onSelect={onSelectNode ? () => handleSelectAndHarden(p.node) : undefined}
                   onSelectIteration={onSelectNode ? (k) => handleSelectAndHarden(p.node, k) : undefined}
@@ -853,7 +854,7 @@ export function AstDataflowDiagram({
                     barFrac={0}
                     bad={false}
                     running={!!summary?.live}
-                    scrollOverlay={sqlNeedsScroll(p.node.sqlPlan, p.w - p.padR)}
+                    scrollOverlay={effScale === 1 && sqlNeedsScroll(p.node.sqlPlan, p.w - p.padR)}
                     onHeaderPopover={(hdr) => (
                       <g
                         onClick={

@@ -1,6 +1,7 @@
 // Semantic AST classification helpers for Codemode JS dataflow extraction.
 import type { Expr, Pattern, Stmt } from "@/lib/js-ast"
-import type { DataflowNodeKind, PureOpClass } from "@/lib/js-dataflow"
+import type { DataflowNodeKind, PureOpClass } from "@/lib/js-dataflow-types"
+import { extractStringLiterals } from "@/lib/sql-plan"
 
 // ============================================================================
 // 3. AST Inspection Helpers & Semantic Classification
@@ -51,14 +52,58 @@ function unwrapAwait(e: Expr): Expr {
   return e.type === "Await" ? unwrapAwait(e.arg) : e
 }
 
-/** Detect if an expression is a direct tool / model / api invocation */
-export function detectToolCall(expr: Expr): { toolName: string; callExpr: Expr } | null {
+/** Detect if an expression is a direct tool / model / api invocation (or local helper wrapper around one). */
+export function detectToolCall(
+  expr: Expr,
+  helperTools?: Map<string, string>,
+): { toolName: string; callExpr: Expr; viaHelper?: string } | null {
   const e = unwrapAwait(expr)
   if (e.type !== "Call") return null
   const p = calleePath(e.callee)
   if (p.startsWith("tools.")) return { toolName: p.slice(6), callExpr: e }
   if (p === "models.classify" || p === "models.generateImages" || p === "models.complete") return { toolName: p, callExpr: e }
   if (p === "api" || p === "load" || p === "store") return { toolName: p, callExpr: e }
+  if (helperTools && e.callee.type === "Id" && helperTools.has(e.callee.name)) {
+    return { toolName: helperTools.get(e.callee.name)!, callExpr: e, viaHelper: e.callee.name }
+  }
+  return null
+}
+
+/**
+ * Detect tool calls wrapped in transparent envelopes (`.catch(...)`, `.output`, `.trim()`, `JSON.parse(await tools.read(...))`)
+ * so the inner tool node still binds telemetry & unpacks sub-circuits, and meaningful outer transforms chain off it.
+ */
+export function detectWrappedToolCall(
+  expr: Expr,
+  helperTools?: Map<string, string>,
+): { tool: { toolName: string; callExpr: Expr; viaHelper?: string }; hasOuterTransform: boolean } | null {
+  const direct = detectToolCall(expr, helperTools)
+  if (direct) return { tool: direct, hasOuterTransform: false }
+
+  const e = unwrapAwait(expr)
+  // Transparent suffix: `tools.read(...).catch(...)`, `(await tools.bash(...)).output`, `(...).trim()`
+  if (e.type === "Member" && !e.computed) {
+    const inner = detectWrappedToolCall(e.obj, helperTools)
+    if (inner) return { tool: inner.tool, hasOuterTransform: inner.hasOuterTransform }
+  }
+  if (e.type === "Call" && e.callee.type === "Member" && !e.callee.computed) {
+    const prop = e.callee.prop
+    const inner = detectWrappedToolCall(e.callee.obj, helperTools)
+    if (inner) {
+      const transparent = prop === "catch" || prop === "finally" || prop === "trim"
+      return { tool: inner.tool, hasOuterTransform: inner.hasOuterTransform || !transparent }
+    }
+  }
+  // Outer wrapper call: `JSON.parse(await tools.read(...))`, `String(await tools.read(...))`
+  if (e.type === "Call" && e.args.length >= 1) {
+    const inner = detectWrappedToolCall(e.args[0], helperTools)
+    if (inner) return { tool: inner.tool, hasOuterTransform: true }
+  }
+  // Fallback default: `(await tools.read(...).catch(() => "")) || ""`
+  if (e.type === "Binary" && (e.op === "||" || e.op === "??")) {
+    const inner = detectWrappedToolCall(e.left, helperTools)
+    if (inner) return inner
+  }
   return null
 }
 
@@ -387,10 +432,14 @@ export function detectPromiseAll(expr: Expr): { kind: "array"; items: Expr[] } |
 }
 
 /** Find tool calls nested inside an arrow body or statement block */
-export function findNestedToolCalls(body: Expr | Stmt[]): { toolName: string; callExpr: Expr }[] {
-  const found: { toolName: string; callExpr: Expr }[] = []
+/** Find tool calls nested inside an arrow body or statement block (resolving helper wrappers too). */
+export function findNestedToolCalls(
+  body: Expr | Stmt[],
+  helperTools?: Map<string, string>,
+): { toolName: string; callExpr: Expr; viaHelper?: string }[] {
+  const found: { toolName: string; callExpr: Expr; viaHelper?: string }[] = []
   const walkExpr = (e: Expr) => {
-    const tc = detectToolCall(e)
+    const tc = detectToolCall(e, helperTools)
     if (tc) {
       found.push(tc)
       return
@@ -407,6 +456,7 @@ export function findNestedToolCalls(body: Expr | Stmt[]): { toolName: string; ca
         break
       case "Member":
         walkExpr(e.obj)
+        if (e.computed && e.propExpr) walkExpr(e.propExpr)
         break
       case "Arr":
         e.elems.forEach(walkExpr)
@@ -424,6 +474,10 @@ export function findNestedToolCalls(body: Expr | Stmt[]): { toolName: string; ca
         walkExpr(e.cons)
         walkExpr(e.alt)
         break
+      case "Arrow":
+        if (Array.isArray(e.body)) walkStmts(e.body)
+        else walkExpr(e.body)
+        break
     }
   }
   const walkStmts = (ss: Stmt[]) => {
@@ -435,15 +489,92 @@ export function findNestedToolCalls(body: Expr | Stmt[]): { toolName: string; ca
         walkExpr(s.test)
         walkStmts(s.cons)
         if (s.alt) walkStmts(s.alt)
+      } else if (s.type === "ForOf" || s.type === "For" || s.type === "While") {
+        walkStmts(s.body)
       } else if (s.type === "Block") walkStmts(s.body)
       else if (s.type === "Try") {
         walkStmts(s.block)
         if (s.handler) walkStmts(s.handler)
+        if (s.finalizer) walkStmts(s.finalizer)
       }
     }
   }
   if (Array.isArray(body)) walkStmts(body)
   else walkExpr(body)
   return found
+}
+
+/** Collect top-level helper function names, tool-wrapping helpers (up to 2 hops), and literal string constants. */
+export function collectHelpersAndConsts(stmts: Stmt[], code: string) {
+  const helperFns = new Set<string>()
+  const helperTools = new Map<string, string>()
+  const constStrings = new Map<string, string>()
+  const helperDefs: Array<{ name: string; body: Expr | Stmt[] }> = []
+
+  for (const s of stmts) {
+    if (s.type === "FuncDecl") {
+      helperFns.add(s.name)
+      helperDefs.push({ name: s.name, body: s.body })
+    } else if (s.type === "VarDecl") {
+      for (const d of s.decls) {
+        if (d.pat.type === "Id" && d.init?.type === "Arrow") {
+          helperFns.add(d.pat.name)
+          helperDefs.push({ name: d.pat.name, body: d.init.body })
+        } else if (d.pat.type === "Id" && d.init && (d.init.type === "Lit" || d.init.type === "Tpl")) {
+          const lits = extractStringLiterals(code.slice(d.init.start, d.init.end))
+          if (lits.length === 1 && lits[0].length > 0) constStrings.set(d.pat.name, lits[0])
+        }
+      }
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (const def of helperDefs) {
+      if (helperTools.has(def.name)) continue
+      const nested = findNestedToolCalls(def.body, helperTools)
+      if (nested.length > 0) helperTools.set(def.name, nested[0].toolName)
+    }
+  }
+  return { helperFns, helperTools, constStrings }
+}
+
+/** Scan a loop body recursively to collect upstream read vars and outer mutated arrays/objects. */
+export function scanLoopBodyVars(
+  body: Stmt[],
+  env: Map<string, string>,
+  staticConsts: Set<string>,
+  loopVars: Set<string>,
+  mutatedOuter: Set<string>,
+) {
+  for (const st of body) {
+    if (st.type === "ExprStmt") {
+      const e = st.expr
+      if (e.type === "Assign") {
+        let root: Expr = e.left
+        while (root.type === "Member") root = root.obj
+        if (root.type === "Id" && (env.has(root.name) || staticConsts.has(root.name))) mutatedOuter.add(root.name)
+        collectFreeVars(e.right, env).forEach((v) => loopVars.add(v))
+      } else if (e.type === "Call" && e.callee.type === "Member" && e.callee.prop === "push" && e.callee.obj.type === "Id") {
+        mutatedOuter.add(e.callee.obj.name)
+        e.args.forEach((a) => collectFreeVars(a, env).forEach((v) => loopVars.add(v)))
+      } else {
+        collectFreeVars(e, env).forEach((v) => loopVars.add(v))
+      }
+    } else if (st.type === "VarDecl") {
+      st.decls.forEach((d) => d.init && collectFreeVars(d.init, env).forEach((v) => loopVars.add(v)))
+    } else if (st.type === "If") {
+      collectFreeVars(st.test, env).forEach((v) => loopVars.add(v))
+      scanLoopBodyVars(st.cons, env, staticConsts, loopVars, mutatedOuter)
+      if (st.alt) scanLoopBodyVars(st.alt, env, staticConsts, loopVars, mutatedOuter)
+    } else if (st.type === "ForOf" || st.type === "For" || st.type === "While") {
+      if (st.type === "ForOf") collectFreeVars(st.right, env).forEach((v) => loopVars.add(v))
+      else if (st.test) collectFreeVars(st.test, env).forEach((v) => loopVars.add(v))
+      scanLoopBodyVars(st.body, env, staticConsts, loopVars, mutatedOuter)
+    } else if (st.type === "Try") {
+      scanLoopBodyVars(st.block, env, staticConsts, loopVars, mutatedOuter)
+      if (st.handler) scanLoopBodyVars(st.handler, env, staticConsts, loopVars, mutatedOuter)
+    } else if (st.type === "Block") {
+      scanLoopBodyVars(st.body, env, staticConsts, loopVars, mutatedOuter)
+    }
+  }
 }
 
