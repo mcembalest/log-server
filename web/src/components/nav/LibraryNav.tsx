@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fileUrl, openFile } from "@/lib/files"
 import { hashOf, LIBRARY, modals, openModal, useModals } from "@/lib/modals"
-import { closeRefState, finished, isRefFile, parseRefOpen, progress, REF_OPEN, refreshPlaces, shouldAutoReopen, tracked, type Place, type RefOpen } from "@/lib/reading"
+import { closeRefState, finished, isRefFile, parseRefOpen, progress, REF_OPEN, refreshPlaces, shouldAutoReopen, stripLibraryPrefix, tracked, type Place, type RefOpen } from "@/lib/reading"
 import { getView, refreshView, setView, useView } from "@/lib/view"
 import { OWNER } from "@/components/nav/flag"
 import { ago, Fade, PeekCard, PeekTrigger, useHead } from "@/components/nav/Peek"
@@ -86,7 +86,7 @@ export default function LibraryNav({ onClose }: { onClose: () => void }) {
         title={i.title}
         serif={paper(i)}
         live={!path && !!by}
-        meta={path ? i.path.replace(/^~\/Ref(?:erence)?\//, "") : by ? <>{by}{where && ` · ${where}`}</> : [byline(i), where].filter(Boolean).join(" · ")}
+        meta={path ? stripLibraryPrefix(i.path) : by ? <>{by}{where && ` · ${where}`}</> : [byline(i), where].filter(Boolean).join(" · ")}
         onOpen={() => open(i)}
         wrap={(r) => (
           <PeekTrigger title={i.title} peek={() => <LibraryPeek item={i} place={p} />} onOpen={() => open(i)}>

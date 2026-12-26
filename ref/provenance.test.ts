@@ -219,3 +219,45 @@ test("makeRefTrace resolves Library files under userHome even when dbPath lives 
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test("provenance supports ~/.log-server/library as primary dir and resolves legacy ~/Ref paths via alias", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "prov-libhome-"));
+	try {
+		const userHome = join(dir, "user");
+		const stateDir = join(userHome, ".log-server");
+		const libDir = join(stateDir, "library");
+		mkdirSync(join(libDir, "reading"), { recursive: true });
+		writeFileSync(join(libDir, "reading", "shannon-1948.md"), "# Communication\n");
+
+		const dbPath = join(stateDir, "log.sqlite");
+		const db = new DatabaseSync(dbPath);
+		db.close();
+
+		const handler = makeProvenance({
+			dbPath,
+			userHome,
+			refDir: libDir,
+			allowedRoots: [stateDir, libDir],
+			artifacts: () => [],
+			readArtifact: async () => undefined,
+			mentions: async () => [],
+			allTodos: async () => [],
+		});
+
+		await serve(handler, async (get) => {
+			const r1 = await get("~/.log-server/library/reading/shannon-1948.md", "/api/library/provenance");
+			assert.equal(r1.status, 200);
+			const b1 = (await r1.json()) as RefProvenance;
+			assert.equal(b1.path, "~/.log-server/library/reading/shannon-1948.md");
+			assert.ok(b1.file && b1.file.size === 16);
+
+			const r2 = await get("~/Ref/reading/shannon-1948.md", "/api/library/provenance");
+			assert.equal(r2.status, 200);
+			const b2 = (await r2.json()) as RefProvenance;
+			assert.equal(b2.path, "~/.log-server/library/reading/shannon-1948.md");
+			assert.deepEqual(b2.file, b1.file);
+		});
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});

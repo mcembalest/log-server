@@ -36,4 +36,4 @@ export const dayStartMs = (day: string): number => {
 	return guess + off(guess + off(guess));
 };
 // The view's copy, put into index.html as window.__log before the app runs.
-export const instanceScript = () => `<script>window.__log=${JSON.stringify({ organs: ORGANS, tz: TZ, places: { ref: tilde("ref"), artifacts: tilde("artifacts") } })}</script>`;
+export const instanceScript = () => `<script>window.__log=${JSON.stringify({ organs: ORGANS, tz: TZ, places: { library: tilde("library"), ref: tilde("library"), artifacts: tilde("artifacts") } })}</script>`;

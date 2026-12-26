@@ -13,6 +13,7 @@ import { Sender } from "@/components/Prose"
 import { useArtifacts } from "@/components/ArtifactCard"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useMobile } from "@/lib/mobile"
+import { stripLibraryPrefix } from "@/lib/reading"
 import { cn } from "@/lib/utils"
 
 export function Split({ thread, label, children }: { thread: ReactNode; label: string; children: ReactNode }) {
@@ -48,7 +49,7 @@ export function Split({ thread, label, children }: { thread: ReactNode; label: s
 // The ways a message may name a file: the path as written, without ~/, under its organ's root, or its distinctive stem.
 const names = (path: string) => {
   const bare = path.replace(/^~\//, "")
-  const rel = path.replace(/^~\/Ref\//, "").replace(/^memory:/, "")
+  const rel = stripLibraryPrefix(path).replace(/^memory:/, "")
   const stem = rel.split("/").pop()!.replace(/\.[^.]+$/, "")
   return [path, bare, rel, ...(stem.length >= 12 ? [stem] : [])]
 }

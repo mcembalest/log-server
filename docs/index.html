@@ -749,7 +749,7 @@ blockquote.lead {
  <a href="#architecture">Architecture</a>
  <a href="#codemode">Code Mode<span>Wiring diagrams and examples</span></a>
  <a href="#models">Models and workers</a>
- <a href="#config-reference">Configuration <span>102 settings</span></a>
+ <a href="#config-reference">Configuration <span>103 settings</span></a>
  <a href="#module-reference">Module reference <span>107 modules</span></a>
  </div>
  <footer>
@@ -906,7 +906,7 @@ return { s1: s1.answers.keep.choice, s2: s2.text, model: s2.model };</code></pre
 <section id="config-reference" data-file="server/config.ts" hidden>
  <div class="eyebrow">Configuration</div><h1 tabindex="-1">Configuration reference</h1>
 
- <p class="lead"><code>config.json</code> · 102 settings</p>
+ <p class="lead"><code>config.json</code> · 103 settings</p>
  <h2 id="manage"><a href="#manage">Manage versions</a></h2>
  <div class="snippet"><div>Terminal<button type="button" data-copy>Copy</button></div><pre><code>bun server/config.ts export &gt; my.json
 bun server/config.ts apply my.json</code></pre></div>
@@ -1496,9 +1496,15 @@ bun server/config.ts apply my.json</code></pre></div>
 
    </article>
 <article>
+   <h2 id="places.library"><a href="#places.library">places.library</a></h2>
+   <p>Relative to ~: reading material, docs and library files (default .log-server/library; falls back to ~/Ref if present before migration).</p>
+   <div class="meta">Type <code>text</code> Default <code>&quot;.log-server/library&quot;</code> · Restart required</div>
+
+   </article>
+<article>
    <h2 id="places.ref"><a href="#places.ref">places.ref</a></h2>
-   <p>Relative to ~: reading material and software docs (default Ref; avoid ~/Library on macOS).</p>
-   <div class="meta">Type <code>text</code> Default <code>&quot;Ref&quot;</code> · Restart required</div>
+   <p>Optional legacy override for the Library folder (prefer places.library).</p>
+   <div class="meta">Type <code>text</code> Default <code>&quot;&quot;</code> · Restart required</div>
 
    </article>
 <article>
@@ -1817,7 +1823,7 @@ an alias here rather than a symlink on disk. Paths are relative to $HOME.
   aliases  old paths (relative to $HOME) that still name it
   root     the file viewer may open files under it (files.ts)
   backup   the key of its bundle in backup.ts when it is a git repo it bundles (the key stays [a-z]+: prune groups by it)</p>
-  <details><summary>Exports (13)</summary><code>PlaceDef</code> <code>PlaceKey</code> <code>PLACES</code> <code>tilde</code> <code>placed</code> <code>placePath</code> <code>roots</code> <code>repos</code> <code>LABELS</code> <code>LabelKind</code> <code>loadedLabel</code> <code>celCwd</code> <code>worktreeRoot</code></details>
+  <details><summary>Exports (15)</summary><code>PlaceDef</code> <code>PlaceKey</code> <code>resolveLibraryRel</code> <code>PLACES</code> <code>tilde</code> <code>placed</code> <code>resolvePlaceAlias</code> <code>placePath</code> <code>roots</code> <code>repos</code> <code>LABELS</code> <code>LabelKind</code> <code>loadedLabel</code> <code>celCwd</code> <code>worktreeRoot</code></details>
   <a class="source" href="https://github.com/mcembalest/log/blob/main/server/places.ts">View source ↗</a></article>
 <article>
   <h2 id="server/plugins.ts"><a href="#server/plugins.ts">server/plugins.ts</a></h2>
