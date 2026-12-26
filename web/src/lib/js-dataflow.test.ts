@@ -3,6 +3,8 @@ import assert from "node:assert/strict"
 import type { CodemodeCall } from "@/components/CodemodeBox"
 import { buildJsDataflow } from "@/lib/js-dataflow"
 import { layoutCircuit } from "@/lib/dataflow-layout"
+import { parseBashSubcircuit } from "@/lib/bash-subcircuit"
+import { parseShowHint } from "@/lib/show-hint"
 
 const mkCall = (id: number, name: string, args: string, extra?: Partial<CodemodeCall>): CodemodeCall => ({
   id,
@@ -177,4 +179,82 @@ return "ok";
       assert.ok(!wire.d.includes("NaN") && !wire.d.includes("Infinity"))
     }
   }
+})
+
+test("parseShowHint always honors @show: none / neither without heuristic overrides", () => {
+  const withLoop = `// @show: none
+const res = await tools.bash({ command: \`bun -e 'for (const x of [1,2]) console.log(x)'\` });
+return res;`
+  assert.deepEqual(parseShowHint(withLoop), { script: false, diagram: false })
+
+  const withSys1 = `// @show: none
+const out = await models.classify(m, { state: {}, questions: {} });
+return out;`
+  assert.deepEqual(parseShowHint(withSys1), { script: false, diagram: false })
+
+  assert.deepEqual(parseShowHint(`// @options: {"show": "none"}\nfor (let i=0;i<3;i++){}`), { script: false, diagram: false })
+  assert.deepEqual(parseShowHint(`// @show: diagram\nreturn 1;`), { script: false, diagram: true })
+  assert.deepEqual(parseShowHint(`// @show: code\nreturn 1;`), { script: true, diagram: false })
+  assert.deepEqual(parseShowHint(`// @show: both\nreturn 1;`), { script: true, diagram: true })
+  assert.equal(parseShowHint(`const s = "// @show: none";\nreturn s;`), undefined)
+})
+
+test("unpacks nested bun -e TypeScript / JS + embedded SQL inside tools.bash into multi-stage subcircuits", () => {
+  const bunScript = `
+~/.bun/bin/bun -e '
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const ROOT: string = "/Users/demo/Code/log";
+const DIRS: string[] = ["server", "workers", "harness", "artifacts"];
+const files: string[] = [];
+const walk = (d: string): void => {
+  for (const name of readdirSync(d)) {
+    const p = join(d, name);
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      walk(p);
+    } else if (/\\.ts$/.test(name)) {
+      files.push(p);
+    }
+  }
+};
+for (const d of DIRS) {
+  walk(join(ROOT, d));
+}
+const hits: string[] = [];
+for (const f of files) {
+  const txt = readFileSync(f, "utf8");
+  const lines = txt.split("\\n");
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^const\\s+([A-Z_]+)\\s*=\\s*(\\d+)/.exec(lines[i]);
+    if (m) hits.push(m[1]);
+  }
+}
+console.log(JSON.stringify({ count: hits.length }));
+'
+`
+  const stages = parseBashSubcircuit(bunScript)
+  assert.ok(stages && stages.length >= 6, `expected rich nested JS/TS stages, got ${stages?.length ?? 0}`)
+  assert.ok(stages.some((s) => s.kind === "loop" && s.staticIterations === 4), "for (const d of DIRS) should carry staticIterations=4")
+  assert.ok(stages.some((s) => s.opLabel === "walk" && s.opClass === "fn"), "helper walk() should unpack inside loop")
+  assert.ok(stages.some((s) => s.opLabel === "readdir"), "readdirSync inside walk should unpack")
+  assert.ok(stages.some((s) => s.opLabel === "readFile"), "readFileSync inside file loop should unpack")
+  assert.ok(stages.some((s) => s.opLabel === "exec" && s.opClass === "regex"), "regex .exec inside inner loop should unpack")
+  assert.ok(stages.some((s) => s.opLabel === "stdout"), "console.log should wire to stdout stage")
+
+  // Also verify embedded SQL inside `node -e` / `bun -e` unpacks a full SqlPlan
+  const sqlJs = `bun -e 'import { Database } from "bun:sqlite"; const db = new Database("log.sqlite"); const rows = db.prepare("SELECT id, kind FROM entries WHERE id > 10 LIMIT 5").all(); console.log(JSON.stringify(rows));'`
+  const sqlStages = parseBashSubcircuit(sqlJs)
+  assert.ok(sqlStages && sqlStages.some((s) => !!s.sqlPlan), "embedded SQL inside bun -e should produce a SqlPlan")
+
+  // Verify end-to-end buildJsDataflow + layoutCircuit on a codemode block wrapping bun -e
+  const code = `// @show: none
+const res = await tools.bash({ command: \`${bunScript.replace(/\\/g, "\\\\").replace(/`/g, "\\`")}\` });
+return res.output;`
+  const g = buildJsDataflow(code, [mkCall(1, "bash", '{"command":"~/.bun/bin/bun -e ..."}')])
+  assert.ok(g.nodes.length >= 7, `expected bash call to unpack nested TS subcircuit, got ${g.nodes.length} nodes`)
+  const layout = layoutCircuit(g, 560)
+  assert.equal(layout.placedNodes.length, g.nodes.length)
+  for (const w of layout.wires) assert.ok(!w.d.includes("NaN") && !w.d.includes("Infinity"))
 })

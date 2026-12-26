@@ -247,6 +247,7 @@ export type Expr = { start: number; end: number; line: number } & (
 )
 
 export type Stmt = { start: number; end: number; line: number } & (
+  | { type: "Import"; names: string[]; source: string }
   | { type: "VarDecl"; kind: string; decls: { pat: Pattern; init?: Expr }[] }
   | { type: "FuncDecl"; name: string; params: string[]; body: Stmt[] }
   | { type: "Return"; arg?: Expr }
@@ -314,6 +315,65 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
   }
   const semi = () => {
     while (match("punc", ";")) eat()
+  }
+
+  /** Skip a TypeScript type annotation (after `:` or `as`/`satisfies`), stopping cleanly at delimiters. */
+  const skipTypeExpr = (stopAtBrace = false) => {
+    let paren = 0
+    let brace = 0
+    let bracket = 0
+    let angle = 0
+    const startLine = peek().line
+    while (!match("eof")) {
+      const tok = peek()
+      if (paren === 0 && brace === 0 && bracket === 0 && angle === 0) {
+        if (tok.kind === "punc" && (tok.val === "=" || tok.val === "," || tok.val === ";" || tok.val === ")" || tok.val === "]" || tok.val === "=>" || (stopAtBrace && tok.val === "{"))) {
+          break
+        }
+        // Statement boundary on a new line when not continuing an operator
+        if (tok.line > startLine && tok.kind === "id" && /^(const|let|var|for|while|if|return|function|async|try|import|export|interface|type)$/.test(tok.val)) {
+          break
+        }
+      }
+      if (tok.kind === "punc") {
+        if (tok.val === "(") paren++
+        else if (tok.val === ")" && paren > 0) paren--
+        else if (tok.val === "{") brace++
+        else if (tok.val === "}" && brace > 0) brace--
+        else if (tok.val === "[") bracket++
+        else if (tok.val === "]" && bracket > 0) bracket--
+        else if (tok.val === "<") angle++
+        else if (tok.val === ">" && angle > 0) angle--
+      }
+      eat()
+    }
+  }
+
+  /** Skip an optional TypeScript generic argument list `<T, U>` before `(` in a call or `new`. */
+  const trySkipTypeArgs = (): boolean => {
+    if (!match("punc", "<")) return false
+    const save = pos
+    let depth = 0
+    while (!match("eof")) {
+      const tok = peek()
+      if (tok.kind === "punc" && tok.val === "<") depth++
+      else if (tok.kind === "punc" && tok.val === ">") {
+        depth--
+        eat()
+        if (depth === 0) {
+          if (match("punc", "(")) return true
+          pos = save
+          return false
+        }
+        continue
+      } else if (tok.kind === "punc" && (tok.val === ";" || tok.val === "=" || tok.val === "=>" || tok.val === ")")) {
+        pos = save
+        return false
+      }
+      eat()
+    }
+    pos = save
+    return false
   }
 
   const parsePattern = (): Pattern => {
@@ -397,11 +457,97 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
     const t = peek()
     if (t.kind === "eof") return null
 
+    // ESM import: `import { a, b } from "mod"` / `import x from "mod"` / `import "mod"`
+    if (t.kind === "id" && t.val === "import" && !(peek(1).kind === "punc" && peek(1).val === "(")) {
+      eat()
+      if (match("id", "type")) eat()
+      const names: string[] = []
+      let source = ""
+      if (match("str")) {
+        source = eat().val.replace(/^['"]|['"]$/g, "")
+      } else {
+        while (!match("eof") && !match("punc", ";")) {
+          if (match("id", "from")) {
+            eat()
+            if (match("str")) source = eat().val.replace(/^['"]|['"]$/g, "")
+            break
+          }
+          if (match("punc", "{")) {
+            eat()
+            while (!match("punc", "}") && !match("eof")) {
+              if (match("id", "type")) eat()
+              if (match("id")) {
+                let name = eat().val
+                if (match("id", "as")) {
+                  eat()
+                  if (match("id")) name = eat().val
+                }
+                names.push(name)
+              } else {
+                eat()
+              }
+              expectPunc(",")
+            }
+            expectPunc("}")
+          } else if (match("punc", "*")) {
+            eat()
+            if (match("id", "as")) {
+              eat()
+              if (match("id")) names.push(eat().val)
+            }
+          } else if (match("id")) {
+            names.push(eat().val)
+          } else {
+            eat()
+          }
+          expectPunc(",")
+        }
+      }
+      semi()
+      return { type: "Import", names, source, start: t.start, end: peek(-1).end, line: t.line }
+    }
+
+    // TypeScript `interface Foo { ... }` / `type Foo = ...;` declarations (non-runtime)
+    if (t.kind === "id" && t.val === "interface" && peek(1).kind === "id") {
+      eat()
+      while (!match("eof") && !match("punc", "{")) eat()
+      if (match("punc", "{")) {
+        let depth = 0
+        while (!match("eof")) {
+          if (match("punc", "{")) depth++
+          else if (match("punc", "}")) {
+            depth--
+            eat()
+            if (depth === 0) break
+            continue
+          }
+          eat()
+        }
+      }
+      semi()
+      return null
+    }
+    if (t.kind === "id" && t.val === "type" && peek(1).kind === "id" && (peek(2).val === "=" || peek(2).val === "<")) {
+      eat()
+      while (!match("eof") && !match("punc", "=")) eat()
+      if (expectPunc("=")) skipTypeExpr(false)
+      semi()
+      return null
+    }
+
+    // ESM `export` prefix: unwrap `export const ...` / `export function ...` / `export default ...`
+    if (t.kind === "id" && t.val === "export") {
+      eat()
+      if (match("id", "default")) eat()
+      return parseStmt()
+    }
+
     if (t.kind === "id" && (t.val === "const" || t.val === "let" || t.val === "var")) {
       const kind = eat().val
       const decls: { pat: Pattern; init?: Expr }[] = []
       do {
         const pat = parsePattern()
+        if (expectPunc(":")) skipTypeExpr(false)
         let init: Expr | undefined
         if (match("punc", "=")) {
           eat()
@@ -418,11 +564,16 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
       eat() // function
       if (match("punc", "*")) eat()
       const name = match("id") ? eat().val : "anon"
+      trySkipTypeArgs()
       const params: string[] = []
       if (expectPunc("(")) {
         while (!match("punc", ")") && !match("eof")) {
           if (match("punc", "...")) eat()
           collectPatNames(parsePattern(), params)
+          if (expectPunc("?")) {
+            // optional param
+          }
+          if (expectPunc(":")) skipTypeExpr(false)
           if (match("punc", "=")) {
             eat()
             parseAssign()
@@ -431,6 +582,7 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
         }
         expectPunc(")")
       }
+      if (expectPunc(":")) skipTypeExpr(true)
       const body = parseBlockOrStmt()
       return { type: "FuncDecl", name, params, body, start: t.start, end: peek(-1).end, line: t.line }
     }
@@ -573,10 +725,25 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
         else if (toks[scan].kind === "punc" && toks[scan].val === ")") depth--
         scan++
       }
+      // Allow optional TypeScript return type between `)` and `=>`: `(x: string): number => ...`
+      if (scan < toks.length && toks[scan].kind === "punc" && toks[scan].val === ":") {
+        scan++
+        let td = 0
+        while (scan < toks.length) {
+          const st = toks[scan]
+          if (td === 0 && st.kind === "punc" && st.val === "=>") break
+          if (td === 0 && st.kind === "punc" && (st.val === ";" || st.val === "{")) break
+          if (st.kind === "punc" && (st.val === "(" || st.val === "{" || st.val === "[" || st.val === "<")) td++
+          else if (st.kind === "punc" && (st.val === ")" || st.val === "}" || st.val === "]" || st.val === ">") && td > 0) td--
+          scan++
+        }
+      }
       if (scan < toks.length && toks[scan].kind === "punc" && toks[scan].val === "=>") {
         while (!match("punc", ")") && !match("eof")) {
           if (match("punc", "...")) eat()
           collectPatNames(parsePattern(), params)
+          expectPunc("?")
+          if (expectPunc(":")) skipTypeExpr(false)
           if (match("punc", "=")) {
             eat()
             parseAssign()
@@ -584,6 +751,7 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
           expectPunc(",")
         }
         expectPunc(")")
+        if (expectPunc(":")) skipTypeExpr(false)
         eat() // =>
         const body = match("punc", "{") ? parseBlockOrStmt() : parseAssign()
         return { type: "Arrow", params, body, isAsync, start: t.start, end: peek(-1).end, line: t.line }
@@ -754,9 +922,16 @@ export function parseScript(src: string): { stmts: Stmt[]; ok: boolean } {
         eat()
         const args = parseArgList()
         e = { type: "Call", callee: e, args, start: e.start, end: peek(-1).end, line: e.line }
+      } else if (trySkipTypeArgs()) {
+        eat() // (
+        const args = parseArgList()
+        e = { type: "Call", callee: e, args, start: e.start, end: peek(-1).end, line: e.line }
       } else if (match("tpl")) {
         const tpl = parsePrimary()
         e = { type: "Call", callee: e, args: [tpl], start: e.start, end: tpl.end, line: e.line }
+      } else if (match("id", "as") || match("id", "satisfies")) {
+        eat()
+        skipTypeExpr(false)
       } else if (match("punc", "++") || match("punc", "--")) {
         const op = eat().val
         e = { type: "Unary", op, arg: e, start: e.start, end: peek(-1).end, line: e.line }
