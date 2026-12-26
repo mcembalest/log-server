@@ -103,6 +103,7 @@ export const SCHEMA = {
 
 	"workers.model": { group: "workers", type: "choice", default: "sonnet", options: JOB_MODELS, pick: "workers", label: "Model", help: "What a job runs on when it doesn't name a model." },
 	"workers.account": { group: "workers", type: "choice", default: "ap", options: ACCOUNT, pick: "workers", label: "Account", help: "Whose account pays for jobs (AP or Personal)." },
+	"workers.strategy": { group: "workers", type: "text", default: "Coordinate Opus workers for bounded parallel/deep work; compose dual-RLM circuits (code + Sys1 + Opus) for max leverage per token & second.", label: "Worker strategy", help: "Compact strategy shown live to every thread so you can control how workers are deployed." },
 
 	"nightly.on": { group: "nightly", type: "switch", default: true, label: "Run every night", help: "Off, nothing starts until you turn it on again." },
 	"nightly.time": { group: "nightly", type: "time", default: "23:30", label: "Start at", help: "The mini's time. Changing it to a time already past today starts tonight's run now if it hasn't run." },
