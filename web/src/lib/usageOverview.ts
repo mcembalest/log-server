@@ -202,6 +202,70 @@ export type ReactionRow = {
   reaction: string
 }
 
+export type BalanceThreadRow = {
+  id: number
+  title: string
+  turns: number
+  wakeSharePct: number
+  thirdTurns: number
+  thirdSharePct: number
+  midTurnSteers: number
+  thirdSteers: number
+  fyiSteers: number
+  maxSteers: number
+  totalInterruptions: number
+  copyTurns: number
+  copyQuietPct: number
+  copyUsd: number
+  quietTurns: number
+  quietUsd: number
+  avgFirstCtx: number
+  usd: number
+  usdSharePct: number
+}
+
+export type BalanceHistoryDay = {
+  day: string
+  turns: number
+  thirdTurns: number
+  thirdSharePct: number
+  midTurnSteers: number
+  thirdSteers: number
+  fyiSteers: number
+  totalInterruptions: number
+  copyTurns: number
+  quietTurns: number
+  usd: number
+  thirdUsd: number
+  topHubId: number | null
+  topHubTitle: string | null
+  topHubTurns: number
+  topHubSharePct: number
+}
+
+export type TrafficBalance = {
+  windowDays: number
+  totals: {
+    turns: number
+    thirdTurns: number
+    thirdSharePct: number
+    midTurnSteers: number
+    thirdSteers: number
+    fyiSteers: number
+    maxSteers: number
+    totalInterruptions: number
+    copyTurns: number
+    copyQuietTurns: number
+    copyQuietPct: number
+    copyUsd: number
+    quietTurns: number
+    quietUsd: number
+    topNonMainHub: { id: number; title: string; thirdTurns: number; thirdSharePct: number } | null
+  }
+  threads: BalanceThreadRow[]
+  history: BalanceHistoryDay[]
+}
+
 export type Overview = {
   at: number
   day: string
@@ -249,6 +313,7 @@ export type Overview = {
       coldCount: number
     }
     threads: ThreadRow[]
+    balance?: TrafficBalance
     decisions: {
       recall: { runs: number; filtered: number; poolTotal: number; keptTotal: number; avgClsMs: number; cost: number }
       mail: { total: number; deferred: number; delivered: number; cost: number }

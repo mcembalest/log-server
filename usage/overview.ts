@@ -26,6 +26,7 @@ const hitRate = (t: Tok) => {
 	const denom = t.input + t.cacheRead + t.cacheWrite;
 	return denom > 0 ? t.cacheRead / denom : 0;
 };
+const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
@@ -162,12 +163,90 @@ type CallRow = {
 	costTotal: number;
 };
 
-const queryCallsSince = (db: DatabaseSync, minId: number, from: number, to: number): CallRow[] => {
+type TrafficBalance = {
+	windowDays: number;
+	totals: {
+		turns: number;
+		thirdTurns: number;
+		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		totalInterruptions: number;
+		copyTurns: number;
+		copyQuietTurns: number;
+		copyQuietPct: number;
+		copyUsd: number;
+		quietTurns: number;
+		quietUsd: number;
+		topNonMainHub: { id: number; title: string; thirdTurns: number; thirdSharePct: number } | null;
+	};
+	threads: Array<{
+		id: number;
+		title: string;
+		turns: number;
+		wakeSharePct: number;
+		thirdTurns: number;
+		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		totalInterruptions: number;
+		copyTurns: number;
+		copyQuietPct: number;
+		copyUsd: number;
+		quietTurns: number;
+		quietUsd: number;
+		avgFirstCtx: number;
+		usd: number;
+		usdSharePct: number;
+	}>;
+	history: Array<{
+		day: string;
+		turns: number;
+		thirdTurns: number;
+		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		totalInterruptions: number;
+		copyTurns: number;
+		quietTurns: number;
+		usd: number;
+		thirdUsd: number;
+		topHubId: number | null;
+		topHubTitle: string | null;
+		topHubTurns: number;
+		topHubSharePct: number;
+	}>;
+};
+
+// Single indexed SQL pass returning both model calls for cost/cache anatomy and 7-day traffic balance / daily hub history.
+const queryEntriesSince = (
+	db: DatabaseSync,
+	minId: number,
+	from: number,
+	to: number,
+	weekFrom: number,
+	now: number,
+	titles: Map<number, string>,
+): { calls: CallRow[]; balance: TrafficBalance } => {
 	const rows = db
 		.prepare(
 			`SELECT
+				id,
 				conversation_id cid,
-				json_extract(record, '$.model[0].timestamp') ts,
+				json_extract(record, '$.kind') kind,
+				coalesce(json_extract(record, '$.model[0].timestamp'), json_extract(record, '$.data.at')) ts,
+				json_extract(record, '$.data.by') by_who,
+				json_extract(record, '$.data.how') how_field,
+				json_extract(record, '$.data.kind') msg_kind,
+				coalesce(json_extract(record, '$.data.steer'), 0) steer_flag,
+				json_extract(record, '$.byTaskId') by_task,
+				json_extract(record, '$.model[0].stopReason') stop_reason,
+				substr(coalesce(json_extract(record, '$.data.text'), ''), 1, 24) head,
 				coalesce(json_extract(record, '$.model[0].provider'), '') provider,
 				coalesce(json_extract(record, '$.model[0].model'), '') model,
 				coalesce(json_extract(record, '$.model[0].usage.input'), 0) input,
@@ -178,30 +257,325 @@ const queryCallsSince = (db: DatabaseSync, minId: number, from: number, to: numb
 				coalesce(json_extract(record, '$.model[0].usage.cost.output'), 0) costOut,
 				coalesce(json_extract(record, '$.model[0].usage.cost.cacheRead'), 0) costCR,
 				coalesce(json_extract(record, '$.model[0].usage.cost.cacheWrite'), 0) costCW,
-				coalesce(json_extract(record, '$.model[0].usage.cost.total'), 0) costTotal
+				json_extract(record, '$.model[0].usage.cost.total') costTotal,
+				case when json_extract(record, '$.kind') = 'pi.assistant' and coalesce(json_extract(record, '$.model[0].stopReason'), '') != 'toolUse' then
+					(select group_concat(json_extract(v.value, '$.text'), '') from json_each(json_extract(record, '$.model[0].content')) v where json_extract(v.value, '$.type') = 'text') end txt
 			FROM entries
 			WHERE id >= ?
-				AND json_extract(record, '$.kind') = 'pi.assistant'
-				AND json_extract(record, '$.model[0].timestamp') >= ?
-				AND json_extract(record, '$.model[0].timestamp') < ?
-			ORDER BY conversation_id, ts`,
+				AND json_extract(record, '$.kind') IN ('pi.assistant', 'pi.tool-result', 'log.user', 'log.third', 'log.event')
+			ORDER BY id`,
 		)
-		.all(minId, from, to) as any[];
-	return rows.map((r) => ({
-		cid: Number(r.cid),
-		ts: Number(r.ts),
-		provider: String(r.provider),
-		model: String(r.model),
-		input: Number(r.input),
-		output: Number(r.output),
-		cacheRead: Number(r.cacheRead),
-		cacheWrite: Number(r.cacheWrite),
-		costIn: Number(r.costIn),
-		costOut: Number(r.costOut),
-		costCR: Number(r.costCR),
-		costCW: Number(r.costCW),
-		costTotal: Number(r.costTotal),
-	}));
+		.all(minId) as any[];
+
+	const calls: CallRow[] = [];
+	const curTrig = new Map<number, { id: number; cause: string; source: string }>();
+	const lastEv = new Map<number, { kind: string; stopReason: string }>();
+	const turns = new Map<string, { cid: number; cause: string; source: string; at: number; firstCtx: number; usd: number; lastTxt: string }>();
+	const steers: Array<{ cid: number; at: number; cause: string; isFyi: boolean }> = [];
+
+	for (const r of rows) {
+		const cid = Number(r.cid);
+		const kind = String(r.kind);
+		const ts = Number(r.ts ?? 0);
+		const prev = lastEv.get(cid);
+		const by = String(r.by_who ?? "");
+		const how = String(r.how_field ?? "");
+		const msgKind = String(r.msg_kind ?? "");
+		const isInput = kind === "log.user" || kind === "log.third" || kind === "log.event";
+		const isSteer =
+			isInput &&
+			r.by_task != null &&
+			(prev?.kind === "pi.tool-result" ||
+				(prev?.kind === "pi.assistant" && prev.stopReason === "toolUse") ||
+				(kind === "log.third" && (by === "mail" || how === "mail" || how === "steer" || Number(r.steer_flag) === 1)));
+
+		if (isSteer) {
+			if (ts >= weekFrom && ts <= now) {
+				const cause =
+					kind === "log.user"
+						? "max"
+						: kind === "log.event" || by.startsWith("Rexcel") || by.startsWith("Usage (flow)")
+							? "machine"
+							: "talk";
+				steers.push({ cid, at: ts, cause, isFyi: msgKind === "fyi" });
+			}
+		} else if (kind === "log.user") {
+			curTrig.set(cid, { id: Number(r.id), cause: "max", source: "max" });
+		} else if (kind === "log.event") {
+			const isWake = String(r.head ?? "").startsWith("[event · daily round]");
+			curTrig.set(cid, { id: Number(r.id), cause: isWake ? "wake" : "machine", source: isWake ? "wake" : "machine" });
+		} else if (kind === "log.third") {
+			if (by.startsWith("Rexcel") || by.startsWith("Usage (flow)")) {
+				curTrig.set(cid, { id: Number(r.id), cause: "machine", source: "machine" });
+			} else {
+				const head = String(r.head ?? "");
+				const source = head.startsWith("Copy:") ? "copy" : by === "mail" ? "mail-sweep" : by === "Something's wrong" ? "external" : "tell";
+				curTrig.set(cid, { id: Number(r.id), cause: "talk", source });
+			}
+		} else if (kind === "pi.assistant") {
+			const costTotal = Number(r.costTotal ?? 0);
+			if (ts >= from && ts < to) {
+				calls.push({
+					cid,
+					ts,
+					provider: String(r.provider),
+					model: String(r.model),
+					input: Number(r.input),
+					output: Number(r.output),
+					cacheRead: Number(r.cacheRead),
+					cacheWrite: Number(r.cacheWrite),
+					costIn: Number(r.costIn),
+					costOut: Number(r.costOut),
+					costCR: Number(r.costCR),
+					costCW: Number(r.costCW),
+					costTotal,
+				});
+			}
+			if (r.costTotal != null && ts >= weekFrom && ts <= now) {
+				const trig = curTrig.get(cid) ?? { id: 0, cause: "machine", source: "machine" };
+				const key = `${cid}:${trig.id}`;
+				let t = turns.get(key);
+				if (!t) {
+					t = { cid, cause: trig.cause, source: trig.source, at: ts, firstCtx: Number(r.input) + Number(r.cacheRead) + Number(r.cacheWrite), usd: 0, lastTxt: "" };
+					turns.set(key, t);
+				}
+				t.usd += costTotal;
+				if (typeof r.txt === "string") t.lastTxt = r.txt;
+			}
+		}
+		lastEv.set(cid, { kind, stopReason: String(r.stop_reason ?? "") });
+	}
+	calls.sort((a, b) => a.cid - b.cid || a.ts - b.ts);
+
+	// Aggregate 7-day fleet concentration, separate mid-turn steers, and daily hub trajectory.
+	type ThreadAgg = {
+		turns: number;
+		thirdTurns: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		copyTurns: number;
+		copyQuiet: number;
+		copyUsd: number;
+		quietTurns: number;
+		quietUsd: number;
+		ctxSum: number;
+		usd: number;
+	};
+	type DayAgg = {
+		turns: number;
+		thirdTurns: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		copyTurns: number;
+		quietTurns: number;
+		usd: number;
+		thirdUsd: number;
+		thirdByThread: Map<number, number>;
+	};
+	const blankThread = (): ThreadAgg => ({
+		turns: 0,
+		thirdTurns: 0,
+		midTurnSteers: 0,
+		thirdSteers: 0,
+		fyiSteers: 0,
+		maxSteers: 0,
+		copyTurns: 0,
+		copyQuiet: 0,
+		copyUsd: 0,
+		quietTurns: 0,
+		quietUsd: 0,
+		ctxSum: 0,
+		usd: 0,
+	});
+	const blankDay = (): DayAgg => ({
+		turns: 0,
+		thirdTurns: 0,
+		midTurnSteers: 0,
+		thirdSteers: 0,
+		fyiSteers: 0,
+		copyTurns: 0,
+		quietTurns: 0,
+		usd: 0,
+		thirdUsd: 0,
+		thirdByThread: new Map(),
+	});
+	const byThread = new Map<number, ThreadAgg>();
+	const byDay = new Map<string, DayAgg>();
+	let allTurns = 0,
+		allThird = 0,
+		allSteers = 0,
+		allThirdSteers = 0,
+		allFyiSteers = 0,
+		allMaxSteers = 0,
+		allCopy = 0,
+		allCopyQuiet = 0,
+		allCopyUsd = 0,
+		allQuiet = 0,
+		allQuietUsd = 0,
+		allUsd = 0;
+
+	for (const t of turns.values()) {
+		const isThird = t.cause === "talk";
+		const isCopy = t.source === "copy";
+		const isQuiet = t.lastTxt.trim() === "·";
+		allTurns++;
+		allUsd += t.usd;
+		if (isThird) allThird++;
+		if (isCopy) {
+			allCopy++;
+			allCopyUsd += t.usd;
+			if (isQuiet) allCopyQuiet++;
+		}
+		if (isQuiet) {
+			allQuiet++;
+			allQuietUsd += t.usd;
+		}
+		let tr = byThread.get(t.cid);
+		if (!tr) {
+			tr = blankThread();
+			byThread.set(t.cid, tr);
+		}
+		tr.turns++;
+		tr.ctxSum += t.firstCtx;
+		tr.usd += t.usd;
+		if (isThird) tr.thirdTurns++;
+		if (isCopy) {
+			tr.copyTurns++;
+			tr.copyUsd += t.usd;
+			if (isQuiet) tr.copyQuiet++;
+		}
+		if (isQuiet) {
+			tr.quietTurns++;
+			tr.quietUsd += t.usd;
+		}
+		const dayKey = localDay(t.at);
+		let dr = byDay.get(dayKey);
+		if (!dr) {
+			dr = blankDay();
+			byDay.set(dayKey, dr);
+		}
+		dr.turns++;
+		dr.usd += t.usd;
+		if (isThird) {
+			dr.thirdTurns++;
+			dr.thirdUsd += t.usd;
+			dr.thirdByThread.set(t.cid, (dr.thirdByThread.get(t.cid) ?? 0) + 1);
+		}
+		if (isCopy) dr.copyTurns++;
+		if (isQuiet) dr.quietTurns++;
+	}
+
+	for (const s of steers) {
+		allSteers++;
+		if (s.cause === "talk") allThirdSteers++;
+		if (s.cause === "max") allMaxSteers++;
+		if (s.isFyi) allFyiSteers++;
+		let tr = byThread.get(s.cid);
+		if (!tr) {
+			tr = blankThread();
+			byThread.set(s.cid, tr);
+		}
+		tr.midTurnSteers++;
+		if (s.cause === "talk") tr.thirdSteers++;
+		if (s.cause === "max") tr.maxSteers++;
+		if (s.isFyi) tr.fyiSteers++;
+		const dayKey = localDay(s.at);
+		let dr = byDay.get(dayKey);
+		if (!dr) {
+			dr = blankDay();
+			byDay.set(dayKey, dr);
+		}
+		dr.midTurnSteers++;
+		if (s.cause === "talk") dr.thirdSteers++;
+		if (s.isFyi) dr.fyiSteers++;
+	}
+
+	const threadRows = [...byThread.entries()]
+		.map(([id, r]) => ({
+			id,
+			title: titles.get(id) ?? `Thread ${id}`,
+			turns: r.turns,
+			wakeSharePct: allTurns > 0 ? round1((100 * r.turns) / allTurns) : 0,
+			thirdTurns: r.thirdTurns,
+			thirdSharePct: allThird > 0 ? round1((100 * r.thirdTurns) / allThird) : 0,
+			midTurnSteers: r.midTurnSteers,
+			thirdSteers: r.thirdSteers,
+			fyiSteers: r.fyiSteers,
+			maxSteers: r.maxSteers,
+			totalInterruptions: r.turns + r.midTurnSteers,
+			copyTurns: r.copyTurns,
+			copyQuietPct: r.copyTurns > 0 ? Math.round((100 * r.copyQuiet) / r.copyTurns) : 0,
+			copyUsd: round2(r.copyUsd),
+			quietTurns: r.quietTurns,
+			quietUsd: round2(r.quietUsd),
+			avgFirstCtx: r.turns > 0 ? Math.round(r.ctxSum / r.turns) : 0,
+			usd: round2(r.usd),
+			usdSharePct: allUsd > 0 ? round1((100 * r.usd) / allUsd) : 0,
+		}))
+		.sort((a, b) => b.thirdTurns - a.thirdTurns || b.midTurnSteers - a.midTurnSteers || b.usd - a.usd);
+
+	const topNonMain = threadRows.find((r) => r.id !== 1 && r.thirdTurns > 0) ?? null;
+	const history = [...byDay.entries()]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([day, d]) => {
+			let topId: number | null = null;
+			let topTurns = 0;
+			for (const [cid, n] of d.thirdByThread) {
+				if (n > topTurns || (n === topTurns && (topId == null || cid < topId))) {
+					topId = cid;
+					topTurns = n;
+				}
+			}
+			return {
+				day,
+				turns: d.turns,
+				thirdTurns: d.thirdTurns,
+				thirdSharePct: d.turns > 0 ? round1((100 * d.thirdTurns) / d.turns) : 0,
+				midTurnSteers: d.midTurnSteers,
+				thirdSteers: d.thirdSteers,
+				fyiSteers: d.fyiSteers,
+				totalInterruptions: d.turns + d.midTurnSteers,
+				copyTurns: d.copyTurns,
+				quietTurns: d.quietTurns,
+				usd: round2(d.usd),
+				thirdUsd: round2(d.thirdUsd),
+				topHubId: topId,
+				topHubTitle: topId != null ? titles.get(topId) ?? `Thread ${topId}` : null,
+				topHubTurns: topTurns,
+				topHubSharePct: d.thirdTurns > 0 ? round1((100 * topTurns) / d.thirdTurns) : 0,
+			};
+		});
+
+	return {
+		calls,
+		balance: {
+			windowDays: 7,
+			totals: {
+				turns: allTurns,
+				thirdTurns: allThird,
+				thirdSharePct: allTurns > 0 ? round1((100 * allThird) / allTurns) : 0,
+				midTurnSteers: allSteers,
+				thirdSteers: allThirdSteers,
+				fyiSteers: allFyiSteers,
+				maxSteers: allMaxSteers,
+				totalInterruptions: allTurns + allSteers,
+				copyTurns: allCopy,
+				copyQuietTurns: allCopyQuiet,
+				copyQuietPct: allCopy > 0 ? Math.round((100 * allCopyQuiet) / allCopy) : 0,
+				copyUsd: round2(allCopyUsd),
+				quietTurns: allQuiet,
+				quietUsd: round2(allQuietUsd),
+				topNonMainHub: topNonMain
+					? { id: topNonMain.id, title: topNonMain.title, thirdTurns: topNonMain.thirdTurns, thirdSharePct: topNonMain.thirdSharePct }
+					: null,
+			},
+			threads: threadRows.slice(0, 10),
+			history,
+		},
+	};
 };
 
 const queryCc = (db: DatabaseSync, from: number, to: number) => {
@@ -329,7 +703,9 @@ export function createOverview({ home, getQuota, getTree }: { home: string; getQ
 			const earliest = Math.min(prevFrom, weekFrom);
 			const latest = Math.max(to, now + 1000);
 			const startId = findStartId(db, earliest);
-			const allCalls = classifyCalls(queryCallsSince(db, startId, earliest, latest));
+			const scanned = queryEntriesSince(db, startId, earliest, latest, weekFrom, now, titles);
+			const allCalls = classifyCalls(scanned.calls);
+			const balance = scanned.balance;
 
 			const dayCalls = allCalls.filter((c) => c.ts >= from && c.ts < to);
 			const prevCalls = allCalls.filter((c) => c.ts >= prevFrom && c.ts < from);
@@ -510,8 +886,8 @@ export function createOverview({ home, getQuota, getTree }: { home: string; getQ
 				hb.calls += j.calls;
 				hb.geminiApi += j.cost;
 				hb.tokens += j.tokens.input + j.tokens.cacheRead + j.tokens.cacheWrite + j.tokens.output;
-				const crWeight = j.tokens.cacheRead * (isHelium ? 0.05 : 0.15);
-				const ioWeight = j.tokens.input * (isHelium ? 0.5 : 3) + j.tokens.output * (isHelium ? 3 : 15);
+				const crWeight = j.tokens.cacheRead * (isHelium ? 0.075 : 0.15);
+				const ioWeight = j.tokens.input * (isHelium ? 1.5 : 3) + j.tokens.output * (isHelium ? 7.5 : 15);
 				const totalWeight = crWeight + ioWeight;
 				const crShare = totalWeight > 0 ? crWeight / totalWeight : 0;
 				hb.cacheRead += j.cost * crShare;
@@ -698,6 +1074,7 @@ export function createOverview({ home, getQuota, getTree }: { home: string; getQ
 						coldCount: anatomy.coldCount,
 					},
 					threads: [...weekThreads.values()].sort((a, b) => b.usd - a.usd).slice(0, 12).map(formatThread),
+					balance,
 					decisions,
 					reactions,
 				},
