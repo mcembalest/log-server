@@ -270,3 +270,66 @@ test("opt-in tsidp v0.0.23 introspection profile validates [client_id, resource]
 		assert.equal(await verify("Bearer " + opaque), undefined, JSON.stringify(bad));
 	}
 });
+
+test("RFC 9207 exact iss and RFC 8707 canonical resource binding reject normalization/confusion variants in both strict and tsidp profiles", async () => {
+	const iat = Math.floor(Date.now() / 1000);
+	const opaque = "rfc_conformance_opaque_" + "c".repeat(24);
+	for (const profile of ["strict", "tsidp"] as const) {
+		const config = gatewayConfig.parse({
+			resource: "https://mcp-edge.example.ts.net/mcp",
+			issuer: "https://idp.example.ts.net",
+			introspection: {
+				endpoint: "https://idp.example.ts.net/introspect",
+				clientId: "rs-client",
+				clientSecret: "s".repeat(32),
+				profile,
+			},
+			listenPort: 5558,
+			backendPort: 5559,
+			grantsFile: "/example/grants.json",
+			clients: [{ app: "ro-app", clientId: "client-1", subject: "sub-1", localToken: "r".repeat(40) }],
+		});
+		let nextBody: unknown = {};
+		const verify = verifier(config, undefined, async () =>
+			new Response(JSON.stringify(nextBody), { status: 200, headers: { "content-type": "application/json" } }));
+		const base = {
+			active: true,
+			iss: config.issuer,
+			sub: "sub-1",
+			client_id: "client-1",
+			exp: iat + 300,
+			iat,
+			nbf: iat - 10,
+			aud: profile === "tsidp" ? ["client-1", config.resource] : config.resource,
+			scope: profile === "tsidp" ? "openid" : "log.read",
+		};
+		nextBody = base;
+		assert.equal((await verify("Bearer " + opaque))?.permitted, true, `baseline ${profile}`);
+
+		// RFC 9207 exact iss comparison (no trailing-slash or case normalization, no missing/array iss).
+		for (const badIss of [
+			"https://idp.example.ts.net/",
+			"https://IDP.example.ts.net",
+			"http://idp.example.ts.net",
+			"",
+			undefined,
+			[config.issuer],
+		]) {
+			nextBody = { ...base, iss: badIss };
+			assert.equal(await verify("Bearer " + opaque), undefined, `${profile} bad iss ${JSON.stringify(badIss)}`);
+		}
+
+		// RFC 8707 canonical resource binding (no trailing slash, origin-only, query string, scheme downgrade, or subpath drift).
+		for (const badRes of [
+			"https://mcp-edge.example.ts.net/mcp/",
+			"https://mcp-edge.example.ts.net",
+			"https://mcp-edge.example.ts.net/mcp?x=1",
+			"http://mcp-edge.example.ts.net/mcp",
+			"https://MCP-EDGE.example.ts.net/mcp",
+			"https://mcp-edge.example.ts.net/mcp/extra",
+		]) {
+			nextBody = { ...base, aud: profile === "tsidp" ? ["client-1", badRes] : badRes };
+			assert.equal(await verify("Bearer " + opaque), undefined, `${profile} bad resource ${badRes}`);
+		}
+	}
+});
