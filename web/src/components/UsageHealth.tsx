@@ -117,7 +117,7 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-meta font-medium tracking-wide text-muted-foreground uppercase">Bottleneck &amp; traffic balance · 7d</h3>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {b.totals.thirdSharePct}% third-person ({b.totals.thirdTurns}/{b.totals.turns} turns) · quiet &apos;·&apos; {cents(b.totals.quietUsd)}
+              {b.totals.totalInterruptions} interruptions ({b.totals.turns} wakes + {b.totals.midTurnSteers} steers) · {b.totals.thirdSharePct}% 3rd-person · quiet &apos;·&apos; {cents(b.totals.quietUsd)}
             </span>
           </div>
 
@@ -141,6 +141,17 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
                 ) : (
                   <span className="text-muted-foreground">balanced</span>
                 )}
+              </div>
+            </div>
+            <div>
+              <div className="text-meta uppercase">Mid-turn steers</div>
+              <div className="text-sm font-medium text-foreground">
+                {b.totals.midTurnSteers}{" "}
+                <span className="font-normal text-muted-foreground">
+                  {b.totals.midTurnSteers > 0
+                    ? `(${b.totals.thirdSteers} 3rd${b.totals.fyiSteers > 0 ? ` · ${b.totals.fyiSteers} FYI` : ""})`
+                    : "none"}
+                </span>
               </div>
             </div>
             <div>
@@ -168,6 +179,7 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
                 {activeDay && (
                   <span>
                     <span className="font-medium text-foreground">{activeDay.day}</span> · {activeDay.thirdTurns} 3rd-person ({activeDay.thirdSharePct}%)
+                    {activeDay.midTurnSteers > 0 ? ` · ${activeDay.midTurnSteers} steers (${activeDay.thirdSteers} 3rd)` : ""}
                     {activeDay.topHubTitle ? ` · top: ${activeDay.topHubTitle} ${activeDay.topHubTurns} (${activeDay.topHubSharePct}%)` : ""}
                     {activeDay.copyTurns > 0 ? ` · ${activeDay.copyTurns} Copy:` : ""} · {cents(activeDay.thirdUsd)}
                   </span>
@@ -204,10 +216,11 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
           {/* Per-thread concentration breakdown */}
           {b.threads.length > 0 && (
             <div className="flex flex-col gap-1">
-              <div className="hidden grid-cols-[minmax(0,1.5fr)_3.8rem_5.2rem_4.8rem_4.5rem_minmax(4.5rem,1fr)_4.5rem] gap-x-3 border-b pb-1 text-meta tracking-wide text-muted-foreground uppercase sm:grid">
+              <div className="hidden grid-cols-[minmax(0,1.5fr)_3.6rem_5.0rem_4.2rem_4.4rem_4.2rem_minmax(4rem,1fr)_4.2rem] gap-x-2.5 border-b pb-1 text-meta tracking-wide text-muted-foreground uppercase sm:grid">
                 <span>Thread</span>
                 <span className="text-right">Wake %</span>
                 <span className="text-right">3rd-person</span>
+                <span className="text-right">Steers</span>
                 <span className="text-right">Copy: CC</span>
                 <span className="text-right">Quiet $</span>
                 <span />
@@ -215,7 +228,7 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
               </div>
               <ul className="flex flex-col divide-y text-xs tabular-nums">
                 {b.threads.slice(0, 8).map((t) => (
-                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1.5fr)_3.8rem_5.2rem_4.8rem_4.5rem_minmax(4.5rem,1fr)_4.5rem]">
+                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1.5fr)_3.6rem_5.0rem_4.2rem_4.4rem_4.2rem_minmax(4rem,1fr)_4.2rem]">
                     <button
                       type="button"
                       onClick={() => t.id !== 1 && openArtifact(t.id)}
@@ -226,6 +239,9 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
                     <span className="hidden text-right text-muted-foreground sm:inline">{t.wakeSharePct}%</span>
                     <span className={cn("hidden text-right sm:inline", t.id !== 1 && t.thirdSharePct >= 35 ? "font-medium text-amber-500" : "text-foreground")}>
                       {t.thirdTurns} <span className="text-muted-foreground">({t.thirdSharePct}%)</span>
+                    </span>
+                    <span className={cn("hidden text-right sm:inline", t.fyiSteers > 0 ? "text-amber-500" : "text-muted-foreground")}>
+                      {t.midTurnSteers > 0 ? `${t.midTurnSteers}${t.thirdSteers > 0 ? ` (${t.thirdSteers})` : ""}` : "—"}
                     </span>
                     <span className={cn("hidden text-right sm:inline", t.copyTurns >= 5 && t.copyQuietPct >= 70 ? "font-medium text-amber-500" : "text-muted-foreground")}>
                       {t.copyTurns > 0 ? `${t.copyTurns} (${t.copyQuietPct}%)` : "—"}
@@ -240,6 +256,7 @@ export function UsageHealth({ overview }: { overview?: Overview | null }) {
                     <span className="text-right text-muted-foreground">{tokens(t.avgFirstCtx)}</span>
                     <span className="col-span-2 text-meta text-muted-foreground sm:hidden">
                       {t.wakeSharePct}% wakes · {t.thirdTurns} 3rd-person ({t.thirdSharePct}%)
+                      {t.midTurnSteers > 0 ? ` · ${t.midTurnSteers} steers (${t.thirdSteers} 3rd)` : ""}
                       {t.copyTurns > 0 ? ` · ${t.copyTurns} Copy: (${t.copyQuietPct}% quiet)` : ""} · quiet {cents(t.quietUsd)}
                     </span>
                   </li>

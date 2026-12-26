@@ -625,13 +625,75 @@ select round(sum(week), 2) week, round(sum(usd), 2) lifetime, count(*) parts fro
 -- @name room-cost  @rows artifact-parts
 select round(sum(week), 2) week, round(sum(usd), 2) lifetime, count(*) parts from item_parts;
 
--- traffic-turns: one row per completed wake/turn in the window with its true trigger cause (skipping mid-turn mailHook
--- steers), finer third-person source (copy, mail-sweep, external, tell), first-call context tokens, cost, quiet ('·')
--- flag, and quiet-waste flag ('·' with no edits, commits, tells, memory or todo writes). ?thread= keeps one thread.
--- @name traffic-turns
+-- mid-turn-steers: inputs injected into an already-running turn (Pi Durable byTaskId mid-tool-round, mailHook flush,
+-- or busy tell how='mail' steer), tracked separately from wakes so total interruptions (wakes + steers) are provable.
+-- ?thread= keeps one thread.
+-- @name mid-turn-steers
 with ev as (
   select id, conversation_id c, json_extract(record,'$.kind') kind,
     coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) at,
+    json_extract(record,'$.byTaskId') by_task,
+    json_extract(record,'$.data.by') by_who,
+    json_extract(record,'$.data.how') how_field,
+    json_extract(record,'$.data.kind') msg_kind,
+    coalesce(json_extract(record,'$.data.steer'), 0) steer_flag,
+    json_extract(record,'$.data.text') txt,
+    json_extract(record,'$.model[0].stopReason') stop_reason
+  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','pi.tool-result','log.user','log.third','log.event')
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) >= :from - 7 * 86400000
+    and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) < :to),
+ord as (
+  select *,
+    lag(kind) over (partition by c order by id) prev_kind,
+    lag(stop_reason) over (partition by c order by id) prev_stop
+  from ev)
+select id e, c thread,
+  datetime(at/1000, 'unixepoch', 'localtime') at,
+  date(at/1000, 'unixepoch', 'localtime') day,
+  case kind when 'log.user' then 'max'
+    when 'log.event' then 'machine'
+    when 'log.third' then case when by_who like 'Rexcel%' or by_who like 'Usage (flow)%' then 'machine' else 'talk' end end cause,
+  case kind when 'log.user' then 'max-steer'
+    when 'log.event' then 'event-steer'
+    when 'log.third' then case
+      when by_who = 'mail' then 'mail-hook'
+      when txt like 'Copy:%' then 'copy'
+      when how_field = 'steer' or steer_flag = 1 then 'tell-steer'
+      when how_field = 'mail' and msg_kind = 'fyi' then 'tell-fyi'
+      when how_field = 'mail' and msg_kind = 'ask' then 'tell-ask'
+      when how_field = 'mail' and msg_kind = 'report' then 'tell-report'
+      when how_field = 'mail' then 'tell-mail'
+      when by_who = 'Something''s wrong' then 'external'
+      else 'tell-other' end end source,
+  coalesce(msg_kind, '') msg_kind,
+  coalesce(by_who, case when kind = 'log.user' then 'User' else kind end) by_who,
+  by_task
+from ord
+where kind in ('log.user','log.third','log.event')
+  and at >= :from and at < :to
+  and (:thread is null or c = :thread)
+  and by_task is not null
+  and (
+    prev_kind = 'pi.tool-result'
+    or (prev_kind = 'pi.assistant' and prev_stop = 'toolUse')
+    or (kind = 'log.third' and (by_who = 'mail' or how_field in ('mail','steer') or steer_flag = 1))
+  )
+order by at, id;
+
+-- traffic-turns: one row per completed wake/turn in the window with its true trigger cause (skipping mid-turn steers so
+-- they do not split the owning wake; steers are tracked separately in mid-turn-steers), finer third-person source
+-- (copy, mail-sweep, external, tell), first-call context tokens, cost, quiet ('·') flag, and quiet-waste flag ('·'
+-- with no edits, commits, tells, memory or todo writes). ?thread= keeps one thread.
+-- @name traffic-turns
+with raw as (
+  select id, conversation_id c, json_extract(record,'$.kind') kind,
+    coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) at,
+    json_extract(record,'$.byTaskId') by_task,
+    json_extract(record,'$.data.by') by_who,
+    json_extract(record,'$.data.how') how_field,
+    coalesce(json_extract(record,'$.data.steer'), 0) steer_flag,
+    json_extract(record,'$.data.text') data_txt,
+    json_extract(record,'$.model[0].stopReason') stop_reason,
     json_extract(record,'$.model[0].usage.cost.total') cost,
     coalesce(json_extract(record,'$.model[0].usage.input'), 0)
       + coalesce(json_extract(record,'$.model[0].usage.cacheRead'), 0)
@@ -655,25 +717,48 @@ with ev as (
             or json_extract(v.value,'$.arguments.code') like '%tools.memory(%write%'
             or json_extract(v.value,'$.arguments.code') like '%tools.todo(%set%'
           ))
-        )) else 0 end did_work,
-    case json_extract(record,'$.kind') when 'log.user' then 'max'
-      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
-      when 'log.third' then case
-        when json_extract(record,'$.data.by') = 'mail' and json_extract(record,'$.byTaskId') is not null then null
-        when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine'
-        else 'talk' end end cause,
-    case json_extract(record,'$.kind') when 'log.user' then 'max'
-      when 'log.event' then case when json_extract(record,'$.data.text') like '[event · daily round]%' then 'wake' else 'machine' end
-      when 'log.third' then case
-        when json_extract(record,'$.data.by') = 'mail' and json_extract(record,'$.byTaskId') is not null then null
-        when json_extract(record,'$.data.by') like 'Rexcel%' or json_extract(record,'$.data.by') like 'Usage (flow)%' then 'machine'
-        when json_extract(record,'$.data.text') like 'Copy:%' then 'copy'
-        when json_extract(record,'$.data.by') = 'mail' then 'mail-sweep'
-        when json_extract(record,'$.data.by') = 'Something''s wrong' then 'external'
-        else 'tell' end end source
-  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','log.user','log.third','log.event')
+        )) else 0 end did_work
+  from l.entries where json_extract(record,'$.kind') in ('pi.assistant','pi.tool-result','log.user','log.third','log.event')
     and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) >= :from - 7 * 86400000
     and coalesce(json_extract(record,'$.model[0].timestamp'), json_extract(record,'$.data.at')) < :to),
+ord as (
+  select *,
+    lag(kind) over (partition by c order by id) prev_kind,
+    lag(stop_reason) over (partition by c order by id) prev_stop
+  from raw),
+ev as (
+  select *,
+    case when kind in ('log.user','log.third','log.event') and by_task is not null and (
+      prev_kind = 'pi.tool-result'
+      or (prev_kind = 'pi.assistant' and prev_stop = 'toolUse')
+      or (kind = 'log.third' and (by_who = 'mail' or how_field in ('mail','steer') or steer_flag = 1))
+    ) then 1 else 0 end is_steer,
+    case
+      when kind in ('log.user','log.third','log.event') and by_task is not null and (
+        prev_kind = 'pi.tool-result'
+        or (prev_kind = 'pi.assistant' and prev_stop = 'toolUse')
+        or (kind = 'log.third' and (by_who = 'mail' or how_field in ('mail','steer') or steer_flag = 1))
+      ) then null
+      when kind = 'log.user' then 'max'
+      when kind = 'log.event' then case when data_txt like '[event · daily round]%' then 'wake' else 'machine' end
+      when kind = 'log.third' then case
+        when by_who like 'Rexcel%' or by_who like 'Usage (flow)%' then 'machine'
+        else 'talk' end end cause,
+    case
+      when kind in ('log.user','log.third','log.event') and by_task is not null and (
+        prev_kind = 'pi.tool-result'
+        or (prev_kind = 'pi.assistant' and prev_stop = 'toolUse')
+        or (kind = 'log.third' and (by_who = 'mail' or how_field in ('mail','steer') or steer_flag = 1))
+      ) then null
+      when kind = 'log.user' then 'max'
+      when kind = 'log.event' then case when data_txt like '[event · daily round]%' then 'wake' else 'machine' end
+      when kind = 'log.third' then case
+        when by_who like 'Rexcel%' or by_who like 'Usage (flow)%' then 'machine'
+        when data_txt like 'Copy:%' then 'copy'
+        when by_who = 'mail' then 'mail-sweep'
+        when by_who = 'Something''s wrong' then 'external'
+        else 'tell' end end source
+  from ord),
 t as (select *, max(case when cause is not null then id end) over (partition by c order by id) trig from ev),
 calls as (select * from t where kind = 'pi.assistant' and cost is not null and at >= :from and at < :to),
 turns as (
@@ -691,30 +776,62 @@ from turns left join ev e2 on e2.id = turns.trig left join calls fc on fc.id = t
 where (:thread is null or turns.c = :thread)
 order by turns.at_ms;
 
--- bottleneck-balance: fleet-wide per-thread/organ concentration and wake waste in the window: wake share, third-person
--- hub share, Copy: CC quiet waste, quiet spend, average first-call context, and spend share. Rows: traffic-turns.
+-- bottleneck-balance: fleet-wide per-thread/organ concentration and attention load in the window: wake share,
+-- third-person hub share, Copy: CC quiet waste, separate mid-turn steers (total, third-person, FYI, user) and total
+-- interruptions (wakes + steers), quiet spend, average first-call context, and spend share. Rows: traffic-turns.
 -- @name bottleneck-balance  @rows traffic-turns
 with tt as (select * from (@traffic-turns)),
-tot as (select count(*) all_turns, sum(cause = 'talk') all_third, sum(usd) all_usd from tt)
-select tt.thread, count(*) turns,
-  round(100.0 * count(*) / nullif(tot.all_turns, 0), 1) wake_share_pct,
-  sum(tt.cause = 'talk') third_turns,
-  round(100.0 * sum(tt.cause = 'talk') / nullif(tot.all_third, 0), 1) third_share_pct,
-  sum(tt.source = 'copy') copy_turns,
-  round(100.0 * sum(case when tt.source = 'copy' and tt.dot = 1 then 1 else 0 end) / nullif(sum(tt.source = 'copy'), 0), 0) copy_quiet_pct,
-  round(sum(case when tt.source = 'copy' then tt.usd else 0 end), 2) copy_usd,
-  sum(tt.dot) quiet_turns,
-  round(sum(case when tt.dot = 1 then tt.usd else 0 end), 2) quiet_usd,
-  round(sum(case when tt.quiet_waste = 1 then tt.usd else 0 end), 2) quiet_waste_usd,
-  round(avg(tt.first_ctx)) avg_first_ctx,
-  round(sum(tt.usd), 2) usd,
-  round(100.0 * sum(tt.usd) / nullif(tot.all_usd, 0), 1) usd_share_pct
-from tt, tot group by tt.thread order by third_turns desc, usd desc;
+st as (
+  select thread, count(*) mid_turn_steers,
+    sum(cause = 'talk') third_steers,
+    sum(source = 'tell-fyi' or msg_kind = 'fyi') fyi_steers,
+    sum(cause = 'max') max_steers
+  from (@mid-turn-steers) group by thread),
+tot as (select count(*) all_turns, sum(cause = 'talk') all_third, sum(usd) all_usd from tt),
+by_t as (
+  select thread, count(*) turns, sum(cause = 'talk') third_turns,
+    sum(source = 'copy') copy_turns,
+    sum(case when source = 'copy' and dot = 1 then 1 else 0 end) copy_quiet,
+    sum(case when source = 'copy' then usd else 0 end) copy_usd,
+    sum(dot) quiet_turns,
+    sum(case when dot = 1 then usd else 0 end) quiet_usd,
+    sum(case when quiet_waste = 1 then usd else 0 end) quiet_waste_usd,
+    round(avg(first_ctx)) avg_first_ctx,
+    sum(usd) usd
+  from tt group by thread),
+threads as (select thread from by_t union select thread from st)
+select th.thread,
+  coalesce(b.turns, 0) turns,
+  round(100.0 * coalesce(b.turns, 0) / nullif(tot.all_turns, 0), 1) wake_share_pct,
+  coalesce(b.third_turns, 0) third_turns,
+  round(100.0 * coalesce(b.third_turns, 0) / nullif(tot.all_third, 0), 1) third_share_pct,
+  coalesce(st.mid_turn_steers, 0) mid_turn_steers,
+  coalesce(st.third_steers, 0) third_steers,
+  coalesce(st.fyi_steers, 0) fyi_steers,
+  coalesce(st.max_steers, 0) max_steers,
+  coalesce(b.turns, 0) + coalesce(st.mid_turn_steers, 0) total_interruptions,
+  coalesce(b.copy_turns, 0) copy_turns,
+  round(100.0 * coalesce(b.copy_quiet, 0) / nullif(b.copy_turns, 0), 0) copy_quiet_pct,
+  round(coalesce(b.copy_usd, 0), 2) copy_usd,
+  coalesce(b.quiet_turns, 0) quiet_turns,
+  round(coalesce(b.quiet_usd, 0), 2) quiet_usd,
+  round(coalesce(b.quiet_waste_usd, 0), 2) quiet_waste_usd,
+  coalesce(b.avg_first_ctx, 0) avg_first_ctx,
+  round(coalesce(b.usd, 0), 2) usd,
+  round(100.0 * coalesce(b.usd, 0) / nullif(tot.all_usd, 0), 1) usd_share_pct
+from threads th left join by_t b on b.thread = th.thread left join st on st.thread = th.thread, tot
+order by third_turns desc, mid_turn_steers desc, usd desc;
 
--- bottleneck-history: daily fleet traffic and hub concentration trajectory in the window: total turns/spend,
--- third-person share, Copy: CC wakes, quiet spend, and the top third-person hub each day. Rows: traffic-turns.
+-- bottleneck-history: daily fleet traffic and hub concentration trajectory in the window: total wakes/spend,
+-- third-person share, separate mid-turn steers & total interruptions, Copy: CC wakes, quiet spend, and top third-person
+-- hub each day. Rows: traffic-turns.
 -- @name bottleneck-history  @rows traffic-turns
 with tt as (select * from (@traffic-turns)),
+st as (
+  select day, count(*) mid_turn_steers,
+    sum(cause = 'talk') third_steers,
+    sum(source = 'tell-fyi' or msg_kind = 'fyi') fyi_steers
+  from (@mid-turn-steers) group by day),
 by_day_thread as (select day, thread, sum(cause = 'talk') third_turns from tt group by day, thread),
 top_hub as (select day, thread, third_turns, row_number() over (partition by day order by third_turns desc, thread asc) rn
   from by_day_thread where third_turns > 0)
@@ -722,11 +839,15 @@ select tt.day, count(*) turns, round(sum(tt.usd), 2) usd,
   sum(tt.cause = 'talk') third_turns,
   round(sum(case when tt.cause = 'talk' then tt.usd else 0 end), 2) third_usd,
   round(100.0 * sum(tt.cause = 'talk') / nullif(count(*), 0), 1) third_share_pct,
+  coalesce(st.mid_turn_steers, 0) mid_turn_steers,
+  coalesce(st.third_steers, 0) third_steers,
+  coalesce(st.fyi_steers, 0) fyi_steers,
+  count(*) + coalesce(st.mid_turn_steers, 0) total_interruptions,
   sum(tt.source = 'copy') copy_turns,
   round(sum(case when tt.source = 'copy' then tt.usd else 0 end), 2) copy_usd,
   sum(tt.dot) quiet_turns,
   round(sum(case when tt.dot = 1 then tt.usd else 0 end), 2) quiet_usd,
   th.thread top_third_thread, coalesce(th.third_turns, 0) top_third_turns,
   round(100.0 * coalesce(th.third_turns, 0) / nullif(sum(tt.cause = 'talk'), 0), 1) top_third_share_pct
-from tt left join top_hub th on th.day = tt.day and th.rn = 1
+from tt left join top_hub th on th.day = tt.day and th.rn = 1 left join st on st.day = tt.day
 group by tt.day order by tt.day;

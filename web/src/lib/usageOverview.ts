@@ -209,6 +209,11 @@ export type BalanceThreadRow = {
   wakeSharePct: number
   thirdTurns: number
   thirdSharePct: number
+  midTurnSteers: number
+  thirdSteers: number
+  fyiSteers: number
+  maxSteers: number
+  totalInterruptions: number
   copyTurns: number
   copyQuietPct: number
   copyUsd: number
@@ -224,6 +229,10 @@ export type BalanceHistoryDay = {
   turns: number
   thirdTurns: number
   thirdSharePct: number
+  midTurnSteers: number
+  thirdSteers: number
+  fyiSteers: number
+  totalInterruptions: number
   copyTurns: number
   quietTurns: number
   usd: number
@@ -240,6 +249,11 @@ export type TrafficBalance = {
     turns: number
     thirdTurns: number
     thirdSharePct: number
+    midTurnSteers: number
+    thirdSteers: number
+    fyiSteers: number
+    maxSteers: number
+    totalInterruptions: number
     copyTurns: number
     copyQuietTurns: number
     copyQuietPct: number

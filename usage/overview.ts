@@ -169,6 +169,11 @@ type TrafficBalance = {
 		turns: number;
 		thirdTurns: number;
 		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		totalInterruptions: number;
 		copyTurns: number;
 		copyQuietTurns: number;
 		copyQuietPct: number;
@@ -184,6 +189,11 @@ type TrafficBalance = {
 		wakeSharePct: number;
 		thirdTurns: number;
 		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		totalInterruptions: number;
 		copyTurns: number;
 		copyQuietPct: number;
 		copyUsd: number;
@@ -198,6 +208,10 @@ type TrafficBalance = {
 		turns: number;
 		thirdTurns: number;
 		thirdSharePct: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		totalInterruptions: number;
 		copyTurns: number;
 		quietTurns: number;
 		usd: number;
@@ -227,7 +241,11 @@ const queryEntriesSince = (
 				json_extract(record, '$.kind') kind,
 				coalesce(json_extract(record, '$.model[0].timestamp'), json_extract(record, '$.data.at')) ts,
 				json_extract(record, '$.data.by') by_who,
+				json_extract(record, '$.data.how') how_field,
+				json_extract(record, '$.data.kind') msg_kind,
+				coalesce(json_extract(record, '$.data.steer'), 0) steer_flag,
 				json_extract(record, '$.byTaskId') by_task,
+				json_extract(record, '$.model[0].stopReason') stop_reason,
 				substr(coalesce(json_extract(record, '$.data.text'), ''), 1, 24) head,
 				coalesce(json_extract(record, '$.model[0].provider'), '') provider,
 				coalesce(json_extract(record, '$.model[0].model'), '') model,
@@ -244,27 +262,49 @@ const queryEntriesSince = (
 					(select group_concat(json_extract(v.value, '$.text'), '') from json_each(json_extract(record, '$.model[0].content')) v where json_extract(v.value, '$.type') = 'text') end txt
 			FROM entries
 			WHERE id >= ?
-				AND json_extract(record, '$.kind') IN ('pi.assistant', 'log.user', 'log.third', 'log.event')
+				AND json_extract(record, '$.kind') IN ('pi.assistant', 'pi.tool-result', 'log.user', 'log.third', 'log.event')
 			ORDER BY id`,
 		)
 		.all(minId) as any[];
 
 	const calls: CallRow[] = [];
 	const curTrig = new Map<number, { id: number; cause: string; source: string }>();
+	const lastEv = new Map<number, { kind: string; stopReason: string }>();
 	const turns = new Map<string, { cid: number; cause: string; source: string; at: number; firstCtx: number; usd: number; lastTxt: string }>();
+	const steers: Array<{ cid: number; at: number; cause: string; isFyi: boolean }> = [];
 
 	for (const r of rows) {
 		const cid = Number(r.cid);
 		const kind = String(r.kind);
 		const ts = Number(r.ts ?? 0);
-		if (kind === "log.user") {
+		const prev = lastEv.get(cid);
+		const by = String(r.by_who ?? "");
+		const how = String(r.how_field ?? "");
+		const msgKind = String(r.msg_kind ?? "");
+		const isInput = kind === "log.user" || kind === "log.third" || kind === "log.event";
+		const isSteer =
+			isInput &&
+			r.by_task != null &&
+			(prev?.kind === "pi.tool-result" ||
+				(prev?.kind === "pi.assistant" && prev.stopReason === "toolUse") ||
+				(kind === "log.third" && (by === "mail" || how === "mail" || how === "steer" || Number(r.steer_flag) === 1)));
+
+		if (isSteer) {
+			if (ts >= weekFrom && ts <= now) {
+				const cause =
+					kind === "log.user"
+						? "max"
+						: kind === "log.event" || by.startsWith("Rexcel") || by.startsWith("Usage (flow)")
+							? "machine"
+							: "talk";
+				steers.push({ cid, at: ts, cause, isFyi: msgKind === "fyi" });
+			}
+		} else if (kind === "log.user") {
 			curTrig.set(cid, { id: Number(r.id), cause: "max", source: "max" });
 		} else if (kind === "log.event") {
 			const isWake = String(r.head ?? "").startsWith("[event · daily round]");
 			curTrig.set(cid, { id: Number(r.id), cause: isWake ? "wake" : "machine", source: isWake ? "wake" : "machine" });
 		} else if (kind === "log.third") {
-			const by = String(r.by_who ?? "");
-			if (by === "mail" && r.by_task != null) continue;
 			if (by.startsWith("Rexcel") || by.startsWith("Usage (flow)")) {
 				curTrig.set(cid, { id: Number(r.id), cause: "machine", source: "machine" });
 			} else {
@@ -303,13 +343,79 @@ const queryEntriesSince = (
 				if (typeof r.txt === "string") t.lastTxt = r.txt;
 			}
 		}
+		lastEv.set(cid, { kind, stopReason: String(r.stop_reason ?? "") });
 	}
 	calls.sort((a, b) => a.cid - b.cid || a.ts - b.ts);
 
-	// Aggregate 7-day fleet concentration and daily hub trajectory.
-	const byThread = new Map<number, { turns: number; thirdTurns: number; copyTurns: number; copyQuiet: number; copyUsd: number; quietTurns: number; quietUsd: number; ctxSum: number; usd: number }>();
-	const byDay = new Map<string, { turns: number; thirdTurns: number; copyTurns: number; quietTurns: number; usd: number; thirdUsd: number; thirdByThread: Map<number, number> }>();
-	let allTurns = 0, allThird = 0, allCopy = 0, allCopyQuiet = 0, allCopyUsd = 0, allQuiet = 0, allQuietUsd = 0, allUsd = 0;
+	// Aggregate 7-day fleet concentration, separate mid-turn steers, and daily hub trajectory.
+	type ThreadAgg = {
+		turns: number;
+		thirdTurns: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		maxSteers: number;
+		copyTurns: number;
+		copyQuiet: number;
+		copyUsd: number;
+		quietTurns: number;
+		quietUsd: number;
+		ctxSum: number;
+		usd: number;
+	};
+	type DayAgg = {
+		turns: number;
+		thirdTurns: number;
+		midTurnSteers: number;
+		thirdSteers: number;
+		fyiSteers: number;
+		copyTurns: number;
+		quietTurns: number;
+		usd: number;
+		thirdUsd: number;
+		thirdByThread: Map<number, number>;
+	};
+	const blankThread = (): ThreadAgg => ({
+		turns: 0,
+		thirdTurns: 0,
+		midTurnSteers: 0,
+		thirdSteers: 0,
+		fyiSteers: 0,
+		maxSteers: 0,
+		copyTurns: 0,
+		copyQuiet: 0,
+		copyUsd: 0,
+		quietTurns: 0,
+		quietUsd: 0,
+		ctxSum: 0,
+		usd: 0,
+	});
+	const blankDay = (): DayAgg => ({
+		turns: 0,
+		thirdTurns: 0,
+		midTurnSteers: 0,
+		thirdSteers: 0,
+		fyiSteers: 0,
+		copyTurns: 0,
+		quietTurns: 0,
+		usd: 0,
+		thirdUsd: 0,
+		thirdByThread: new Map(),
+	});
+	const byThread = new Map<number, ThreadAgg>();
+	const byDay = new Map<string, DayAgg>();
+	let allTurns = 0,
+		allThird = 0,
+		allSteers = 0,
+		allThirdSteers = 0,
+		allFyiSteers = 0,
+		allMaxSteers = 0,
+		allCopy = 0,
+		allCopyQuiet = 0,
+		allCopyUsd = 0,
+		allQuiet = 0,
+		allQuietUsd = 0,
+		allUsd = 0;
 
 	for (const t of turns.values()) {
 		const isThird = t.cause === "talk";
@@ -329,7 +435,7 @@ const queryEntriesSince = (
 		}
 		let tr = byThread.get(t.cid);
 		if (!tr) {
-			tr = { turns: 0, thirdTurns: 0, copyTurns: 0, copyQuiet: 0, copyUsd: 0, quietTurns: 0, quietUsd: 0, ctxSum: 0, usd: 0 };
+			tr = blankThread();
 			byThread.set(t.cid, tr);
 		}
 		tr.turns++;
@@ -348,7 +454,7 @@ const queryEntriesSince = (
 		const dayKey = localDay(t.at);
 		let dr = byDay.get(dayKey);
 		if (!dr) {
-			dr = { turns: 0, thirdTurns: 0, copyTurns: 0, quietTurns: 0, usd: 0, thirdUsd: 0, thirdByThread: new Map() };
+			dr = blankDay();
 			byDay.set(dayKey, dr);
 		}
 		dr.turns++;
@@ -362,6 +468,31 @@ const queryEntriesSince = (
 		if (isQuiet) dr.quietTurns++;
 	}
 
+	for (const s of steers) {
+		allSteers++;
+		if (s.cause === "talk") allThirdSteers++;
+		if (s.cause === "max") allMaxSteers++;
+		if (s.isFyi) allFyiSteers++;
+		let tr = byThread.get(s.cid);
+		if (!tr) {
+			tr = blankThread();
+			byThread.set(s.cid, tr);
+		}
+		tr.midTurnSteers++;
+		if (s.cause === "talk") tr.thirdSteers++;
+		if (s.cause === "max") tr.maxSteers++;
+		if (s.isFyi) tr.fyiSteers++;
+		const dayKey = localDay(s.at);
+		let dr = byDay.get(dayKey);
+		if (!dr) {
+			dr = blankDay();
+			byDay.set(dayKey, dr);
+		}
+		dr.midTurnSteers++;
+		if (s.cause === "talk") dr.thirdSteers++;
+		if (s.isFyi) dr.fyiSteers++;
+	}
+
 	const threadRows = [...byThread.entries()]
 		.map(([id, r]) => ({
 			id,
@@ -370,6 +501,11 @@ const queryEntriesSince = (
 			wakeSharePct: allTurns > 0 ? round1((100 * r.turns) / allTurns) : 0,
 			thirdTurns: r.thirdTurns,
 			thirdSharePct: allThird > 0 ? round1((100 * r.thirdTurns) / allThird) : 0,
+			midTurnSteers: r.midTurnSteers,
+			thirdSteers: r.thirdSteers,
+			fyiSteers: r.fyiSteers,
+			maxSteers: r.maxSteers,
+			totalInterruptions: r.turns + r.midTurnSteers,
 			copyTurns: r.copyTurns,
 			copyQuietPct: r.copyTurns > 0 ? Math.round((100 * r.copyQuiet) / r.copyTurns) : 0,
 			copyUsd: round2(r.copyUsd),
@@ -379,7 +515,7 @@ const queryEntriesSince = (
 			usd: round2(r.usd),
 			usdSharePct: allUsd > 0 ? round1((100 * r.usd) / allUsd) : 0,
 		}))
-		.sort((a, b) => b.thirdTurns - a.thirdTurns || b.usd - a.usd);
+		.sort((a, b) => b.thirdTurns - a.thirdTurns || b.midTurnSteers - a.midTurnSteers || b.usd - a.usd);
 
 	const topNonMain = threadRows.find((r) => r.id !== 1 && r.thirdTurns > 0) ?? null;
 	const history = [...byDay.entries()]
@@ -398,6 +534,10 @@ const queryEntriesSince = (
 				turns: d.turns,
 				thirdTurns: d.thirdTurns,
 				thirdSharePct: d.turns > 0 ? round1((100 * d.thirdTurns) / d.turns) : 0,
+				midTurnSteers: d.midTurnSteers,
+				thirdSteers: d.thirdSteers,
+				fyiSteers: d.fyiSteers,
+				totalInterruptions: d.turns + d.midTurnSteers,
 				copyTurns: d.copyTurns,
 				quietTurns: d.quietTurns,
 				usd: round2(d.usd),
@@ -417,6 +557,11 @@ const queryEntriesSince = (
 				turns: allTurns,
 				thirdTurns: allThird,
 				thirdSharePct: allTurns > 0 ? round1((100 * allThird) / allTurns) : 0,
+				midTurnSteers: allSteers,
+				thirdSteers: allThirdSteers,
+				fyiSteers: allFyiSteers,
+				maxSteers: allMaxSteers,
+				totalInterruptions: allTurns + allSteers,
 				copyTurns: allCopy,
 				copyQuietTurns: allCopyQuiet,
 				copyQuietPct: allCopy > 0 ? Math.round((100 * allCopyQuiet) / allCopy) : 0,
