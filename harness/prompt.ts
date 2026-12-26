@@ -32,8 +32,7 @@ export const harnessText = ({ agent, harnesses, dbPath, PORT, LAUNCHD, SERVER_LA
 	`Restarting Rex can interrupt running jobs. Check active jobs before a restart. ` +
 	(installation.development || "Develop shared features in this repository. Keep personal integrations and data in the local installation. Test the change, coordinate authorized deployments and verify the running revision before reporting success.") + " " +
 	`Started in ${process.cwd()}. ` +
-	`Codemode is the suggested interface for tools, MCP servers and other models: compose the steps in one script and keep intermediate results out of context until a judgment needs you; a single call can still go direct. ` +
-	`Codemode replays the journaled tool results of a script whose text exactly matches an earlier one in this thread (seen 2026-11-15: a rerun read a stale file and reverted todos), so start every script with a unique comment (e.g. the time).`);
+	`Codemode is the suggested interface for multi-step tools, SQL, loops, MCP servers and other models: compose the steps in one script and keep intermediate results out of context until a judgment needs you. For a single call (\`tell\`, \`artifact\`, \`todo\`, \`read\`, \`edit\`, \`bash\`), call the tool directly.`);
 
 export const memoryText = (dbPath: string) => placed(
 	"Long-term memory is the `memory` table in log.sqlite (tools.memory: list, read, search, write with cites). " +

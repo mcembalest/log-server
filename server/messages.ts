@@ -1,5 +1,5 @@
 import { THIRD } from "../artifacts/docs.ts";
-import { artifactStep } from "../artifacts/tool.ts";
+import { artifactStep, tellStep } from "../artifacts/tool.ts";
 import { EVENT, USER } from "./inputs.ts";
 
 export const text = (message: any): string =>
@@ -53,6 +53,7 @@ export const toMessage = (entry: any) => {
 				return { id: c.id, name: c.name, summary };
 			}
 			if (c.name === "artifact") return artifactStep(c);
+			if (c.name === "tell") return tellStep(c);
 			const what = String(args.command ?? args.CommandLine ?? args.path ?? args.Path ?? args.query ?? args.code ?? JSON.stringify(args));
 			const lines = what.split("\n");
 			const summary =

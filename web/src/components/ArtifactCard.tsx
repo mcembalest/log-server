@@ -320,8 +320,21 @@ export function ArtifactCards({ tools, later }: { tools?: Tool[]; later?: Tool[]
   const tells = (tools ?? []).flatMap((t) => {
     const a = t.artifact
     if (a?.action !== "tell" || a.id === undefined) return []
-    const id = Number(a.id)
-    const title = id === rootOf(rooms) ? "Main chat" : (rooms.find((r) => r.id === id) ?? list.find((i) => i.id === id))?.title ?? `thread ${id}`
+    const raw = String(a.id).trim()
+    const num = /^\d+$/.test(raw) ? Number(raw) : NaN
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "")
+    const q = raw.toLowerCase()
+    const qn = norm(raw)
+    const hit = Number.isFinite(num)
+      ? rooms.find((r) => r.id === num) ?? list.find((i) => i.id === num)
+      : rooms.find((r) => r.title.toLowerCase() === q || norm(r.title) === qn) ??
+        list.find((i) => i.title.toLowerCase() === q || norm(i.title) === qn) ??
+        rooms.find((r) => r.title.toLowerCase().startsWith(q) || (qn && norm(r.title).startsWith(qn))) ??
+        list.find((i) => i.title.toLowerCase().startsWith(q) || (qn && norm(i.title).startsWith(qn))) ??
+        rooms.find((r) => r.title.toLowerCase().includes(q)) ??
+        list.find((i) => i.title.toLowerCase().includes(q))
+    const id = hit ? hit.id : Number.isFinite(num) ? num : (rootOf(rooms) ?? 0)
+    const title = id === rootOf(rooms) && (Number.isFinite(num) || q === "main" || q === "main chat") ? "Main chat" : hit?.title ?? (Number.isFinite(num) ? `thread ${num}` : raw)
     return [{ key: t.id ?? a.call, id, title, text: a.text }]
   })
   const items = (tools ?? []).flatMap((t): Member[] => {
