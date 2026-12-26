@@ -589,3 +589,140 @@ test("OAuth gateway tsidp v0.0.23 profile advertises openid metadata, validates 
 	assert.equal(hookRes.status, 403);
 	assert.match(hookRes.challenge!, /scope="log\.events\.webhook", error="insufficient_scope"/);
 });
+
+test("gateway handles authenticated post-connect discovery probes (-32601) and unknown notifications (202) locally without dialing :4749", async t => {
+	const home = mkdtempSync(tmpdir() + "/mcp-probes-");
+	const grantsFile = home + "/mcp-grants.json";
+	const servers: Server[] = [];
+	t.after(async () => {
+		for (const s of servers) await new Promise(r => s.close(r));
+		rmSync(home, { recursive: true, force: true });
+	});
+
+	const localToken = "local_probe_token_" + "6".repeat(24);
+	const saveGrants = (grants: unknown[]) => writeFileSync(grantsFile, JSON.stringify(grants), { mode: 0o600 });
+	saveGrants([{
+		app: "duet-probe-test",
+		threads: [2],
+		send: [],
+		archived: false,
+		sha256: createHash("sha256").update(localToken).digest("hex"),
+	}]);
+
+	// Counting upstream stub standing in for 127.0.0.1:4749 to prove zero upstream dials on local -32601 / 202 / 403 paths.
+	let upstreamHits = 0;
+	const backend = createServer((req, res) => {
+		upstreamHits++;
+		req.resume();
+		req.on("end", () => {
+			res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 99, result: {} }));
+		});
+	});
+	servers.push(backend);
+	const backendPort = await bind(backend);
+
+	const { privateKey, publicKey } = await generateKeyPair("ES256");
+	const jwk = await exportJWK(publicKey);
+	const jwks = createServer((_, res) => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ keys: [{ ...jwk, kid: "k1", use: "sig", alg: "ES256" }] })));
+	servers.push(jwks);
+	const jwksPort = await bind(jwks);
+
+	const host = "probes.gateway.example";
+	const resource = "https://" + host + "/mcp";
+	const issuer = "https://idp.probes.example";
+	const proxy = gateway({
+		resource, issuer, jwksUri: "https://idp.probes.example/jwks",
+		listenPort: 5520, backendPort, grantsFile,
+		clients: [{ app: "duet-probe-test", clientId: "client-duet", subject: "sub-owner", localToken, scopes: ["log.read"] }],
+	}, createRemoteJWKSet(new URL("http://127.0.0.1:" + jwksPort)));
+	servers.push(proxy);
+	const port = await bind(proxy);
+
+	const token = await new SignJWT({ client_id: "client-duet", scope: "log.read" })
+		.setProtectedHeader({ alg: "ES256", typ: "at+jwt", kid: "k1" })
+		.setIssuer(issuer).setAudience(resource).setSubject("sub-owner")
+		.setIssuedAt().setExpirationTime("5m").sign(privateKey);
+
+	const post = (body: unknown, extraHeaders: Record<string, string> = {}, auth = token) =>
+		new Promise<{ status: number; raw: string; contentType?: string; challenge?: string }>((resolve, reject) => {
+			const req = request({
+				hostname: "127.0.0.1", port, path: "/mcp", method: "POST",
+				headers: { host, "content-type": "application/json", ...(auth && { authorization: "Bearer " + auth }), ...extraHeaders },
+			}, res => {
+				let raw = "";
+				res.setEncoding("utf8").on("data", p => { raw += p; }).on("end", () =>
+					resolve({
+						status: res.statusCode!,
+						raw,
+						contentType: res.headers["content-type"],
+						challenge: res.headers["www-authenticate"],
+					}));
+			});
+			req.on("error", reject);
+			req.end(JSON.stringify(body));
+		});
+
+	// 1. Positive: supported post-connect discovery/probe methods return HTTP 200 JSON-RPC -32601 locally.
+	for (const [id, method] of [
+		[1, "subscriptions/listen"],
+		["req-res", "resources/list"],
+		[3, "resources/templates/list"],
+		[4, "prompts/list"],
+		[5, "logging/setLevel"],
+	] as const) {
+		const r = await post({ jsonrpc: "2.0", id, method, params: {} }, { "Mcp-Method": method });
+		assert.equal(r.status, 200, `${method} expected 200`);
+		assert.match(r.contentType ?? "", /^application\/json/);
+		assert.deepEqual(JSON.parse(r.raw), {
+			jsonrpc: "2.0",
+			id,
+			error: { code: -32601, message: "Method not found" },
+		});
+	}
+
+	// 2. Positive: unlisted notifications/* without id return HTTP 202 empty locally.
+	for (const method of ["notifications/cancelled", "notifications/progress", "notifications/roots/list_changed"]) {
+		const r = await post({ jsonrpc: "2.0", method, params: {} }, { "Mcp-Method": method });
+		assert.equal(r.status, 202, `${method} expected 202`);
+		assert.equal(r.raw, "");
+	}
+
+	// Prove ZERO upstream calls reached :4749 for any -32601 or 202 response.
+	assert.equal(upstreamHits, 0);
+
+	// 3. Negative: batches, header mismatches, ungranted writes/webhooks, unlisted tools/call,
+	// non-discovery methods, discovery probes missing id, and notifications with id still fail closed with 403.
+	assert.equal((await post([{ jsonrpc: "2.0", id: 1, method: "resources/list", params: {} }])).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "resources/list", params: {} }, { "Mcp-Method": "tools/list" })).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "thread_tree" } }, { "Mcp-Method": "tools/call", "Mcp-Name": "atlas" })).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "unknown_tool" } })).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: "file:///etc/passwd" } })).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "prompts/get", params: { name: "x" } })).status, 403);
+	assert.equal((await post({ jsonrpc: "2.0", method: "resources/list", params: {} })).status, 403); // missing id
+	assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "notifications/cancelled", params: {} })).status, 403); // notification with id
+
+	for (const [body, expectedScope] of [
+		[{ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "message_submit", arguments: {} } }, "log.write"],
+		[{ jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "message_status", arguments: {} } }, "log.write"],
+		[{ jsonrpc: "2.0", id: 12, method: "events/subscribe", params: {} }, "log.events.webhook"],
+		[{ jsonrpc: "2.0", id: 13, method: "events/unsubscribe", params: {} }, "log.events.webhook"],
+	] as const) {
+		const r = await post(body);
+		assert.equal(r.status, 403);
+		assert.match(r.challenge ?? "", new RegExp(`scope="${expectedScope}", error="insufficient_scope"`));
+	}
+
+	// Still ZERO upstream dials after all rejected requests.
+	assert.equal(upstreamHits, 0);
+
+	// 4. Allowed method (ping) DOES reach upstream once.
+	const pingRes = await post({ jsonrpc: "2.0", id: 99, method: "ping" });
+	assert.equal(pingRes.status, 200);
+	assert.equal(upstreamHits, 1);
+
+	// 5. Revoked grant returns 401 (never 200/202) even on local probe / notification paths.
+	saveGrants([]);
+	assert.equal((await post({ jsonrpc: "2.0", id: 20, method: "resources/list", params: {} })).status, 401);
+	assert.equal((await post({ jsonrpc: "2.0", method: "notifications/cancelled", params: {} })).status, 401);
+	assert.equal(upstreamHits, 1);
+});

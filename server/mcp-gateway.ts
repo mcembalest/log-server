@@ -5,6 +5,10 @@ const reads = new Set(["thread_tree", "atlas", "history_search", "entry_read", "
 const writes = new Set(["message_submit", "message_status"]);
 const webhookMethods = new Set(["events/subscribe", "events/unsubscribe"]);
 const methods = new Set(["initialize", "notifications/initialized", "server/discover", "ping", "tools/list", "tools/call", "events/list", "events/poll"]);
+// Authenticated post-connect probes answered locally by the gateway without dialing :4749.
+const unsupportedProbeMethods = new Set(["subscriptions/listen", "resources/list", "resources/templates/list", "prompts/list", "logging/setLevel"]);
+const notificationMethod = /^notifications\/[a-zA-Z0-9_-]+(?:[./][a-zA-Z0-9_-]+)*$/;
+const validRpcId = (id: unknown): id is string | number => typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
 const metadataPath = "/.well-known/oauth-protected-resource";
 const limit = 32768;
 
@@ -98,9 +102,10 @@ export function gateway(raw: GatewayConfigInput, keys?: Parameters<typeof verifi
 			if (!body) return fail(413);
 			let rpc;
 			try { rpc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)); } catch { return fail(400); }
-			if (rpc?.jsonrpc !== "2.0" || typeof rpc.method !== "string") return fail(403);
+			if (!rpc || typeof rpc !== "object" || Array.isArray(rpc) || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") return fail(403);
 			if (req.headers["mcp-method"] !== undefined && req.headers["mcp-method"] !== rpc.method) return fail(403);
 			if (req.headers["mcp-name"] !== undefined && req.headers["mcp-name"] !== rpc.params?.name) return fail(403);
+			let localAction: "method_not_found" | "accept_notification" | null = null;
 			if (rpc.method === "tools/call") {
 				const name = rpc.params?.name;
 				if (writes.has(name)) {
@@ -111,10 +116,26 @@ export function gateway(raw: GatewayConfigInput, keys?: Parameters<typeof verifi
 			} else if (webhookMethods.has(rpc.method)) {
 				if (!scopes.has(webhookScope)) return fail(403, "insufficient_scope", webhookScope);
 			} else if (!methods.has(rpc.method)) {
-				return fail(403);
+				if (unsupportedProbeMethods.has(rpc.method) && validRpcId(rpc.id)) {
+					localAction = "method_not_found";
+				} else if (notificationMethod.test(rpc.method) && !("id" in rpc)) {
+					localAction = "accept_notification";
+				} else {
+					return fail(403);
+				}
 			}
 			const snapshot = grantSnapshot(config, client);
 			if (!snapshot || Date.now() >= expires) return fail(401, "invalid_token");
+			if (localAction === "method_not_found") {
+				res.writeHead(200, { "Content-Type": "application/json" }).end(
+					JSON.stringify({ jsonrpc: "2.0", id: rpc.id, error: { code: -32601, message: "Method not found" } }),
+				);
+				return;
+			}
+			if (localAction === "accept_notification") {
+				res.writeHead(202).end();
+				return;
+			}
 			const abort = new AbortController();
 			res.once("close", () => abort.abort());
 			const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]);
