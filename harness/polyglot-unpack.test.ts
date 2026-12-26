@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseBashSubcircuit } from "../web/src/lib/bash-subcircuit.ts";
+import { extractBashCommand, parseBashSubcircuit } from "../web/src/lib/bash-subcircuit.ts";
 import { parsePythonSubcircuit } from "../web/src/lib/python-subcircuit.ts";
-import { parseSqlToPlan, type SqlPlanNode } from "../web/src/lib/sql-plan.ts";
+import { extractFirstSqlPlan, parseSqlToPlan, type SqlPlanNode } from "../web/src/lib/sql-plan.ts";
 
 const flattenOps = (n: SqlPlanNode): string[] => [n.op, ...n.children.flatMap(flattenOps)];
 
@@ -145,3 +145,124 @@ PY`;
 	assert.ok(stages.every((s) => s.kind !== "loop" || !s.sqlPlan));
 	assert.ok(stages.every((s) => s.opClass !== "gather" || !s.sqlPlan));
 });
+
+test("extractBashCommand preserves escaped backticks and strips JS line continuations", () => {
+	const src = String.raw`tools.bash({
+  command: ` + "`" + String.raw`echo "=== status ===" && \
+sqlite3 -readonly /tmp/app.sqlite "SELECT id, kind FROM entries LIMIT 5" && \
+gh pr edit 1 --body-file - <<'EOF'
+Fixes \`parser\` and \`layout\` bugs.
+EOF` + "`" + `
+})`;
+	const cmd = extractBashCommand(src);
+	assert.ok(cmd);
+	assert.ok(cmd.includes("Fixes `parser` and `layout` bugs."), `escaped backticks chopped: ${cmd}`);
+	assert.ok(!cmd.includes("\\ sqlite3") && !cmd.includes("\\\n"), `line continuation leaked: ${cmd}`);
+
+	const stages = parseBashSubcircuit(cmd);
+	assert.ok(stages);
+	assert.ok(stages.some((s) => !!s.sqlPlan && s.sqlPlan.engine === "sqlite"), "sqlite3 after line continuation should unpack SqlPlan");
+});
+
+test("honors set -e fail-fast mode as sequential barriers instead of parallel fan-out", () => {
+	const cmd = `set -euo pipefail
+cd /tmp/project
+.venv/bin/python3 scripts/build.py
+python3 verify.py
+"$CHROME" --headless=new --screenshot=/tmp/out.png http://localhost:3000
+git add -A
+git commit -m "build"`;
+	const stages = parseBashSubcircuit(cmd);
+	assert.ok(stages);
+	// Every stage after the first must chain sequentially (only 1 root stage with empty `from`)
+	const roots = stages.filter((s) => s.from.length === 0);
+	assert.equal(roots.length, 1, `set -e script should have 1 root stage, got ${roots.length}`);
+	// Quoted command name `"$CHROME"` should be stripped of surrounding quotes
+	const chromeStage = stages.find((s) => s.opLabel.includes("CHROME"));
+	assert.ok(chromeStage);
+	assert.ok(!chromeStage.opLabel.startsWith('"'), `quoted opLabel leaked: ${chromeStage.opLabel}`);
+});
+
+test("unpacks semicolon-separated python3 -c one-liners and assert-only loop bodies", () => {
+	const oneLiner = `echo "=== cfg ==="
+python3 -c 'import json,os; d=json.load(open("config.json")); print(json.dumps(d))'
+grep -n "port" server.ts | head -n 10`;
+	const stages = parseBashSubcircuit(oneLiner);
+	assert.ok(stages);
+	assert.ok(stages.some((s) => s.opLabel === "json.load"), "python3 -c should unpack json.load");
+	assert.ok(stages.some((s) => s.opLabel === "print"), "python3 -c should unpack print");
+	assert.ok(!stages.some((s) => s.opLabel === "python3"), "python3 -c should not stay opaque");
+
+	const pyAssert = `
+for bad in ("secret", "token", "leak"):
+    assert bad not in text, f"found {bad}"
+print("OK")
+`;
+	const pyStages = parsePythonSubcircuit(pyAssert);
+	const loop = pyStages.find((s) => s.kind === "loop");
+	assert.ok(loop);
+	assert.equal(loop.staticIterations, 3);
+	assert.ok((loop.loopBodyIdxs?.length ?? 0) >= 1, "assert loop body must not be empty");
+	assert.ok(pyStages.some((s) => s.opLabel === "assert"));
+});
+
+test("unpacks inline bun -e / node -e file I/O and parses SQL with CTEs, EXTRACT(FROM), COPY, and concat literals", () => {
+	const bunCmd = `echo "---read---"
+bun -e 'const d = await Bun.file("/tmp/in.json").json(); await Bun.write("/tmp/out.json", JSON.stringify(d));'
+echo "---done---"
+ls -la /tmp/out.json`;
+	const stages = parseBashSubcircuit(bunCmd);
+	assert.ok(stages);
+	assert.ok(stages.some((s) => s.opLabel === "readFile"), "bun -e should unpack Bun.file");
+	assert.ok(stages.some((s) => s.opLabel === "writeFile"), "bun -e should unpack Bun.write");
+
+	// EXTRACT(EPOCH FROM ts) must NOT create a bogus scan("ts")
+	const extractSql = parseSqlToPlan(
+		"SELECT EXTRACT(EPOCH FROM created_at) AS sec, COUNT(*) FROM events WHERE status = 'ok' GROUP BY 1",
+		"duckdb",
+	);
+	assert.ok(extractSql);
+	const scans: string[] = [];
+	const collectScans = (n: SqlPlanNode) => {
+		if (n.op === "scan") scans.push(n.label);
+		for (const c of n.children) collectScans(c);
+	};
+	collectScans(extractSql.root);
+	assert.deepEqual(scans, ["events"]);
+
+	// CTE with column list + outer WHERE/ORDER/LIMIT
+	const cteSql = parseSqlToPlan(
+		`WITH recent(id, kind) AS (SELECT id, kind FROM raw_events WHERE id > 100)
+     SELECT kind, COUNT(*) AS n FROM recent WHERE kind != 'ping' GROUP BY kind ORDER BY n DESC LIMIT 5`,
+		"sqlite",
+	);
+	assert.ok(cteSql);
+	const ops = flattenOps(cteSql.root);
+	for (const expected of ["scan", "filter", "agg", "sort", "project"]) {
+		assert.ok(ops.includes(expected), `expected ${expected} in ${ops.join(",")}`);
+	}
+
+	// DuckDB COPY (...) TO 'file.parquet'
+	const copySql = parseSqlToPlan("COPY (SELECT id, score FROM metrics WHERE score > 0.5) TO '/tmp/high.parquet'", "duckdb");
+	assert.ok(copySql);
+	assert.equal(copySql.root.op, "op");
+	assert.ok(copySql.root.label.includes("COPY"));
+
+	// Python implicit parenthesized string concatenation for SQL
+	const pyConcat = `
+q = (
+    "SELECT id, status "
+    "FROM jobs "
+    "WHERE status = 'running' "
+    "ORDER BY id DESC LIMIT 10"
+)
+rows = cur.execute(q).fetchall()
+`;
+	const pyStages = parsePythonSubcircuit(pyConcat);
+	assert.ok(pyStages.some((s) => !!s.sqlPlan && s.varName === "rows"), "parenthesized concat SQL var should unpack");
+
+	// Truncated JSON query fallback
+	const truncPlan = extractFirstSqlPlan(`{"db":"/tmp/t.duckdb","query":"\\n SELECT id, kind FROM runs WHERE ok = 1 AND score > ...`, "duckdb");
+	assert.ok(truncPlan);
+});
+

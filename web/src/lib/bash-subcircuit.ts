@@ -33,8 +33,69 @@ export type SubStage = {
   sqlPlan?: SqlPlan
 }
 
+/** Scan a JS string or template literal starting at index `start` (the opening quote/backtick), honoring escapes & `${...}`. */
+function readJsStringLiteral(src: string, start: number): { raw: string; quote: string } | null {
+  const q = src[start]
+  if (q !== "`" && q !== '"' && q !== "'") return null
+  let i = start + 1
+  let buf = ""
+  while (i < src.length) {
+    const ch = src[i]
+    if (ch === "\\" && i + 1 < src.length) {
+      const nxt = src[i + 1]
+      if (nxt === "\n") {
+        // JS string/template line continuation removes backslash + newline
+        i += 2
+        continue
+      }
+      if (nxt === "\r" && src[i + 2] === "\n") {
+        i += 3
+        continue
+      }
+      if (nxt === "n") buf += "\n"
+      else if (nxt === "t") buf += "\t"
+      else if (nxt === "r") buf += "\r"
+      else if (nxt === "\\" || nxt === '"' || nxt === "'" || nxt === "`" || nxt === "$") buf += nxt
+      else buf += "\\" + nxt
+      i += 2
+      continue
+    }
+    if (q === "`" && ch === "$" && src[i + 1] === "{") {
+      // Preserve template interpolation verbatim while balancing nested braces & strings inside `${...}`
+      let j = i + 2
+      let depth = 1
+      let innerQ = ""
+      while (j < src.length && depth > 0) {
+        const c = src[j]
+        if (innerQ) {
+          if (c === "\\" && j + 1 < src.length) {
+            j += 2
+            continue
+          }
+          if (c === innerQ) innerQ = ""
+          j++
+          continue
+        }
+        if (c === '"' || c === "'" || c === "`") innerQ = c
+        else if (c === "{") depth++
+        else if (c === "}") depth--
+        j++
+      }
+      buf += src.slice(i, j)
+      i = j
+      continue
+    }
+    if (ch === q) {
+      return { raw: buf, quote: q }
+    }
+    buf += ch
+    i++
+  }
+  return null
+}
+
 /** Extract the raw command string from a runtime `call.args` or JS AST `tools.bash({ command: ... })` slice. */
-export function extractBashCommand(argsOrSource: string): string | null {
+export function extractBashCommand(argsOrSource: string, constStrings?: Map<string, string>): string | null {
   const s = argsOrSource.trim()
   if (!s) return null
   if (s.startsWith("{")) {
@@ -42,19 +103,39 @@ export function extractBashCommand(argsOrSource: string): string | null {
       const parsed = JSON.parse(s) as { command?: unknown }
       if (typeof parsed.command === "string" && parsed.command.trim()) return parsed.command.trim()
     } catch {
-      // fall through to JS source extraction
+      // Truncated JSON from runtime call.args (ends with `...`): fall through or let AST source win
     }
   }
-  const m = s.match(/command\s*:\s*(`([\s\S]*?)`|"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/)
-  if (!m) return null
-  const raw = m[2] ?? m[3] ?? m[4] ?? ""
-  return raw
-    .replace(/\\n/g, "\n")
-    .replace(/\\t/g, "\t")
-    .replace(/\\"/g, '"')
-    .replace(/\\'/g, "'")
-    .replace(/\\\\/g, "\\")
-    .trim()
+  // Match `{ command: <literal> }` or `{ command: <ident> }`
+  const keyM = /\bcommand\s*:\s*/.exec(s)
+  if (keyM) {
+    const valStart = keyM.index + keyM[0].length
+    const lit = readJsStringLiteral(s, valStart)
+    if (lit && lit.raw.trim()) return lit.raw.trim()
+    if (constStrings) {
+      const idM = /^([A-Za-z_$][\w$]*)/.exec(s.slice(valStart))
+      if (idM && constStrings.has(idM[1])) {
+        const resolved = constStrings.get(idM[1])!.trim()
+        if (resolved) return resolved
+      }
+    }
+  }
+  // Support helper wrapper invocations like `run('git log ...')` or `run(\`...\`)`
+  const callStart = s.indexOf("(")
+  if (callStart >= 0 && !s.startsWith("{")) {
+    let p = callStart + 1
+    while (p < s.length && /\s/.test(s[p])) p++
+    const lit = readJsStringLiteral(s, p)
+    if (lit && lit.raw.trim()) return lit.raw.trim()
+    if (constStrings) {
+      const idM = /^([A-Za-z_$][\w$]*)/.exec(s.slice(p))
+      if (idM && constStrings.has(idM[1])) {
+        const resolved = constStrings.get(idM[1])!.trim()
+        if (resolved) return resolved
+      }
+    }
+  }
+  return null
 }
 
 const REDIRECT = /\s*(?:\d?>&\d|&?\d?>{1,2}\s*\/dev\/null)/g
@@ -81,6 +162,15 @@ function splitShell(src: string, mode: "stmt" | "pipe"): Part[] {
   for (let i = 0; i < src.length; ) {
     const ch = src[i]
     if (ch === "\\" && quote !== "'") {
+      // Shell line continuation `\<newline>` joins physical lines cleanly instead of leaking `\` into the next token
+      if (src[i + 1] === "\n") {
+        i += 2
+        continue
+      }
+      if (src[i + 1] === "\r" && src[i + 2] === "\n") {
+        i += 3
+        continue
+      }
       cur += src.slice(i, i + 2)
       i += 2
       continue
@@ -175,7 +265,7 @@ type Op = Omit<SubStage, "edgeKind" | "edgeLabel" | "from" | "isOut">
 function classifyShellCmd(cmd: string): Op {
   const c = cmd.replace(REDIRECT, "").replace(ENV_PREFIX, "").trim() || cmd.trim()
   const tokens = c.split(/\s+/)
-  const bin = (tokens[0] || "").replace(/^.*\//, "")
+  const bin = (tokens[0] || "").replace(/^['"]|['"]$/g, "").replace(/^.*\//, "")
   const rest = tokens.slice(1).join(" ")
 
   if (/^(grep|egrep|fgrep|rg|ag)$/.test(bin)) {
@@ -286,14 +376,44 @@ function parseShellForItems(varName: string, rhsRaw: string): { count: number; l
 }
 
 function extractHeredocBody(cmd: string): string | null {
-  const here = cmd.match(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2\s*$/)
+  const here = cmd.match(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*(?:\n\s*)*$/)
   return here ? here[3] : null
 }
 
 function extractFlagCode(cmd: string, flag: string): string | null {
-  const re = new RegExp(`(?:^|\\s)${flag}\\s+(['"])([\\s\\S]*)\\1(?:\\s|$)`)
-  const m = cmd.match(re)
-  return m ? m[2] : null
+  const re = new RegExp(`(?:^|\\s)${flag}\\s+`)
+  const m = re.exec(cmd)
+  if (!m) return null
+  let i = m.index + m[0].length
+  const q = cmd[i]
+  if (q !== "'" && q !== '"') return null
+  i++
+  let buf = ""
+  while (i < cmd.length) {
+    const ch = cmd[i]
+    if (q === "'") {
+      // Handle shell single-quote escape pattern '\''
+      if (ch === "'" && cmd.slice(i, i + 4) === "'\\''") {
+        buf += "'"
+        i += 4
+        continue
+      }
+      if (ch === "'") return buf
+      buf += ch
+      i++
+      continue
+    }
+    if (ch === "\\" && i + 1 < cmd.length) {
+      const nxt = cmd[i + 1]
+      buf += nxt === '"' || nxt === "\\" || nxt === "$" || nxt === "`" ? nxt : "\\" + nxt
+      i += 2
+      continue
+    }
+    if (ch === '"') return buf
+    buf += ch
+    i++
+  }
+  return null
 }
 
 function pythonBody(cmd: string): string | null {
@@ -311,7 +431,7 @@ function nestedShellBody(cmd: string): string | null {
 function nodeOrBunBody(cmd: string): string | null {
   const clean = cmd.replace(ENV_PREFIX, "").trim()
   if (!/^(?:\S*\/)?(?:node|bun)\s/.test(clean)) return null
-  return extractFlagCode(clean, "-e") ?? extractHeredocBody(clean)
+  return extractFlagCode(clean, "-e") ?? extractFlagCode(clean, "--eval") ?? extractFlagCode(clean, "eval") ?? extractHeredocBody(clean)
 }
 
 /** Extract a SqlPlan from `sqlite3 <db> "SELECT ..."` / `duckdb -c "SELECT ..."` / heredoc SQL CLI invocations. */
@@ -368,7 +488,7 @@ function extractSqlCliOp(cmd: string): Op | null {
   }
 }
 
-/** Unpack inline `node -e` / `bun -e` snippets (embedded SQL, JSON.parse, fetch, fs.readFileSync). */
+/** Unpack inline `node -e` / `bun -e` snippets (embedded SQL, file I/O, JSON.parse, fetch, console.log). */
 function nodeOps(body: string): Op[] {
   const ops: Op[] = []
   const sqlPlan = extractFirstSqlPlan(body, /\bduckdb\b/i.test(body) ? "duckdb" : "sqlite")
@@ -383,11 +503,26 @@ function nodeOps(body: string): Op[] {
       sqlPlan,
     })
   }
+  if (/\b(?:Bun\.file|readFileSync|readFile)\s*\(/.test(body)) {
+    const fileM = /\b(?:Bun\.file|readFileSync|readFile)\s*\(\s*(['"`])([^'"`]+)\1/.exec(body)
+    ops.push({ kind: "transform", opClass: "parse", sym: "{}", opLabel: "readFile", detail: fileM ? trunc(fileM[2].split("/").pop() || fileM[2], 22) : "js", source: body })
+  }
   if (/\bfetch\s*\(/.test(body)) {
     ops.push({ kind: "transform", opClass: "fn", sym: "◆", opLabel: "fetch", detail: "js", source: body })
   }
   if (/\bJSON\.parse\s*\(/.test(body)) {
     ops.push({ kind: "transform", opClass: "parse", sym: "{}", opLabel: "JSON.parse", detail: "js", source: body })
+  }
+  const importM = /\bimport\s+\{\s*([A-Za-z_]\w*)/.exec(body)
+  if (importM && !ops.length) {
+    ops.push({ kind: "transform", opClass: "fn", sym: "λ", opLabel: importM[1], detail: "bun/node", source: body })
+  }
+  if (/\b(?:Bun\.write|writeFileSync|writeFile)\s*\(/.test(body)) {
+    const outM = /\b(?:Bun\.write|writeFileSync|writeFile)\s*\(\s*(['"`])([^'"`]+)\1/.exec(body)
+    ops.push({ kind: "transform", opClass: "fn", sym: "✎", opLabel: "writeFile", detail: outM ? trunc(outM[2].split("/").pop() || outM[2], 22) : "js", source: body })
+  }
+  if (/\bconsole\.log\s*\(/.test(body) && ops.length === 0) {
+    ops.push({ kind: "transform", opClass: "fn", sym: "◆", opLabel: "console.log", detail: trunc(body, 22), source: body })
   }
   return ops
 }
@@ -398,7 +533,7 @@ const ASSIGN = /^([A-Za-z_]\w*)=(?:"?\$\(([\s\S]*)\)"?|\S*|"[^"]*"|'[^']*')$/
 const SILENT = /^(sleep|mkdir|touch|rm|cp|mv|kill|wait)\b|(^|\s)(?:1|&)?>{1,2}\s*[^&\s]/
 /** Stateful/mutating/build-test-deploy commands form strict sequential barriers — never parallel fan-out branches. */
 const SEQUENTIAL_EFFECT =
-  /^(?:git\s+(?:add|commit|push|pull|fetch|checkout|switch|merge|rebase|reset|stash|tag|rm|mv|cherry-pick|revert)\b|bun\s+(?:test|run|install|add|remove|build|scripts\/)\b|(?:npm|pnpm|yarn|uv|pip|brew|cargo|make|tectonic|launchctl)\b|rexcel\s+(?:set|rm|stop|land|revert)\b|rex\s+(?:block|send|new|kill|cp|do)\b|(?:rm|mv|cp|mkdir|chmod|chown|ln|touch|kill|pkill|tee)\b|sed\s+-i\b)/
+  /^(?:git\s+(?:add|commit|push|pull|fetch|checkout|switch|merge|rebase|reset|stash|tag|rm|mv|cherry-pick|revert)\b|(?:\S*\/)?(?:python[\d.]*\s+\S+\.py|bash\s+\S+\.sh|sh\s+\S+\.sh|swift|tectonic)\b|bun\s+(?:test|run|install|add|remove|build|scripts\/)\b|(?:npm|pnpm|yarn|uv|pip|brew|cargo|make|launchctl)\b|rexcel\s+(?:set|rm|stop|land|revert)\b|rex\s+(?:block|send|new|kill|cp|do)\b|(?:rm|mv|cp|mkdir|chmod|chown|ln|touch|kill|pkill|tee)\b|sed\s+-i\b)/
 
 /**
  * Recursively decompose a bash script across language boundaries into stages with explicit inputs (`from`) and `sqlPlan`.
@@ -552,14 +687,21 @@ export function parseBashSubcircuit(cmd: string): SubStage[] | null {
   const pipeline = (src: string, from: number[], kind: SubStage["edgeKind"], label: string | undefined, depth: number): number[] =>
     splitShell(src, "pipe").reduce((prev, p, i) => command(p.text, prev, i ? "data" : kind, i ? "|" : label, depth), from)
 
-  /** A run of statements: silent & mutating/barrier commands extend the sequential trunk; independent probes branch off it. */
+  /** A run of statements: silent & mutating/barrier commands (or `set -e` fail-fast mode) extend the sequential trunk; independent probes branch off it. */
   const block = (src: string, from: number[], firstLabel: string | undefined, depth: number): { outs: number[]; trunk: number[] } => {
     let trunk = from
     let last = from
     let outs: number[] = []
     let label = firstLabel
     let lastPrinted: number[] = []
+    let strictSeq = false
     for (const { text, op } of splitShell(src, "stmt")) {
+      // Honor shell fail-fast mode (`set -e`, `set -euo pipefail`, `set -o errexit`) as strict sequential barriers
+      if (/^set\s+/.test(text)) {
+        if (/\s-[a-z]*e|\s-o\s+errexit\b/.test(text)) strictSeq = true
+        else if (/\s\+[a-z]*e|\s\+o\s+errexit\b/.test(text)) strictSeq = false
+        continue
+      }
       if (SCENERY.test(text) || (op === "||" && /^(true|:|echo\b)/.test(text))) continue
       const banner = text.match(/^echo\s+["']?[=\-# ]*(.*?)[=\-# ]*["']?$/)
       if (banner) {
@@ -571,7 +713,7 @@ export function parseBashSubcircuit(cmd: string): SubStage[] | null {
       if (assign && !assign[2]) continue
       const clean = text.replace(ENV_PREFIX, "").replace(/'[^']*'|"[^"]*"/g, "''")
       const silent = !!assign || (SILENT.test(clean) && !/<</.test(text))
-      const barrier = !assign && SEQUENTIAL_EFFECT.test(clean)
+      const barrier = !assign && (strictSeq || SEQUENTIAL_EFFECT.test(clean))
       const seq = chained || silent || barrier
       const before = stages.length
       const srcFrom = seq && last !== from ? last : trunk

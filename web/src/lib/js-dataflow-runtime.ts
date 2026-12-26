@@ -1,8 +1,8 @@
 import type { CodemodeCall } from "@/components/CodemodeBox"
 import { extractBashCommand, parseBashSubcircuit } from "@/lib/bash-subcircuit"
 import type { Stmt } from "@/lib/js-ast"
-import type { DataflowEdge, DataflowNode, ReturnEntry } from "@/lib/js-dataflow"
-import { extractFirstSqlPlan } from "@/lib/sql-plan"
+import type { DataflowEdge, DataflowNode, ReturnEntry } from "@/lib/js-dataflow-types"
+import { extractFirstSqlPlan, extractStringLiterals } from "@/lib/sql-plan"
 
 export type LoopIterationSlice = {
   k: number
@@ -306,6 +306,269 @@ export function attachLoopProgress(
   }
 }
 
+/** Extract distinctive literal tokens from an AST call's source (including multi-line & long template literals). */
+export function extractArgHints(srcSlice: string): string[] {
+  const hints: string[] = []
+  const seen = new Set<string>()
+  const push = (raw: string) => {
+    const s = raw.trim().toLowerCase()
+    if (s.length < 3 || seen.has(s)) return
+    seen.add(s)
+    hints.push(s)
+  }
+  for (const lit of extractStringLiterals(srcSlice)) {
+    const trimmed = lit.trim()
+    if (trimmed.length < 3) continue
+    const firstLine = trimmed
+      .split("\n")
+      .map((l) => l.trim())
+      .find((l) => l.length >= 3 && !l.startsWith("#"))
+    if (firstLine) {
+      push(firstLine.slice(0, 72))
+      if (firstLine.includes("/")) {
+        const tail = firstLine.split("/").filter(Boolean).slice(-2).join("/")
+        push(tail.slice(0, 64))
+      }
+    }
+    for (const pm of trimmed.matchAll(/[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]{3,60}/g)) {
+      const segs = pm[0].split("/").filter(Boolean)
+      push(segs.slice(-2).join("/"))
+      if (hints.length >= 10) break
+    }
+    if (hints.length >= 12) break
+  }
+  return hints
+}
+
+/**
+ * Bind AST tool nodes to actual runtime CodemodeCall telemetry (sourceLine -> literal hints -> single-site ->
+ * positional in-order match -> loop/parallel batch absorption -> fallback `rt_*` nodes for truly dynamic calls).
+ */
+export function bindRuntimeCalls(
+  nodes: DataflowNode[],
+  edges: DataflowEdge[],
+  returns: ReturnEntry[],
+  collapsedRuntime: CodemodeCall[],
+  normToolName: (name: string) => string,
+  nextId: (prefix: string) => string,
+  startOrderGroup: number,
+): { finalNodes: DataflowNode[]; finalEdges: DataflowEdge[]; batchMembers: Map<string, CodemodeCall[]> } {
+  const claimed = new Set<number>()
+  const astToolNodes = nodes.filter((n) => n.kind === "tool")
+
+  // Pass 0: Explicit runtime sourceLine attribution (exact 1:1 when present)
+  for (const tn of astToolNodes) {
+    const wantNorm = normToolName(tn.toolName || tn.opLabel)
+    const idx = collapsedRuntime.findIndex((rc, i) => !claimed.has(i) && rc.sourceLine === tn.line && normToolName(rc.name) === wantNorm)
+    if (idx >= 0) {
+      claimed.add(idx)
+      tn.call = collapsedRuntime[idx]
+    }
+  }
+
+  // Pass 1: Literal hint matching (path/query/command-head tokens inside AST call vs runtime args/subject)
+  for (const tn of astToolNodes) {
+    if (tn.call) continue
+    const wantNorm = normToolName(tn.toolName || tn.opLabel)
+    const hints = extractArgHints(tn.source)
+    if (!hints.length) continue
+    let bestIdx = -1
+    let bestScore = 0
+    collapsedRuntime.forEach((rc, idx) => {
+      if (claimed.has(idx)) return
+      if (normToolName(rc.name) !== wantNorm) return
+      const haystack = `${rc.args} ${JSON.stringify(rc.subject ?? {})}`.toLowerCase()
+      let score = 0
+      for (const h of hints) {
+        if (haystack.includes(h)) score += h.length
+      }
+      if (score > bestScore) {
+        bestScore = score
+        bestIdx = idx
+      }
+    })
+    if (bestIdx >= 0 && bestScore > 0) {
+      claimed.add(bestIdx)
+      tn.call = collapsedRuntime[bestIdx]
+    }
+  }
+
+  const sites = new Map<string, number>()
+  for (const tn of astToolNodes) {
+    const name = normToolName(tn.toolName || tn.opLabel)
+    sites.set(name, (sites.get(name) ?? 0) + 1)
+  }
+
+  // Pass 2: Unambiguous single-site match
+  for (const tn of astToolNodes) {
+    if (tn.call) continue
+    const wantNorm = normToolName(tn.toolName || tn.opLabel)
+    if (sites.get(wantNorm) !== 1) continue
+    const idx = collapsedRuntime.findIndex((rc, i) => !claimed.has(i) && normToolName(rc.name) === wantNorm)
+    if (idx >= 0) {
+      claimed.add(idx)
+      tn.call = collapsedRuntime[idx]
+    }
+  }
+
+  // Pass 2b: Positional in-order matching for remaining unclaimed AST tool sites of the same toolName.
+  const unclaimedByTool = new Map<string, DataflowNode[]>()
+  for (const tn of astToolNodes) {
+    if (tn.call) continue
+    const wantNorm = normToolName(tn.toolName || tn.opLabel)
+    const list = unclaimedByTool.get(wantNorm) ?? []
+    list.push(tn)
+    unclaimedByTool.set(wantNorm, list)
+  }
+  for (const [wantNorm, tns] of unclaimedByTool) {
+    const remRt: number[] = []
+    collapsedRuntime.forEach((rc, idx) => {
+      if (!claimed.has(idx) && normToolName(rc.name) === wantNorm) remRt.push(idx)
+    })
+    if (!remRt.length) continue
+    const pairCount = Math.min(tns.length, remRt.length)
+    for (let k = 0; k < pairCount; k++) {
+      claimed.add(remRt[k])
+      tns[k].call = collapsedRuntime[remRt[k]]
+    }
+  }
+
+  // Pass 3: Absorb repeated runtime calls into loop / scatter AST tool nodes as a depth-stacked batch.
+  // Fixed-array `Promise.all([a, b, c])` items are 1-shot siblings, NOT repeatable loop/scatter sites.
+  // Walk `control`/`data` ancestors (stopping at `gather` joins, never post-loop `effect` spines) so
+  // multi-stage `Promise.all(arr.map(...))` chains (e.g. scatter -> read -> complete -> write -> bash) all batch cleanly.
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const inNonEffect = new Map<string, string[]>()
+  for (const e of edges) {
+    if (e.kind === "effect") continue
+    const list = inNonEffect.get(e.to) ?? []
+    list.push(e.from)
+    inNonEffect.set(e.to, list)
+  }
+  const isRepeatableSite = (tn: DataflowNode): boolean => {
+    const seen = new Set<string>([tn.id])
+    const queue = [...(inNonEffect.get(tn.id) ?? [])]
+    while (queue.length) {
+      const pid = queue.pop()!
+      if (seen.has(pid)) continue
+      seen.add(pid)
+      const p = byId.get(pid)
+      if (!p) continue
+      if (p.kind === "loop" || p.opClass === "scatter") return true
+      if (p.opClass === "gather") continue
+      for (const gp of inNonEffect.get(pid) ?? []) {
+        if (!seen.has(gp)) queue.push(gp)
+      }
+    }
+    return false
+  }
+
+  const batchMembers = new Map<string, CodemodeCall[]>()
+  const loopSitesByTool = new Map<string, DataflowNode[]>()
+  for (const tn of astToolNodes) {
+    if (!tn.call || tn.call.sys1Fanout) continue
+    if (!isRepeatableSite(tn)) continue
+    const wantNorm = normToolName(tn.toolName || tn.opLabel)
+    const list = loopSitesByTool.get(wantNorm) ?? []
+    list.push(tn)
+    loopSitesByTool.set(wantNorm, list)
+  }
+
+  // Assign each remaining unclaimed runtime call to its matching repeatable loop/scatter site
+  const extrasByNode = new Map<string, number[]>()
+  for (const [wantNorm, sitesForTool] of loopSitesByTool) {
+    const siteHints = sitesForTool.map((tn) => extractArgHints(tn.source))
+    let rr = 0
+    collapsedRuntime.forEach((rc, idx) => {
+      if (claimed.has(idx) || normToolName(rc.name) !== wantNorm) return
+      let target: DataflowNode | undefined
+      if (rc.sourceLine !== undefined) {
+        target = sitesForTool.find((tn) => tn.line === rc.sourceLine)
+      }
+      if (!target && sitesForTool.length === 1) {
+        target = sitesForTool[0]
+      }
+      if (!target && sitesForTool.length > 1) {
+        const haystack = `${rc.args} ${JSON.stringify(rc.subject ?? {})}`.toLowerCase()
+        let bestScore = 0
+        sitesForTool.forEach((tn, si) => {
+          let score = 0
+          for (const h of siteHints[si]) if (haystack.includes(h)) score += h.length
+          if (score > bestScore) {
+            bestScore = score
+            target = tn
+          }
+        })
+        if (!target) target = sitesForTool[rr++ % sitesForTool.length]
+      }
+      if (target) {
+        const arr = extrasByNode.get(target.id) ?? []
+        arr.push(idx)
+        extrasByNode.set(target.id, arr)
+      }
+    })
+  }
+
+  for (const [tnId, extras] of extrasByNode) {
+    const tn = byId.get(tnId)
+    if (!tn || !tn.call || !extras.length) continue
+    let bytes = tn.call.outputBytes ?? 0
+    let minS = tn.call.start ?? Infinity
+    let maxE = tn.call.end ?? -Infinity
+    const group: CodemodeCall[] = [tn.call]
+    for (const idx of extras) {
+      claimed.add(idx)
+      const rc = collapsedRuntime[idx]
+      group.push(rc)
+      bytes += rc.outputBytes ?? 0
+      if (rc.start !== undefined && rc.start < minS) minS = rc.start
+      if (rc.end !== undefined && rc.end > maxE) maxE = rc.end
+    }
+    batchMembers.set(tn.id, group)
+    tn.batchCount = 1 + extras.length
+    tn.batchBytes = bytes
+    tn.batchMs = Number.isFinite(minS) && Number.isFinite(maxE) ? Math.max(0, maxE - minS) : tn.call.durationMs
+  }
+
+  // Drop unmatched non-tool runtime helper calls like `models.getAvailableOfType` ONLY if they have no downstream consumers
+  const unusedHelpers = new Set<string>()
+  for (const n of nodes) {
+    if (n.kind === "tool" && !n.call && n.toolName?.startsWith("models.get")) {
+      const hasOut = edges.some((e) => e.from === n.id) || returns.some((r) => r.from === n.id)
+      if (!hasOut) unusedHelpers.add(n.id)
+    }
+  }
+  const finalNodes = unusedHelpers.size ? nodes.filter((n) => !unusedHelpers.has(n.id)) : nodes
+  const finalNodeIds = new Set(finalNodes.map((n) => n.id))
+  const finalEdges = unusedHelpers.size ? edges.filter((e) => finalNodeIds.has(e.from) && finalNodeIds.has(e.to)) : edges
+
+  // Represent any remaining unclaimed dynamic runtime call (wired sequentially onto the effect spine so it's never orphaned)
+  let orderGroup = startOrderGroup
+  let prevRtId: string | undefined = finalNodes.length ? finalNodes[finalNodes.length - 1].id : undefined
+  collapsedRuntime.forEach((rc, idx) => {
+    if (claimed.has(idx)) return
+    const id = nextId("rt")
+    finalNodes.push({
+      id,
+      kind: "tool",
+      opClass: "expr",
+      sym: "○",
+      opLabel: rc.name,
+      source: rc.args,
+      line: 1,
+      toolName: rc.name,
+      call: rc,
+      orderGroup: ++orderGroup,
+    })
+    if (prevRtId) {
+      finalEdges.push({ id: `e_${finalEdges.length + 1}`, from: prevRtId, to: id, kind: "effect" })
+    }
+    prevRtId = id
+  })
+
+  return { finalNodes, finalEdges, batchMembers }
+}
+
 /** Expand structured `tools.bash` calls (for-loops, pipelines, && chains, python heredocs) into nested stages. */
 export function expandBashSubcircuits(
   finalNodes: DataflowNode[],
@@ -313,10 +576,14 @@ export function expandBashSubcircuits(
   returns: ReturnEntry[],
   normToolName: (name: string) => string,
   nextId: (prefix: string) => string,
+  constStrings?: Map<string, string>,
 ) {
   const bashToExpand = finalNodes.filter((n) => n.kind === "tool" && normToolName(n.toolName || n.opLabel) === "bash")
   for (const bn of bashToExpand) {
-    const cmd = extractBashCommand(bn.call?.args || "") || extractBashCommand(bn.source)
+    // Prefer full untruncated AST source over runtime `call.args` (which is truncated at ~200 chars in logs)
+    const srcCmd = extractBashCommand(bn.source, constStrings)
+    const callCmd = bn.call?.args ? extractBashCommand(bn.call.args) : null
+    const cmd = srcCmd || callCmd
     if (!cmd) continue
     const stages = parseBashSubcircuit(cmd)
     if (!stages || (stages.length < 2 && !stages.some((st) => !!st.sqlPlan))) continue
@@ -352,18 +619,24 @@ export function expandBashSubcircuits(
  * Fallback SQL AST unpacking for non-bash nodes that contain embedded SQL (e.g. `tools.sql` before a DuckDB profile
  * arrives, or JS expressions calling `db.prepare("SELECT ...")` / holding a SQL query string).
  */
-export function attachEmbeddedSql(finalNodes: DataflowNode[]) {
+export function attachEmbeddedSql(finalNodes: DataflowNode[], constStrings?: Map<string, string>) {
   for (const n of finalNodes) {
     if (n.call?.sqlPlan || n.sqlPlan) continue
     if (n.id.startsWith("sh_")) continue
     if (n.kind === "loop" || n.kind === "gate" || n.opClass === "gather") continue
     const tool = n.call?.name ?? n.toolName
     if (tool === "bash") continue
-    const src = n.call?.args || n.source
-    if (!src || src.length < 16) continue
-    if (tool === "sql" || /\b(?:select|with|insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i.test(src)) {
-      const plan = extractFirstSqlPlan(src, tool === "sql" ? "duckdb" : "sqlite")
-      if (plan) n.sqlPlan = plan
+    const engine: "duckdb" | "sqlite" = tool === "sql" ? "duckdb" : "sqlite"
+    // Prefer full AST `n.source` before potentially truncated `n.call?.args`
+    for (const src of [n.source, n.call?.args]) {
+      if (!src || src.length < 16) continue
+      if (tool === "sql" || /\b(?:select|with|insert\s+into|update\s+\w+\s+set|delete\s+from|copy\s*\()\b/i.test(src)) {
+        const plan = extractFirstSqlPlan(src, engine, constStrings)
+        if (plan) {
+          n.sqlPlan = plan
+          break
+        }
+      }
     }
   }
 }

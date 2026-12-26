@@ -53,6 +53,50 @@ const trunc = (s: string, max = 26) => {
   return clean.length > max ? clean.slice(0, max - 1) + "…" : clean
 }
 
+/** Split a single logical Python line on top-level `;` outside quotes and `()[]{}` (for `python3 -c 'a; b; c'`). */
+function splitTopLevelSemicolons(text: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quote) {
+      if (ch === "\\" && i + 1 < text.length) {
+        i++
+        continue
+      }
+      if (quote.length === 3 && text.slice(i, i + 3) === quote) {
+        quote = null
+        i += 2
+        continue
+      }
+      if (quote.length === 1 && ch === quote) quote = null
+      continue
+    }
+    const tri = text.slice(i, i + 3)
+    if (tri === '"""' || tri === "'''") {
+      quote = tri
+      i += 2
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if ("([{".includes(ch)) depth++
+    else if (")]}".includes(ch) && depth > 0) depth--
+    else if (ch === ";" && depth === 0) {
+      const piece = text.slice(start, i).trim()
+      if (piece) parts.push(piece)
+      start = i + 1
+    }
+  }
+  const tail = text.slice(start).trim()
+  if (tail) parts.push(tail)
+  return parts
+}
+
 /** Join multiline Python statements across (), [], {}, triple quotes, and trailing backslashes while preserving indent. */
 function tokenizeLogicalLines(src: string): LogicalLine[] {
   const rawLines = src.replace(/\r\n/g, "\n").split("\n")
@@ -66,7 +110,14 @@ function tokenizeLogicalLines(src: string): LogicalLine[] {
   const flush = () => {
     const trimmed = buf.trim()
     if (trimmed && !trimmed.startsWith("#")) {
-      out.push({ indent: startIndent, text: trimmed })
+      // Do not split compound headers (`if x: a(); b()`) here — `splitInlineBody` handles the `:` suite first
+      if (/^(?:async\s+)?(?:for|while|if|elif|else|with|def|try|except|finally)\b/.test(trimmed)) {
+        out.push({ indent: startIndent, text: trimmed })
+      } else {
+        for (const piece of splitTopLevelSemicolons(trimmed)) {
+          out.push({ indent: startIndent, text: piece })
+        }
+      }
     }
     buf = ""
     parenDepth = 0
@@ -305,13 +356,23 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
     const lhs = assignM ? assignM[1].trim() : undefined
     const rhs = assignM ? assignM[2].trim() : text
 
-    // Track SQL string variable assignments (e.g. `q = """SELECT ..."""`) so later `con.execute(q)` unpacks cleanly.
+    // Track SQL string variable assignments (e.g. `q = """SELECT ..."""` or parenthesized concat) so later `con.execute(q)` unpacks cleanly.
     if (lhs && !lhs.includes(",")) {
       const lits = extractStringLiterals(rhs)
-      if (lits.length === 1 && looksLikeSql(lits[0]) && !/\b(?:execute|sql|read_sql|query)\s*\(/i.test(rhs)) {
+      if (lits.length >= 1 && looksLikeSql(lits[0]) && !/\b(?:execute|sql|read_sql|query)\s*\(/i.test(rhs)) {
         varSql.set(lhs, lits[0])
         return prev
       }
+    }
+
+    // 0. Assertions (`assert cond, msg`)
+    const assertM = text.match(/^assert\s+([\s\S]+)$/)
+    if (assertM) {
+      const idx = push(
+        { kind: "gate", opClass: "branch", sym: "✓", opLabel: "assert", detail: trunc(assertM[1], 24), source: text, edgeKind: "control", edgeLabel },
+        prev,
+      )
+      return idx >= 0 ? [idx] : prev
     }
 
     // 1. Embedded SQL call (con.execute, cur.execute, duckdb.sql, pd.read_sql, sqlite3.connect().execute, etc.)
@@ -393,6 +454,27 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
       return idx >= 0 ? [idx] : prev
     }
 
+    // 6b. File writes / artifact export / subprocess
+    const writeM = rhs.match(/\b(json\.dumps?|yaml\.safe_dump|shutil\.copy\w*|os\.makedirs)\s*\(|\.(write_text|write_bytes|savefig|to_csv|to_json|to_parquet)\s*\(/)
+    if (writeM) {
+      const opName = (writeM[1] || writeM[2] || "write").replace(/^\./, "")
+      if (opName !== "json.dumps" || lhs) {
+        const idx = push(
+          { kind: "transform", opClass: "fn", sym: "✎", opLabel: opName, detail: lhs ? `${lhs} ←` : trunc(rhs, 24), source: text, varName: lhs, edgeKind: "data", edgeLabel },
+          prev,
+        )
+        return idx >= 0 ? [idx] : prev
+      }
+    }
+
+    if (/\b(?:subprocess\.(?:run|Popen|check_output|check_call)|os\.system)\s*\(/.test(rhs)) {
+      const idx = push(
+        { kind: "transform", opClass: "fn", sym: "◆", opLabel: "subprocess", detail: trunc(rhs, 24), source: text, varName: lhs, edgeKind: "effect", edgeLabel },
+        prev,
+      )
+      return idx >= 0 ? [idx] : prev
+    }
+
     // 7. Output / print
     const printM = text.match(/^(?:print|sys\.stdout\.write)\s*\(([\s\S]*)\)$/)
     if (printM) {
@@ -412,6 +494,16 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
       return idx >= 0 ? [idx] : prev
     }
 
+    // 8. Collection mutation (`arr.append(...)`, `items.extend(...)`, `seen.add(...)`)
+    const mutM = text.match(/^([A-Za-z_][\w.]*)\.(append|extend|add|update)\s*\(([\s\S]*)\)$/)
+    if (mutM) {
+      const idx = push(
+        { kind: "transform", opClass: "gather", sym: "⊕", opLabel: `${mutM[1]}.${mutM[2]}`, detail: trunc(mutM[3], 22), source: text, varName: mutM[1], edgeKind: "data", edgeLabel },
+        prev,
+      )
+      return idx >= 0 ? [idx] : prev
+    }
+
     return prev
   }
 
@@ -423,7 +515,10 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
     for (let i = 0; i < blocks.length; i++) {
       const blk = blocks[i]
       const { head, inline } = splitInlineBody(blk.header.text)
-      const bodyBlocks: PyBlock[] = inline ? [{ header: { indent: blk.header.indent + 2, text: inline }, body: [] }, ...blk.body] : blk.body
+      const inlineBlocks: PyBlock[] = inline
+        ? splitTopLevelSemicolons(inline).map((piece) => ({ header: { indent: blk.header.indent + 2, text: piece }, body: [] }))
+        : []
+      const bodyBlocks: PyBlock[] = [...inlineBlocks, ...blk.body]
 
       // `for ... in ...:`
       const forH = splitForHeader(head)
@@ -464,7 +559,25 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
 
         if (loopIdx >= 0) {
           const bodyStart = stages.length
-          const bodyOut = walkList(bodyBlocks, [loopIdx])
+          let bodyOut = walkList(bodyBlocks, [loopIdx])
+          if (stages.length === bodyStart && bodyBlocks.length > 0) {
+            const firstMeaningful = bodyBlocks.find((b) => !/^(?:pass|continue|break|import\b|from\b)/.test(b.header.text))
+            if (firstMeaningful) {
+              const fbIdx = push(
+                {
+                  kind: "transform",
+                  opClass: "expr",
+                  sym: "↦",
+                  opLabel: trunc(firstMeaningful.header.text.split(/[=(]/)[0].trim() || "step", 18),
+                  detail: trunc(firstMeaningful.header.text, 24),
+                  source: firstMeaningful.header.text,
+                  edgeKind: "control",
+                },
+                [loopIdx],
+              )
+              if (fbIdx >= 0) bodyOut = [fbIdx]
+            }
+          }
           if (stages.length > bodyStart) {
             const bodyIdxs: number[] = []
             for (let bi = bodyStart; bi < stages.length; bi++) bodyIdxs.push(bi)
@@ -494,7 +607,25 @@ export function parsePythonSubcircuit(body: string, maxStages = 40): PyStage[] {
         pendingLabel = undefined
         if (loopIdx >= 0) {
           const bodyStart = stages.length
-          const bodyOut = walkList(bodyBlocks, [loopIdx])
+          let bodyOut = walkList(bodyBlocks, [loopIdx])
+          if (stages.length === bodyStart && bodyBlocks.length > 0) {
+            const firstMeaningful = bodyBlocks.find((b) => !/^(?:pass|continue|break|import\b|from\b)/.test(b.header.text))
+            if (firstMeaningful) {
+              const fbIdx = push(
+                {
+                  kind: "transform",
+                  opClass: "expr",
+                  sym: "↦",
+                  opLabel: trunc(firstMeaningful.header.text.split(/[=(]/)[0].trim() || "step", 18),
+                  detail: trunc(firstMeaningful.header.text, 24),
+                  source: firstMeaningful.header.text,
+                  edgeKind: "control",
+                },
+                [loopIdx],
+              )
+              if (fbIdx >= 0) bodyOut = [fbIdx]
+            }
+          }
           if (stages.length > bodyStart) {
             const bodyIdxs: number[] = []
             for (let bi = bodyStart; bi < stages.length; bi++) bodyIdxs.push(bi)

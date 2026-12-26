@@ -11,5 +11,6 @@ bun install --frozen-lockfile --ignore-scripts
 bun run check
 node --test --test-concurrency=2 artifacts/*.test.ts harness/*.test.ts memory/*.test.ts server/*.test.ts ref/*.test.ts usage/*.test.ts todos/*.test.ts explorer/*.test.ts
 bun test workers/runner.test.ts workers/capacity.test.ts scripts/deploy.test.ts
+(cd web && bun test src/lib/js-dataflow.test.ts)
 (cd web && bun run build)
 python3 scripts/check-startup.py
