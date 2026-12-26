@@ -10,6 +10,7 @@ import {
 	evaluateShadowEvidenceGate,
 	guardFailoverChain,
 	planRoute,
+	providerAccountHealthKey,
 	providerAccountsForSelection,
 	quotaPressureFromPlanStates,
 	type BillingClass,
@@ -1036,4 +1037,449 @@ export const buildShadowRoutingSnapshot = (opts: ShadowSnapshotOptions = {}): Sh
 		launchReservation,
 		recordsCount: records.length,
 	};
+};
+
+export { providerAccountHealthKey };
+
+export type ShadowAttemptSurface = "thread" | "llm_query" | "worker";
+
+export interface ProviderAccountHealthSnapshot {
+	readonly healthKey: string;
+	readonly provider: string;
+	readonly accountId: string;
+	readonly scope: "account" | "provider_unscoped" | "unknown";
+	readonly status: "healthy" | "tripped" | "unknown";
+	readonly tripped: boolean;
+	readonly failures: number;
+	readonly reason: string | null;
+	readonly trippedAt: number | null;
+	readonly cooldownUntil: number | null;
+}
+
+export interface ShadowFailoverDecisionInput {
+	readonly registry?: RoutingRegistry;
+	readonly surface?: ShadowAttemptSurface;
+	/** Resolved domain for the failing thread/call. Unset/null/"unknown" fails closed (blocked, never cross-account). */
+	readonly domainId?: DomainId | "unknown" | null;
+	/** Domains affected if switchAll is true (e.g. ["work", "personal"] for a mixed fleet). */
+	readonly affectedDomains?: readonly (DomainId | "unknown")[];
+	readonly switchAll: boolean;
+	readonly chain: readonly string[];
+	readonly providerAccounts?: Record<string, string>;
+	readonly failedProvider?: string;
+	readonly failedAccountId?: string;
+	readonly failureReason?: string;
+	readonly health?: Record<string, ProviderHealthEntry>;
+	readonly entitlements?: Record<string, Partial<Entitlement>>;
+	readonly creditBalances?: Record<string, CreditBalanceObservation>;
+	readonly now?: number;
+	readonly defaultCooldownMs?: number;
+}
+
+export type ShadowFailoverOutcome = "allow_switch_all" | "fallback_per_thread" | "blocked";
+
+export interface ShadowFailoverDecision {
+	readonly mode: "shadow";
+	readonly enforced: false;
+	readonly liveSwitchingEnabled: false;
+	readonly liveProbesEnabled: false;
+	readonly surface: ShadowAttemptSurface;
+	readonly domainId: DomainId | "unknown";
+	readonly requestedScope: "all" | "thread";
+	readonly effectiveScope: "all" | "thread" | "none";
+	readonly decision: ShadowFailoverOutcome;
+	readonly switchAllRejected: boolean;
+	readonly switchAllRejectionCodes: readonly string[];
+	readonly selectedModelId: string | null;
+	readonly selectedRouteId: string | null;
+	readonly selectedPayerId: string | null;
+	readonly selectedAccountId: string | null;
+	readonly selectedProvider: string | null;
+	readonly selectedHealthKey: string | null;
+	readonly blockReasons: readonly string[];
+	readonly evaluatedHealth: readonly ProviderAccountHealthSnapshot[];
+}
+
+export interface ShadowAttemptContext {
+	readonly threadId?: number | null;
+	readonly parentThreadId?: number | null;
+	readonly parentRunId?: string | null;
+	readonly callId?: string | null;
+	readonly jobId?: string | null;
+}
+
+export interface ShadowAttemptReceiptInput extends ShadowFailoverDecisionInput {
+	readonly context?: ShadowAttemptContext;
+	readonly requestedModel?: string | null;
+	readonly actualExecution?: {
+		readonly provider: string;
+		readonly accountId: string;
+		readonly modelId: string;
+		readonly observed: boolean;
+	} | null;
+}
+
+export interface ShadowAttemptReceipt {
+	readonly schema: "log.shadow-attempt-receipt/v1";
+	readonly mode: "shadow";
+	readonly enforced: false;
+	readonly liveSwitchingEnabled: false;
+	readonly liveProbesEnabled: false;
+	readonly recordedAt: number;
+	readonly surface: ShadowAttemptSurface;
+	readonly context: {
+		readonly threadId: number | null;
+		readonly parentThreadId: number | null;
+		readonly parentRunId: string | null;
+		readonly callId: string | null;
+		readonly jobId: string | null;
+	};
+	readonly requested: {
+		readonly domainId: DomainId | "unknown";
+		readonly modelId: string | null;
+		readonly failedProvider: string | null;
+		readonly failedAccountId: string | null;
+		readonly failedHealthKey: string | null;
+		readonly switchAll: boolean;
+		readonly affectedDomains: readonly string[];
+		readonly chain: readonly string[];
+	};
+	readonly actual: {
+		readonly provider: string | null;
+		readonly accountId: string | null;
+		readonly modelId: string | null;
+		readonly healthKey: string | null;
+		readonly observed: boolean;
+	};
+	readonly shadow: ShadowFailoverDecision;
+}
+
+const deepFreeze = <T>(value: T): Readonly<T> => {
+	if (value && typeof value === "object" && !Object.isFrozen(value)) {
+		Object.freeze(value);
+		for (const k of Object.keys(value as Record<string, unknown>)) {
+			deepFreeze((value as Record<string, unknown>)[k]);
+		}
+	}
+	return value;
+};
+
+/**
+ * Resolve health identity for a specific (provider, accountId) pair without conflating sibling accounts.
+ * Prefers exact `provider:accountId` entries; falls back to legacy bare `provider` entries marked `provider_unscoped`.
+ */
+export const resolveProviderAccountHealth = (
+	provider: string,
+	accountId: string,
+	health: Record<string, ProviderHealthEntry> = {},
+	now = Date.now(),
+	defaultCooldownMs = 30 * 60_000,
+): ProviderAccountHealthSnapshot => {
+	const healthKey = providerAccountHealthKey(provider, accountId);
+	const exact = health[healthKey];
+	const fallback = exact === undefined ? health[provider] : undefined;
+	const entry = exact ?? fallback;
+	const scope: ProviderAccountHealthSnapshot["scope"] =
+		exact !== undefined ? "account" : fallback !== undefined ? "provider_unscoped" : "unknown";
+	if (!entry) {
+		return deepFreeze({
+			healthKey,
+			provider,
+			accountId,
+			scope,
+			status: "unknown",
+			tripped: false,
+			failures: 0,
+			reason: null,
+			trippedAt: null,
+			cooldownUntil: null,
+		});
+	}
+	const cooldown = entry.cooldownMs ?? defaultCooldownMs;
+	const cooldownUntil = entry.trippedAt !== undefined ? entry.trippedAt + cooldown : null;
+	const tripped = entry.status === "tripped" && (cooldownUntil === null || now < cooldownUntil);
+	return deepFreeze({
+		healthKey,
+		provider,
+		accountId,
+		scope,
+		status: tripped ? "tripped" : "healthy",
+		tripped,
+		failures: entry.failures ?? 0,
+		reason: entry.reason ?? null,
+		trippedAt: entry.trippedAt ?? null,
+		cooldownUntil,
+	});
+};
+
+const isKnownDomain = (d: unknown, registry: RoutingRegistry): d is DomainId =>
+	(d === "work" || d === "personal") && registry.domains.some((dom) => dom.domainId === d);
+
+const uniqueCodesFromGuard = (guard: FailoverChainGuard): string[] => {
+	const set = new Set<string>();
+	for (const hop of guard.hops) {
+		if (!hop.allowed) {
+			for (const dom of hop.domains) {
+				for (const c of dom.codes) set.add(c);
+			}
+		}
+	}
+	return [...set].sort();
+};
+
+/**
+ * Strictly shadow-only policy-guarded failover evaluation.
+ * Rejects mixed-domain switchAll unless every affected domain allows the exact candidate hop & provider account,
+ * falling back to per-thread allowed fallback or an explicit blocked receipt. Never mutates live routes or health.
+ */
+export const evaluateShadowFailoverDecision = (input: ShadowFailoverDecisionInput): ShadowFailoverDecision => {
+	const registry = input.registry ?? buildDefaultRegistrySnapshot();
+	const now = input.now ?? Date.now();
+	const surface: ShadowAttemptSurface = input.surface ?? "thread";
+	const role: RouteRole = surface === "worker" ? "worker" : "thread";
+	const defaultCooldownMs = input.defaultCooldownMs ?? 30 * 60_000;
+	const requestedScope: "all" | "thread" = input.switchAll ? "all" : "thread";
+
+	// Clone health map purely in memory and mark the failing provider:account identity tripped for shadow evaluation.
+	const shadowHealth: Record<string, ProviderHealthEntry> = { ...(input.health ?? {}) };
+	if (input.failedProvider) {
+		const failedKey = input.failedAccountId
+			? providerAccountHealthKey(input.failedProvider, input.failedAccountId)
+			: input.failedProvider;
+		const prev = shadowHealth[failedKey];
+		shadowHealth[failedKey] = {
+			status: "tripped",
+			reason: input.failureReason ?? "provider halt (shadow)",
+			trippedAt: now,
+			cooldownMs: defaultCooldownMs,
+			failures: (prev?.failures ?? 0) + 1,
+		};
+	}
+
+	const runtime: RuntimeState = {
+		now,
+		health: shadowHealth,
+		failover: { cooldownMs: defaultCooldownMs },
+		...(input.entitlements ? { entitlements: input.entitlements } : {}),
+		...(input.creditBalances ? { creditBalances: input.creditBalances } : {}),
+	};
+
+	// Collect provider:account health identity snapshots for all candidate payers in the registry.
+	const seenHealth = new Set<string>();
+	const evaluatedHealth: ProviderAccountHealthSnapshot[] = [];
+	for (const payer of registry.payers) {
+		const key = providerAccountHealthKey(payer.provider, payer.accountId);
+		if (seenHealth.has(key)) continue;
+		seenHealth.add(key);
+		evaluatedHealth.push(resolveProviderAccountHealth(payer.provider, payer.accountId, shadowHealth, now, defaultCooldownMs));
+	}
+	if (input.failedProvider && input.failedAccountId) {
+		const fk = providerAccountHealthKey(input.failedProvider, input.failedAccountId);
+		if (!seenHealth.has(fk)) {
+			evaluatedHealth.push(resolveProviderAccountHealth(input.failedProvider, input.failedAccountId, shadowHealth, now, defaultCooldownMs));
+		}
+	}
+
+	// Fail closed on unset/unknown domain: never allow cross-account fallback.
+	if (!isKnownDomain(input.domainId, registry)) {
+		return deepFreeze({
+			mode: "shadow",
+			enforced: false,
+			liveSwitchingEnabled: false,
+			liveProbesEnabled: false,
+			surface,
+			domainId: "unknown",
+			requestedScope,
+			effectiveScope: "none",
+			decision: "blocked",
+			switchAllRejected: input.switchAll,
+			switchAllRejectionCodes: input.switchAll ? ["domain_unknown"] : [],
+			selectedModelId: null,
+			selectedRouteId: null,
+			selectedPayerId: null,
+			selectedAccountId: null,
+			selectedProvider: null,
+			selectedHealthKey: null,
+			blockReasons: ["domain_unknown"],
+			evaluatedHealth,
+		});
+	}
+
+	const resolvedDomain: DomainId = input.domainId;
+
+	const resolveSelectionDetails = (domainId: DomainId, selected: { index: number; modelId: string }) => {
+		const plan = planRoute(
+			registry,
+			{
+				domainId,
+				role,
+				requestedModel: selected.modelId,
+				providerAccounts: input.providerAccounts,
+				fallbackHop: selected.index > 0,
+			},
+			runtime,
+		);
+		const route = plan.route;
+		const payer = route ? registry.payers.find((p) => p.payerId === route.payerId) ?? null : null;
+		return {
+			selectedModelId: selected.modelId,
+			selectedRouteId: route?.routeId ?? null,
+			selectedPayerId: payer?.payerId ?? null,
+			selectedAccountId: payer?.accountId ?? null,
+			selectedProvider: payer?.provider ?? null,
+			selectedHealthKey: payer ? providerAccountHealthKey(payer.provider, payer.accountId) : null,
+		};
+	};
+
+	const chainList = [...input.chain];
+	let switchAllRejected = false;
+	let switchAllRejectionCodes: string[] = [];
+
+	if (input.switchAll) {
+		const affected = input.affectedDomains?.length ? [...input.affectedDomains] : [resolvedDomain];
+		const hasUnknownAffected = affected.some((d) => !isKnownDomain(d, registry));
+		if (hasUnknownAffected) {
+			switchAllRejected = true;
+			switchAllRejectionCodes = ["domain_unknown"];
+		} else {
+			const allGuard = guardFailoverChain(
+				registry,
+				{
+					chain: chainList,
+					domainIds: affected as DomainId[],
+					switchAll: true,
+					role,
+					providerAccounts: input.providerAccounts,
+				},
+				runtime,
+			);
+			if (allGuard.selected) {
+				const sel = resolveSelectionDetails(resolvedDomain, allGuard.selected);
+				return deepFreeze({
+					mode: "shadow",
+					enforced: false,
+					liveSwitchingEnabled: false,
+					liveProbesEnabled: false,
+					surface,
+					domainId: resolvedDomain,
+					requestedScope,
+					effectiveScope: "all",
+					decision: "allow_switch_all",
+					switchAllRejected: false,
+					switchAllRejectionCodes: [],
+					...sel,
+					blockReasons: [],
+					evaluatedHealth,
+				});
+			}
+			switchAllRejected = true;
+			switchAllRejectionCodes = uniqueCodesFromGuard(allGuard);
+		}
+	}
+
+	// Per-thread allowed fallback for the failing thread's own resolved domain only.
+	const perThreadGuard = guardFailoverChain(
+		registry,
+		{
+			chain: chainList,
+			domainIds: [resolvedDomain],
+			switchAll: false,
+			role,
+			providerAccounts: input.providerAccounts,
+		},
+		runtime,
+	);
+
+	if (perThreadGuard.selected) {
+		const sel = resolveSelectionDetails(resolvedDomain, perThreadGuard.selected);
+		return deepFreeze({
+			mode: "shadow",
+			enforced: false,
+			liveSwitchingEnabled: false,
+			liveProbesEnabled: false,
+			surface,
+			domainId: resolvedDomain,
+			requestedScope,
+			effectiveScope: "thread",
+			decision: "fallback_per_thread",
+			switchAllRejected,
+			switchAllRejectionCodes,
+			...sel,
+			blockReasons: [],
+			evaluatedHealth,
+		});
+	}
+
+	const blockReasons = uniqueCodesFromGuard(perThreadGuard);
+	return deepFreeze({
+		mode: "shadow",
+		enforced: false,
+		liveSwitchingEnabled: false,
+		liveProbesEnabled: false,
+		surface,
+		domainId: resolvedDomain,
+		requestedScope,
+		effectiveScope: "none",
+		decision: "blocked",
+		switchAllRejected,
+		switchAllRejectionCodes,
+		selectedModelId: null,
+		selectedRouteId: null,
+		selectedPayerId: null,
+		selectedAccountId: null,
+		selectedProvider: null,
+		selectedHealthKey: null,
+		blockReasons: blockReasons.length ? blockReasons : ["no_viable_candidate"],
+		evaluatedHealth,
+	});
+};
+
+/**
+ * Build a deeply frozen, immutable shadow attempt receipt covering threads, nested llm_query calls, and workers.
+ * Never mutates live routes, provider health stores, or billing settings.
+ */
+export const buildShadowAttemptReceipt = (input: ShadowAttemptReceiptInput): ShadowAttemptReceipt => {
+	const now = input.now ?? Date.now();
+	const shadow = evaluateShadowFailoverDecision({ ...input, now });
+	const ctx = input.context ?? {};
+	const act = input.actualExecution ?? null;
+	const failedHealthKey =
+		input.failedProvider && input.failedAccountId
+			? providerAccountHealthKey(input.failedProvider, input.failedAccountId)
+			: input.failedProvider ?? null;
+
+	return deepFreeze({
+		schema: "log.shadow-attempt-receipt/v1",
+		mode: "shadow",
+		enforced: false,
+		liveSwitchingEnabled: false,
+		liveProbesEnabled: false,
+		recordedAt: now,
+		surface: shadow.surface,
+		context: {
+			threadId: ctx.threadId ?? null,
+			parentThreadId: ctx.parentThreadId ?? null,
+			parentRunId: ctx.parentRunId ?? null,
+			callId: ctx.callId ?? null,
+			jobId: ctx.jobId ?? null,
+		},
+		requested: {
+			domainId: shadow.domainId,
+			modelId: input.requestedModel ?? null,
+			failedProvider: input.failedProvider ?? null,
+			failedAccountId: input.failedAccountId ?? null,
+			failedHealthKey,
+			switchAll: input.switchAll,
+			affectedDomains: [...(input.affectedDomains ?? (shadow.domainId !== "unknown" ? [shadow.domainId] : []))],
+			chain: [...input.chain],
+		},
+		actual: {
+			provider: act?.provider ?? null,
+			accountId: act?.accountId ?? null,
+			modelId: act?.modelId ?? null,
+			healthKey: act ? providerAccountHealthKey(act.provider, act.accountId) : null,
+			observed: act?.observed ?? false,
+		},
+		shadow,
+	});
 };

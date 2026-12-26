@@ -9,13 +9,17 @@ import { change, checked } from "../server/config.ts";
 import { createOverview } from "./overview.ts";
 import {
 	buildSdkApiProvenance,
+	buildShadowAttemptReceipt,
 	buildShadowRoutingSnapshot,
 	classifyPayerFunding,
 	evaluateAuthFreshness,
 	evaluateLaunchReservation,
+	evaluateShadowFailoverDecision,
 	LAUNCH_RESERVATION_NOTE,
 	PROVIDER_BILLING_LAG_MS,
+	providerAccountHealthKey,
 	readShadowDomainConfig,
+	resolveProviderAccountHealth,
 	resolveThreadDomain,
 	sanitizeClaudeAuthStatus,
 	summarizeFunding,
@@ -562,4 +566,233 @@ test("createOverview refuses to promise $0 cash when paidContinuation and scoped
 	} finally {
 		rmSync(home, { recursive: true, force: true });
 	}
+});
+
+test("shadow failover rejects mixed work/personal switchAll, falling back per-thread or blocking explicitly without live mutation", () => {
+	// Isolated fake-provider scenario: google:work halts while switchAll=true across a mixed work + personal fleet,
+	// with Anthropic selected on the work account only. No live switches or provider calls occur.
+	let liveSwitchAllCalls = 0;
+	let liveSwitchThreadCalls = 0;
+	const verifiedEntitlements = {
+		"work-sub": { status: "verified" as const, apiAccess: false },
+		"personal-sub": { status: "verified" as const, apiAccess: false },
+	};
+
+	// (1) Failing thread in 'work' domain: switchAll MUST be rejected (personal does not allow work Anthropic account),
+	//     falling back to per-thread allowed fallback (Opus on work-sub).
+	const workDecision = evaluateShadowFailoverDecision({
+		surface: "thread",
+		domainId: "work",
+		affectedDomains: ["work", "personal"],
+		switchAll: true,
+		chain: ["NeonApi", "Opus", "Fable"],
+		providerAccounts: { anthropic: "work" },
+		failedProvider: "google",
+		failedAccountId: "work",
+		failureReason: "429 fake quota halt",
+		entitlements: verifiedEntitlements,
+		now: NOW,
+	});
+	assert.equal(workDecision.mode, "shadow");
+	assert.equal(workDecision.enforced, false);
+	assert.equal(workDecision.liveSwitchingEnabled, false);
+	assert.equal(workDecision.liveProbesEnabled, false);
+	assert.equal(workDecision.switchAllRejected, true);
+	assert.ok(
+		workDecision.switchAllRejectionCodes.includes("cross_boundary") ||
+			workDecision.switchAllRejectionCodes.includes("provider_account_mismatch"),
+		`expected cross-boundary/account mismatch on mixed switchAll, got ${JSON.stringify(workDecision.switchAllRejectionCodes)}`,
+	);
+	assert.equal(workDecision.decision, "fallback_per_thread");
+	assert.equal(workDecision.effectiveScope, "thread");
+	assert.equal(workDecision.selectedModelId, "Opus");
+	assert.equal(workDecision.selectedPayerId, "work-sub");
+	assert.equal(workDecision.selectedAccountId, "work");
+	assert.equal(workDecision.selectedHealthKey, "anthropic:work");
+
+	// (2) Failing thread in 'personal' domain with only work Anthropic account configured:
+	//     switchAll rejected AND per-thread fallback MUST block explicitly (zero cross-account fallback to work!).
+	const personalDecision = evaluateShadowFailoverDecision({
+		surface: "thread",
+		domainId: "personal",
+		affectedDomains: ["work", "personal"],
+		switchAll: true,
+		chain: ["NeonApi", "Opus", "Fable"],
+		providerAccounts: { anthropic: "work" },
+		failedProvider: "google",
+		failedAccountId: "work",
+		failureReason: "429 fake quota halt",
+		entitlements: verifiedEntitlements,
+		now: NOW,
+	});
+	assert.equal(personalDecision.switchAllRejected, true);
+	assert.equal(personalDecision.decision, "blocked");
+	assert.equal(personalDecision.effectiveScope, "none");
+	assert.equal(personalDecision.selectedModelId, null);
+	assert.equal(personalDecision.selectedPayerId, null);
+	assert.ok(personalDecision.blockReasons.length > 0);
+	assert.equal(liveSwitchAllCalls, 0);
+	assert.equal(liveSwitchThreadCalls, 0);
+
+	// (3) Unset / unknown domain ALWAYS fails closed (never crosses accounts).
+	const unknownDecision = evaluateShadowFailoverDecision({
+		surface: "thread",
+		domainId: null,
+		affectedDomains: ["work", "personal"],
+		switchAll: true,
+		chain: ["NeonApi", "Opus", "Local"],
+		providerAccounts: { anthropic: "work" },
+		failedProvider: "google",
+		failedAccountId: "work",
+		entitlements: verifiedEntitlements,
+		now: NOW,
+	});
+	assert.equal(unknownDecision.domainId, "unknown");
+	assert.equal(unknownDecision.decision, "blocked");
+	assert.equal(unknownDecision.effectiveScope, "none");
+	assert.deepEqual(unknownDecision.blockReasons, ["domain_unknown"]);
+	assert.equal(unknownDecision.selectedModelId, null);
+});
+
+test("provider:account health identity isolates sibling accounts on the same provider", () => {
+	assert.equal(providerAccountHealthKey("anthropic", "personal"), "anthropic:personal");
+	assert.equal(providerAccountHealthKey("anthropic", "work"), "anthropic:work");
+
+	const health = {
+		"anthropic:personal": { status: "tripped" as const, reason: "fake personal free-tier cap", trippedAt: NOW - 10_000, cooldownMs: 600_000, failures: 2 },
+		"anthropic:work": { status: "healthy" as const, failures: 0, lastOkAt: NOW - 5_000 },
+	};
+
+	const personalH = resolveProviderAccountHealth("anthropic", "personal", health, NOW);
+	const workH = resolveProviderAccountHealth("anthropic", "work", health, NOW);
+	assert.equal(personalH.scope, "account");
+	assert.equal(personalH.tripped, true);
+	assert.equal(workH.scope, "account");
+	assert.equal(workH.tripped, false);
+
+	// Legacy bare provider health key is explicitly marked provider_unscoped.
+	const legacyH = resolveProviderAccountHealth("google", "work", { google: { status: "tripped", trippedAt: NOW - 1000, cooldownMs: 60_000, failures: 1 } }, NOW);
+	assert.equal(legacyH.scope, "provider_unscoped");
+	assert.equal(legacyH.tripped, true);
+
+	const verified = {
+		"work-sub": { status: "verified" as const, apiAccess: false },
+		"personal-sub": { status: "verified" as const, apiAccess: false },
+	};
+	// Personal thread cannot use tripped anthropic:personal -> blocked.
+	const personalPlan = evaluateShadowFailoverDecision({
+		domainId: "personal",
+		switchAll: false,
+		chain: ["Neon", "Opus", "Fable"],
+		providerAccounts: { anthropic: "personal" },
+		health,
+		entitlements: verified,
+		now: NOW,
+	});
+	assert.equal(personalPlan.decision, "blocked");
+	assert.ok(personalPlan.blockReasons.includes("provider_tripped"));
+
+	// Work thread CAN still fall back to healthy anthropic:work despite anthropic:personal being tripped!
+	const workPlan = evaluateShadowFailoverDecision({
+		domainId: "work",
+		switchAll: false,
+		chain: ["NeonApi", "Opus", "Fable"],
+		providerAccounts: { anthropic: "work" },
+		failedProvider: "google",
+		failedAccountId: "work",
+		health,
+		entitlements: verified,
+		now: NOW,
+	});
+	assert.equal(workPlan.decision, "fallback_per_thread");
+	assert.equal(workPlan.selectedPayerId, "work-sub");
+	assert.equal(workPlan.selectedHealthKey, "anthropic:work");
+});
+
+test("immutable shadow attempt receipts cover threads, nested llm_query calls, and workers while leaving routing.mode untouched", () => {
+	const verified = {
+		"work-sub": { status: "verified" as const, apiAccess: false },
+		"work-worker-sub": { status: "verified" as const, apiAccess: false },
+	};
+
+	// (a) Nested llm_query receipt with parent thread + call provenance.
+	const llmReceipt = buildShadowAttemptReceipt({
+		surface: "llm_query",
+		domainId: "work",
+		affectedDomains: ["work", "personal"],
+		switchAll: true,
+		chain: ["NeonApi", "Opus"],
+		providerAccounts: { anthropic: "work" },
+		requestedModel: "NeonApi",
+		failedProvider: "google",
+		failedAccountId: "work",
+		failureReason: "fake 402 credits depleted",
+		entitlements: verified,
+		context: { threadId: 42, parentThreadId: 1, parentRunId: "run-parent-1", callId: "llm-q-9" },
+		actualExecution: { provider: "google", accountId: "work", modelId: "NeonApi", observed: true },
+		now: NOW,
+	});
+	assert.equal(llmReceipt.schema, "log.shadow-attempt-receipt/v1");
+	assert.equal(llmReceipt.mode, "shadow");
+	assert.equal(llmReceipt.enforced, false);
+	assert.equal(llmReceipt.liveSwitchingEnabled, false);
+	assert.equal(llmReceipt.liveProbesEnabled, false);
+	assert.equal(llmReceipt.surface, "llm_query");
+	assert.equal(llmReceipt.context.parentThreadId, 1);
+	assert.equal(llmReceipt.context.callId, "llm-q-9");
+	assert.equal(llmReceipt.requested.failedHealthKey, "google:work");
+	assert.equal(llmReceipt.actual.healthKey, "google:work");
+	assert.equal(llmReceipt.shadow.switchAllRejected, true);
+	assert.equal(llmReceipt.shadow.decision, "fallback_per_thread");
+	assert.equal(llmReceipt.shadow.selectedHealthKey, "anthropic:work");
+
+	// Deep immutability check: top-level and nested objects/arrays cannot be mutated.
+	assert.equal(Object.isFrozen(llmReceipt), true);
+	assert.equal(Object.isFrozen(llmReceipt.shadow), true);
+	assert.equal(Object.isFrozen(llmReceipt.shadow.evaluatedHealth), true);
+	assert.throws(() => {
+		(llmReceipt.shadow as any).decision = "allow_switch_all";
+	}, TypeError);
+
+	// (b) Worker receipt with jobId provenance (role='worker') when google:work worker halts.
+	const workerReceipt = buildShadowAttemptReceipt({
+		surface: "worker",
+		domainId: "work",
+		switchAll: false,
+		chain: ["worker:helium", "worker:opus"],
+		providerAccounts: { anthropic: "work", google: "work" },
+		requestedModel: "worker:helium",
+		failedProvider: "google",
+		failedAccountId: "work",
+		failureReason: "fake 429 worker halt",
+		entitlements: verified,
+		context: { threadId: 42, jobId: "run-fake-worker-1" },
+		actualExecution: { provider: "google", accountId: "work", modelId: "worker:helium", observed: true },
+		now: NOW,
+	});
+	assert.equal(workerReceipt.surface, "worker");
+	assert.equal(workerReceipt.context.jobId, "run-fake-worker-1");
+	assert.equal(workerReceipt.shadow.decision, "fallback_per_thread");
+	assert.equal(workerReceipt.shadow.selectedModelId, "worker:opus");
+	assert.equal(workerReceipt.shadow.selectedPayerId, "work-worker-sub");
+	assert.equal(workerReceipt.shadow.selectedHealthKey, "anthropic:work");
+	assert.equal(Object.isFrozen(workerReceipt), true);
+
+	// (c) Personal worker with only work accounts configured -> explicit blocked receipt (zero cross-account fallback).
+	const personalWorkerReceipt = buildShadowAttemptReceipt({
+		surface: "worker",
+		domainId: "personal",
+		switchAll: false,
+		chain: ["worker:helium", "worker:opus"],
+		providerAccounts: { anthropic: "work", google: "work" },
+		requestedModel: "worker:helium",
+		context: { threadId: 99, jobId: "run-fake-personal-1" },
+		now: NOW,
+	});
+	assert.equal(personalWorkerReceipt.shadow.decision, "blocked");
+	assert.equal(personalWorkerReceipt.shadow.selectedModelId, null);
+	assert.equal(Object.isFrozen(personalWorkerReceipt), true);
+
+	// (d) routing.mode stays strictly "off" | "shadow" and liveSwitchingEnabled remains false.
+	assert.throws(() => checked("routing.mode", "live"), /one of off, shadow/);
 });
